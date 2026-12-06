@@ -25,6 +25,7 @@ import (
 	"math/bits"
 	"reflect"
 	"runtime"
+	"sort"
 	"sync"
 	"sync/atomic"
 	"unsafe"
@@ -71,8 +72,8 @@ func (e DecodeError) Error() string {
 
 type decProg struct {
 	entryPC    uintptr
-	vt         reflect.Type // element type T (caller passes *T)
-	arenaType  reflect.Type // optional reflect.StructOf arena batching >=2 *SubStruct deref allocations
+	vt         reflect.Type   // element type T (caller passes *T)
+	arenaTypes []reflect.Type // bounded groups of compatible pointer-to-struct slots
 	maps       []*mapDesc
 	defers     []reflect.Type
 	derefTypes []derefDesc
@@ -84,57 +85,75 @@ type decProg struct {
 	slabHint   atomic.Uint32
 }
 
-// buildDerefArena synthesizes a single GC-exact Go struct type via reflect.StructOf
-// for compatible pointer-to-struct slots. An interior pointer keeps the
-// entire arena alive, so bound the allocation by the smallest selected slot.
-func buildDerefArena(derefs []derefDesc) reflect.Type {
-	const (
-		maxSlotSize        = 2048
-		maxArenaSizeFactor = 4
-	)
-	var idxs []int
-	var total uintptr
-	smallest := uintptr(maxSlotSize)
-	for i := range derefs {
-		dd := &derefs[i]
-		if dd.kind != derefGeneric || dd.rt.Kind() != reflect.Struct {
-			continue
+const maxDerefArenaGroups = 4
+
+// buildDerefArenas groups slots by size independently of declaration order.
+// Each group bounds its layout, including padding, by four times its smallest
+// slot. An interior pointer only retains the group that owns it.
+func buildDerefArenas(derefs []derefDesc) []reflect.Type {
+	const maxSlotSize = 2048
+	const maxArenaSizeFactor = 4
+
+	var candidates []int
+	for i, dd := range derefs {
+		if dd.kind == derefGeneric && dd.rt.Kind() == reflect.Struct && dd.rt.Size() > 0 && dd.rt.Size() <= maxSlotSize {
+			candidates = append(candidates, i)
 		}
-		sz := dd.rt.Size()
-		if sz == 0 || sz > maxSlotSize {
-			continue
-		}
-		nextSmallest := smallest
-		if sz < nextSmallest {
-			nextSmallest = sz
-		}
-		if total+sz > maxArenaSizeFactor*nextSmallest {
-			continue
-		}
-		idxs = append(idxs, i)
-		total += sz
-		smallest = nextSmallest
 	}
-	if len(idxs) < 2 {
+	if len(candidates) < 2 {
 		return nil
 	}
-	fields := make([]reflect.StructField, len(idxs))
-	for k, idx := range idxs {
-		fields[k] = reflect.StructField{
-			Name: fmt.Sprintf("F%d", k),
-			Type: derefs[idx].rt,
+	sort.SliceStable(candidates, func(i, j int) bool {
+		return derefs[candidates[i]].rt.Size() < derefs[candidates[j]].rt.Size()
+	})
+
+	var arenas []reflect.Type
+	var slot uint8
+	for len(candidates) >= 2 && len(arenas) < maxDerefArenaGroups {
+		limit := maxArenaSizeFactor * derefs[candidates[0]].rt.Size()
+		var size, maxAlign uintptr = 0, 1
+		count := 0
+		for _, idx := range candidates {
+			rt := derefs[idx].rt
+			align := uintptr(rt.Align())
+			end := ((size + align - 1) &^ (align - 1)) + rt.Size()
+			if align > maxAlign {
+				maxAlign = align
+			}
+			if (end+maxAlign-1)&^(maxAlign-1) > limit {
+				break
+			}
+			size = end
+			count++
 		}
+		if count == 1 {
+			candidates = candidates[1:]
+			continue
+		}
+
+		group := candidates[:count]
+		candidates = candidates[count:]
+		fields := make([]reflect.StructField, len(group))
+		for k, idx := range group {
+			fields[k] = reflect.StructField{
+				Name: fmt.Sprintf("F%d", k),
+				Type: derefs[idx].rt,
+			}
+		}
+		at := reflect.StructOf(fields)
+		if at.Size() > limit {
+			continue
+		}
+		for k, idx := range group {
+			derefs[idx].inArena = true
+			derefs[idx].arenaGroup = uint8(len(arenas))
+			derefs[idx].arenaSlot = slot
+			derefs[idx].arenaOff = at.Field(k).Offset
+			slot++
+		}
+		arenas = append(arenas, at)
 	}
-	at := reflect.StructOf(fields)
-	if at.Size() > maxArenaSizeFactor*smallest {
-		return nil
-	}
-	for k, idx := range idxs {
-		derefs[idx].inArena = true
-		derefs[idx].arenaSlot = uint8(k)
-		derefs[idx].arenaOff = at.Field(k).Offset
-	}
-	return at
+	return arenas
 }
 
 type ifaceHeader struct {
@@ -167,11 +186,11 @@ func resolveDecoder(elemKey uintptr, elemType reflect.Type, o opts.Options) (*de
 			return nil, err
 		}
 		atomic.AddUint64(&DecTypeCount, 1)
-		arenaType := buildDerefArena(ir.derefTypes)
+		arenaTypes := buildDerefArenas(ir.derefTypes)
 		return &decProg{
 			entryPC:    pc,
 			vt:         elemType,
-			arenaType:  arenaType,
+			arenaTypes: arenaTypes,
 			maps:       ir.maps,
 			defers:     ir.defers,
 			derefTypes: ir.derefTypes,
@@ -207,11 +226,11 @@ func PretouchDecoder(elemType reflect.Type, o opts.Options) (map[reflect.Type]st
 			return nil, err
 		}
 		atomic.AddUint64(&DecTypeCount, 1)
-		arenaType := buildDerefArena(ir.derefTypes)
+		arenaTypes := buildDerefArenas(ir.derefTypes)
 		return &decProg{
 			entryPC:    pc,
 			vt:         elemType,
-			arenaType:  arenaType,
+			arenaTypes: arenaTypes,
 			maps:       ir.maps,
 			defers:     ir.defers,
 			derefTypes: ir.derefTypes,
@@ -526,7 +545,7 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 
 	var dynStack []vm.DecFrame
 	var reqStack []multiReqState
-	var arenaBase unsafe.Pointer
+	var arenaBases [maxDerefArenaGroups]unsafe.Pointer
 	var arenaUsed uint64
 
 	getStackSlice := func() []vm.DecFrame {
@@ -620,11 +639,12 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 					if dd.inArena {
 						bit := uint64(1) << dd.arenaSlot
 						if arenaUsed&bit == 0 {
-							if arenaBase == nil {
-								arenaBase = reflect.New(prog.arenaType).UnsafePointer()
+							base := &arenaBases[dd.arenaGroup]
+							if *base == nil {
+								*base = reflect.New(prog.arenaTypes[dd.arenaGroup]).UnsafePointer()
 							}
 							arenaUsed |= bit
-							p = unsafe.Add(arenaBase, dd.arenaOff)
+							p = unsafe.Add(*base, dd.arenaOff)
 						} else {
 							p = reflect.New(dd.rt).UnsafePointer()
 						}

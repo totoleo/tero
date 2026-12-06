@@ -233,16 +233,44 @@ func TestDerefArenaBoundsRetainedSize(t *testing.T) {
 	largeType := reflect.TypeOf(large{})
 
 	sparse := []derefDesc{{rt: smallType}, {rt: largeType}}
-	require.Nil(t, buildDerefArena(sparse))
+	require.Nil(t, buildDerefArenas(sparse))
 
 	dense := []derefDesc{{rt: smallType}, {rt: largeType}, {rt: smallType}, {rt: smallType}}
-	arena := buildDerefArena(dense)
-	require.NotNil(t, arena)
-	require.Equal(t, 3*smallType.Size(), arena.Size())
+	arenas := buildDerefArenas(dense)
+	require.Len(t, arenas, 1)
+	require.Equal(t, 3*smallType.Size(), arenas[0].Size())
 	require.True(t, dense[0].inArena)
 	require.False(t, dense[1].inArena)
 	require.True(t, dense[2].inArena)
 	require.True(t, dense[3].inArena)
+}
+
+func TestDerefArenaGroupsBySize(t *testing.T) {
+	type tiny struct{ Value int64 }
+	type medium struct{ Values [10]int64 }
+	tinyType := reflect.TypeOf(tiny{})
+	mediumType := reflect.TypeOf(medium{})
+	derefs := []derefDesc{{rt: tinyType}, {rt: mediumType}, {rt: mediumType}}
+	arenas := buildDerefArenas(derefs)
+	require.Len(t, arenas, 1)
+	require.Equal(t, 2*mediumType.Size(), arenas[0].Size())
+	require.False(t, derefs[0].inArena)
+	require.True(t, derefs[1].inArena)
+	require.True(t, derefs[2].inArena)
+
+	derefs = make([]derefDesc, 7)
+	for i := range derefs {
+		derefs[i].rt = tinyType
+	}
+	arenas = buildDerefArenas(derefs)
+	require.Len(t, arenas, 2)
+	require.Equal(t, 4*tinyType.Size(), arenas[0].Size())
+	require.Equal(t, 3*tinyType.Size(), arenas[1].Size())
+	for i, dd := range derefs {
+		require.True(t, dd.inArena)
+		require.Equal(t, uint8(i/4), dd.arenaGroup)
+		require.Equal(t, uint8(i), dd.arenaSlot)
+	}
 }
 
 func TestLeafJIT_LeftwardOverlappingBinaryEncode(t *testing.T) {
