@@ -1,0 +1,111 @@
+name: Tero PR 3 review
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_target:
+    types: [synchronize, reopened, ready_for_review]
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verification result on PR 3
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: pr3-review-${{ github.event.comment.id || github.event.pull_request.head.sha || github.event.workflow_run.id || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  select:
+    if: >-
+      github.repository == 'totoleo/tero' && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'issue_comment' && github.event.issue.number == 3 &&
+         github.event.issue.pull_request && github.event.comment.user.login == 'Leo-stone-dot') ||
+        (github.event_name == 'pull_request_target' && github.event.pull_request.number == 3) ||
+        (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: read
+    outputs:
+      head: ${{ steps.select.outputs.head }}
+    steps:
+      - name: Pin the open PR head
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/3" --jq 'select(.state == "open") | .head.sha')
+          if [[ "$head" =~ ^[a-f0-9]{40}$ ]] && [[ -z "$EVENT_HEAD" || "$head" == "$EVENT_HEAD" ]]; then
+            printf 'head=%s\n' "$head" >> "$GITHUB_OUTPUT"
+          fi
+
+  verify:
+    needs: select
+    if: needs.select.outputs.head != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.20.14', stable]
+    steps:
+      # Load the test files from the trusted workflow commit.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Verify the PR in a separate checkout
+        env:
+          HEAD_SHA: ${{ needs.select.outputs.head }}
+          FRUGAL_NO_JIT: '0'
+          GOTOOLCHAIN: local
+        run: |
+          set -euo pipefail
+          candidate="$RUNNER_TEMP/candidate"
+          git init --quiet "$candidate"
+          git -C "$candidate" fetch --quiet --depth=1 https://github.com/totoleo/tero.git refs/pull/3/head
+          test "$(git -C "$candidate" rev-parse FETCH_HEAD)" = "$HEAD_SHA"
+          git -C "$candidate" checkout --quiet --detach "$HEAD_SHA"
+          cd "$candidate"
+          go test -mod=readonly -count=1 -timeout=2m -gcflags=all=-d=checkptr=2 -v \
+            "$GITHUB_WORKSPACE/.github/pr3-review/regression_test.go"
+
+  reply:
+    needs: [select, verify]
+    if: ${{ !cancelled() && needs.select.outputs.head != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Report the verification result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          HEAD_SHA: ${{ needs.select.outputs.head }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          PUBLISH: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+        run: python3 .github/pr3-review/reply.py
