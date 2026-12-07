@@ -10,6 +10,10 @@ on:
     types: [completed]
   workflow_dispatch:
     inputs:
+      replay_comment_id:
+        description: Replay an existing comment by the PR contributor
+        type: string
+        required: false
       publish:
         description: Publish the verification result on PR 3
         type: boolean
@@ -86,6 +90,8 @@ jobs:
           cd "$candidate"
           go test -mod=readonly -count=1 -timeout=2m -gcflags=all=-d=checkptr=2 -v \
             "$GITHUB_WORKSPACE/.github/pr3-review/regression_test.go"
+          go test -mod=readonly -count=1 -timeout=2m -json -run '^TestReusableDecoder_AllocsReduction$' . \
+            | jq -es 'any(.[]; .Test == "TestReusableDecoder_AllocsReduction" and .Action == "pass")'
 
   reply:
     needs: [select, verify]
@@ -94,7 +100,7 @@ jobs:
       queue: max
     if: ${{ !cancelled() && needs.select.outputs.head != '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 10
     permissions:
       contents: read
       checks: read
@@ -110,5 +116,6 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           HEAD_SHA: ${{ needs.select.outputs.head }}
           VERIFY_RESULT: ${{ needs.verify.result }}
+          REPLAY_COMMENT_ID: ${{ inputs.replay_comment_id }}
           PUBLISH: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
         run: python3 .github/pr3-review/reply.py
