@@ -35,7 +35,7 @@ def source_comment(event, repository):
 
 # Only render verdicts supported by both the source comment and the observed tests.
 TOPICS = {
-    "overlap": ("部分重叠切片", r"重叠|overlap"),
+    "overlap": ("部分重叠切片", r"重叠|切片|串写|overlap|slice"),
     "nan": ("NaN Map 旧键清理", r"nan"),
     "duplicate_map": ("重复 Map 字段覆盖", r"重复.{0,12}map|duplicate.{0,12}map"),
     "allocs": ("普通构建的分配断言", r"allocs|分配|allocsreduction"),
@@ -55,6 +55,7 @@ def render_reply(raw_answer, comment, verification):
     extra = list(dict.fromkeys(
         quote for quote in quotes if isinstance(quote, str) and 2 <= len(quote) <= 36
         and quote in comment and not re.search(r"[<>@\[\]\r\n]", quote)
+        and not any(re.search(pattern, quote, re.IGNORECASE) for _, pattern in TOPICS.values())
     ))[:2]
     sentences = []
     if matched:
