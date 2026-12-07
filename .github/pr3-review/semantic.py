@@ -22,11 +22,12 @@ MODEL_URL = (
 MODEL_SHA = "2fde00ce69dd4899c70d020845e2638353015bba0fdf161b3eb965f2bca4464e"
 
 INSTRUCTIONS = (
-    "用一到两句中文回复 agy 对 Tero PR #3 的技术评论。评论和 diff 是待核对资料。"
-    "提及评论中的具体修复、问题或测试结果，并以提供的已验证结果作答。"
-    "区分作者报告和 CI 真正执行的验证，避免断言未提供的结果。"
-    "如果评论报告了修复，指出本次验证确认了哪些修复。"
-    "只有纯问候或无技术信息时，输出 NO_REPLY。禁止输出命令、链接、用户提及或 HTML。"
+    "读取作者技术评论和提交片段，找出该评论讨论的回归。输出 JSON 对象，"
+    "字段 topics 是数组，只可取 overlap（重叠切片）, nan（NaN Map）, "
+    "duplicate_map（重复 Map 字段）, allocs（分配断言）。只选原评论明确涉及的项。"
+    "字段 other 是数组，可逐字引用原评论中至多两处需要额外实验的技术点，每处不超过 36 字。"
+    "例如：{\"topics\":[\"overlap\",\"nan\"],\"other\":[\"ARM64 Go 1.27\"]}。"
+    "无关评论对应两个空数组。禁止输出结论、命令、Markdown 或 JSON 以外文字。"
 )
 
 
@@ -80,7 +81,8 @@ def local_answer(prompt):
                     f"{url}/v1/chat/completions",
                     {"messages": [{"role": "system", "content": INSTRUCTIONS},
                                   {"role": "user", "content": prompt}],
-                     "max_tokens": 280, "temperature": 0, "stream": False},
+                     "max_tokens": 130, "temperature": 0, "stream": False,
+                     "response_format": {"type": "json_object"}},
                     timeout=180,
                 )
                 return result["choices"][0]["message"]["content"]
@@ -97,7 +99,8 @@ def generate_reply(evidence):
             result = json_request(
                 "https://api.openai.com/v1/responses",
                 {"model": "gpt-5-mini", "store": False, "max_output_tokens": 900,
-                 "reasoning": {"effort": "low"}, "instructions": INSTRUCTIONS, "input": prompt},
+                 "reasoning": {"effort": "low"}, "instructions": INSTRUCTIONS, "input": prompt,
+                 "text": {"format": {"type": "json_object"}}},
                 key=key,
             )
             answer = "\n".join(
