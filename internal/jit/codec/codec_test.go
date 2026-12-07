@@ -226,6 +226,52 @@ func TestLeafJIT_DuplicateSetAndOversizedWire(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestDerefArenaBoundsRetainedSize(t *testing.T) {
+	type small struct{ Value int64 }
+	type large struct{ Padding [2000]byte }
+	smallType := reflect.TypeOf(small{})
+	largeType := reflect.TypeOf(large{})
+
+	sparse := []derefDesc{{rt: smallType}, {rt: largeType}}
+	require.Nil(t, buildDerefArena(sparse))
+
+	dense := []derefDesc{{rt: smallType}, {rt: largeType}, {rt: smallType}, {rt: smallType}}
+	arena := buildDerefArena(dense)
+	require.NotNil(t, arena)
+	require.Equal(t, 3*smallType.Size(), arena.Size())
+	require.True(t, dense[0].inArena)
+	require.False(t, dense[1].inArena)
+	require.True(t, dense[2].inArena)
+	require.True(t, dense[3].inArena)
+}
+
+func TestLeafJIT_LeftwardOverlappingBinaryEncode(t *testing.T) {
+	type record struct {
+		Data []byte `frugal:"1,required,binary"`
+	}
+
+	// Leave room for the field header and length before either payload.
+	// Test each native copy boundary and both partial and full vector tails.
+	const payload = 7
+	for n := 0; n <= 260; n++ {
+		for _, shift := range []int{1, 3, 17, 31} {
+			backing := make([]byte, payload+n+shift+1)
+			input := backing[payload+shift : payload+shift+n]
+			for i := range input {
+				input[i] = byte(i*37 + 13)
+			}
+			want := bytes.Clone(input)
+			value := &record{Data: input}
+			wire := backing[:EncodedSize(value)]
+			written, err := EncodeObject(wire, nil, value)
+			require.NoError(t, err)
+			require.Equal(t, len(wire), written)
+			require.True(t, bytes.Equal(want, wire[payload:payload+n]),
+				"payload differs at length %d and shift %d", n, shift)
+		}
+	}
+}
+
 func TestLeafJIT_AMD64CodegenDisassembly(t *testing.T) {
 	// Verify AMD64 Leaf-Frame emitter generates valid x86-64 instructions cleanly even when running on ARM64.
 	vt := reflect.TypeOf(testAllTypes{})
@@ -577,4 +623,175 @@ func TestSpeculativeFallthroughDecode(t *testing.T) {
 	for _, sp := range strs {
 		require.Equal(t, sVal, *sp)
 	}
+}
+
+func TestCycle14_AMD64EmitDisassembly(t *testing.T) {
+	// Verify AMD64 codegen produces valid x86-64 machine code for all Cycle 14 IR ops:
+	// dStrPtr, dBatchCheck, dExpectScalarAt, dScalarAt, dReqWideInit, dReqWideMark, dReqWideCheck.
+	fields := make([]reflect.StructField, 70)
+	for i := 0; i < 68; i++ {
+		var ft reflect.Type
+		var tag string
+		switch i % 7 {
+		case 0:
+			ft, tag = reflect.TypeOf(false), "bool"
+		case 1:
+			ft, tag = reflect.TypeOf(int8(0)), "i8"
+		case 2:
+			ft, tag = reflect.TypeOf(int16(0)), "i16"
+		case 3:
+			ft, tag = reflect.TypeOf(int32(0)), "i32"
+		case 4:
+			ft, tag = reflect.TypeOf(int64(0)), "i64"
+		case 5:
+			ft, tag = reflect.TypeOf(float64(0)), "double"
+		default:
+			ft, tag = reflect.TypeOf(testEnum(0)), "testEnum"
+		}
+		fields[i] = reflect.StructField{
+			Name: "F" + string(rune('A'+i/26)) + string(rune('A'+i%26)),
+			Type: ft,
+			Tag:  reflect.StructTag("frugal:\"" + string(rune('0'+(i+1)/10)) + string(rune('0'+(i+1)%10)) + ",required," + tag + "\""),
+		}
+	}
+	fields[68] = reflect.StructField{
+		Name: "SP1",
+		Type: reflect.TypeOf((*string)(nil)),
+		Tag:  `frugal:"69,optional,string"`,
+	}
+	fields[69] = reflect.StructField{
+		Name: "SP2",
+		Type: reflect.TypeOf((*string)(nil)),
+		Tag:  `frugal:"70,optional,string"`,
+	}
+	st := reflect.StructOf(fields)
+	ir, _, err := compileDecoderIR(st, opts.GetDefaultOptions())
+	require.NoError(t, err)
+
+	var seenStrPtr, seenBatch, seenExpectScalar, seenScalarAt, seenWideInit, seenWideMark, seenWideCheck bool
+	for _, in := range ir.ins {
+		switch in.op {
+		case dStrPtr:
+			seenStrPtr = true
+		case dBatchCheck:
+			seenBatch = true
+		case dExpectScalarAt:
+			seenExpectScalar = true
+		case dScalarAt:
+			seenScalarAt = true
+		case dReqWideInit:
+			seenWideInit = true
+		case dReqWideMark:
+			seenWideMark = true
+		case dReqWideCheck:
+			seenWideCheck = true
+		}
+	}
+	require.True(t, seenStrPtr, "expected dStrPtr in IR")
+	require.True(t, seenBatch, "expected dBatchCheck in IR")
+	require.True(t, seenExpectScalar, "expected dExpectScalarAt in IR")
+	require.True(t, seenScalarAt, "expected dScalarAt in IR")
+	require.True(t, seenWideInit, "expected dReqWideInit in IR")
+	require.True(t, seenWideMark, "expected dReqWideMark in IR")
+	require.True(t, seenWideCheck, "expected dReqWideCheck in IR")
+
+	code, err := emitDecoderAMD64(ir)
+	require.NoError(t, err)
+	require.NotEmpty(t, code)
+
+	// Disassemble up to the trailing jump tables (everything before first RET-padded table,
+	// checking at least the first 100 instructions decode cleanly as valid x86-64).
+	off := 0
+	decoded := 0
+	for off < len(code) && decoded < 200 {
+		inst, err := x86asm.Decode(code[off:], 64)
+		require.NoError(t, err, "invalid x86-64 encoding at offset %d", off)
+		require.Greater(t, inst.Len, 0)
+		off += inst.Len
+		decoded++
+	}
+	require.GreaterOrEqual(t, decoded, 100)
+}
+
+func TestCycle15_AMD64SIMDDisassembly(t *testing.T) {
+	origSSSE3 := x64HasSSSE3
+	x64HasSSSE3 = true
+	defer func() { x64HasSSSE3 = origSSSE3 }()
+
+	type simdAndBatchStruct struct {
+		B    bool       `frugal:"1,default,bool"`
+		I8   int8       `frugal:"2,default,i8"`
+		I16  int16      `frugal:"3,default,i16"`
+		I32  int32      `frugal:"4,default,i32"`
+		I64  int64      `frugal:"5,default,i64"`
+		F64  float64    `frugal:"6,default,double"`
+		En   testEnum   `frugal:"7,default,testEnum"`
+		LI16 []int16    `frugal:"8,default,list<i16>"`
+		LI32 []int32    `frugal:"9,default,list<i32>"`
+		LI64 []int64    `frugal:"10,default,list<i64>"`
+		LF64 []float64  `frugal:"11,default,list<double>"`
+		LEn  []testEnum `frugal:"12,default,list<testEnum>"`
+		Str  string     `frugal:"13,default,string"`
+		Bin  []byte     `frugal:"14,default,binary"`
+		PStr *string    `frugal:"15,optional,string"`
+	}
+
+	st := reflect.TypeOf(simdAndBatchStruct{})
+	encIR, _, err := compileEncoderIR(st, opts.GetDefaultOptions())
+	require.NoError(t, err)
+
+	var seenFusedScalar int
+	for _, in := range encIR.ins {
+		if in.op == eWriteFieldScalarAt {
+			seenFusedScalar++
+		}
+	}
+	require.Equal(t, 7, seenFusedScalar, "expected all 7 consecutive scalars to use eWriteFieldScalarAt")
+
+	encCode, err := emitEncoderAMD64(encIR)
+	require.NoError(t, err)
+	require.NotEmpty(t, encCode)
+
+	var encMovdqu, encPshufb int
+	for off := 0; off < len(encCode); {
+		inst, err := x86asm.Decode(encCode[off:], 64)
+		require.NoError(t, err, "invalid x86-64 encoder encoding at offset %d", off)
+		require.Greater(t, inst.Len, 0)
+		switch inst.Op {
+		case x86asm.MOVDQU:
+			encMovdqu++
+		case x86asm.PSHUFB:
+			encPshufb++
+		}
+		off += inst.Len
+	}
+	// 4 SIMD slice types (i16, i32, i64, f64) * 3 PSHUFB (2 in 32B loop + 1 in 16B tail) = 12 PSHUFB.
+	require.Equal(t, 12, encPshufb, "expected 12 PSHUFB instructions in AMD64 encoder")
+	require.GreaterOrEqual(t, encMovdqu, 24, "expected MOVDQU loads/stores in AMD64 encoder")
+
+	decIR, _, err := compileDecoderIR(st, opts.GetDefaultOptions())
+	require.NoError(t, err)
+	decCode, err := emitDecoderAMD64(decIR)
+	require.NoError(t, err)
+	require.NotEmpty(t, decCode)
+
+	var decMovdqu, decPshufb int
+	// Stop before trailing dense jump table if any: decode until we've seen all PSHUFBs and valid instructions.
+	for off := 0; off < len(decCode); {
+		inst, err := x86asm.Decode(decCode[off:], 64)
+		if err != nil {
+			// Trailing jump table data after code epilogue.
+			break
+		}
+		require.Greater(t, inst.Len, 0)
+		switch inst.Op {
+		case x86asm.MOVDQU:
+			decMovdqu++
+		case x86asm.PSHUFB:
+			decPshufb++
+		}
+		off += inst.Len
+	}
+	require.Equal(t, 12, decPshufb, "expected 12 PSHUFB instructions in AMD64 decoder")
+	require.GreaterOrEqual(t, decMovdqu, 24, "expected MOVDQU loads/stores in AMD64 decoder")
 }

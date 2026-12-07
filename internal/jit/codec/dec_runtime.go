@@ -39,13 +39,14 @@ var (
 	DecMissCount uint64
 	DecTypeCount uint64
 
-	decCache = newTypeCache[decProg]()
+	decCache = newDecProgCache()
 
 	zeroBytes     = make([]byte, 0)
 	zeroSliceBase = unsafe.Pointer(unsafe.SliceData(zeroBytes))
 	emptyStrSlice = make([]string, 0)
 	emptyI64Slice = make([]int64, 0)
 	emptyI32Slice = make([]int32, 0)
+	emptyPtrSlice = make([]unsafe.Pointer, 0)
 )
 
 type sliceHeader struct {
@@ -72,6 +73,7 @@ func (e DecodeError) Error() string {
 type decProg struct {
 	entryPC    uintptr
 	vt         reflect.Type // element type T (caller passes *T)
+	arenaType  reflect.Type // optional reflect.StructOf arena batching >=2 *SubStruct deref allocations
 	maps       []*mapDesc
 	defers     []reflect.Type
 	derefTypes []derefDesc
@@ -80,6 +82,60 @@ type decProg struct {
 	reqs       []reqDesc
 	topInit    defs.DefaultInitializer
 	opts       opts.Options
+	reusePlan  atomic.Pointer[reusePlan]
+}
+
+// buildDerefArena synthesizes a single GC-exact Go struct type via reflect.StructOf
+// for compatible pointer-to-struct slots. An interior pointer keeps the
+// entire arena alive, so bound the allocation by the smallest selected slot.
+func buildDerefArena(derefs []derefDesc) reflect.Type {
+	const (
+		maxSlotSize        = 2048
+		maxArenaSizeFactor = 4
+	)
+	var idxs []int
+	var total uintptr
+	smallest := uintptr(maxSlotSize)
+	for i := range derefs {
+		dd := &derefs[i]
+		if dd.kind != derefGeneric || dd.rt.Kind() != reflect.Struct {
+			continue
+		}
+		sz := dd.rt.Size()
+		if sz == 0 || sz > maxSlotSize {
+			continue
+		}
+		nextSmallest := smallest
+		if sz < nextSmallest {
+			nextSmallest = sz
+		}
+		if total+sz > maxArenaSizeFactor*nextSmallest {
+			continue
+		}
+		idxs = append(idxs, i)
+		total += sz
+		smallest = nextSmallest
+	}
+	if len(idxs) < 2 {
+		return nil
+	}
+	fields := make([]reflect.StructField, len(idxs))
+	for k, idx := range idxs {
+		fields[k] = reflect.StructField{
+			Name: fmt.Sprintf("F%d", k),
+			Type: derefs[idx].rt,
+		}
+	}
+	at := reflect.StructOf(fields)
+	if at.Size() > maxArenaSizeFactor*smallest {
+		return nil
+	}
+	for k, idx := range idxs {
+		derefs[idx].inArena = true
+		derefs[idx].arenaSlot = uint8(k)
+		derefs[idx].arenaOff = at.Field(k).Offset
+	}
+	return at
 }
 
 type ifaceHeader struct {
@@ -112,9 +168,11 @@ func resolveDecoder(elemKey uintptr, elemType reflect.Type, o opts.Options) (*de
 			return nil, err
 		}
 		atomic.AddUint64(&DecTypeCount, 1)
+		arenaType := buildDerefArena(ir.derefTypes)
 		return &decProg{
 			entryPC:    pc,
 			vt:         elemType,
+			arenaType:  arenaType,
 			maps:       ir.maps,
 			defers:     ir.defers,
 			derefTypes: ir.derefTypes,
@@ -150,9 +208,11 @@ func PretouchDecoder(elemType reflect.Type, o opts.Options) (map[reflect.Type]st
 			return nil, err
 		}
 		atomic.AddUint64(&DecTypeCount, 1)
+		arenaType := buildDerefArena(ir.derefTypes)
 		return &decProg{
 			entryPC:    pc,
 			vt:         elemType,
+			arenaType:  arenaType,
 			maps:       ir.maps,
 			defers:     ir.defers,
 			derefTypes: ir.derefTypes,
@@ -177,15 +237,20 @@ const (
 )
 
 type noscanSlab struct {
-	buf    []byte
-	pos    int
-	strBuf []string
-	strPos int
+	buf      []byte
+	pos      int
+	strBuf   []string
+	strPos   int
+	reusable bool
 }
 
 func (s *noscanSlab) allocStrSlot() unsafe.Pointer {
 	if s.strPos >= len(s.strBuf) {
-		s.strBuf = make([]string, defaultStrSlabLen)
+		sz := defaultStrSlabLen
+		if s.reusable && len(s.strBuf) > 0 {
+			sz = len(s.strBuf) * 2
+		}
+		s.strBuf = make([]string, sz)
 		s.strPos = 0
 	}
 	p := unsafe.Pointer(&s.strBuf[s.strPos])
@@ -194,10 +259,9 @@ func (s *noscanSlab) allocStrSlot() unsafe.Pointer {
 }
 
 type decCtxBuf struct {
-	ctx        vm.DecodeCtx
-	inlineObjs [inlineObjsCap]unsafe.Pointer
-	objs       []unsafe.Pointer
-	next       *decCtxBuf
+	ctx  vm.DecodeCtx
+	objs []unsafe.Pointer
+	next *decCtxBuf
 }
 
 func (b *decCtxBuf) getChild(depth int) *decCtxBuf {
@@ -214,17 +278,10 @@ func (b *decCtxBuf) releaseObjs(objs []unsafe.Pointer) {
 	for i := range objs {
 		objs[i] = nil
 	}
-	if cap(objs) > inlineObjsCap {
-		if b.objs == nil {
-			for i := range b.inlineObjs {
-				b.inlineObjs[i] = nil
-			}
-		}
-		if cap(objs) <= maxPooledObjsCap {
-			b.objs = objs[:0]
-		} else {
-			b.objs = nil
-		}
+	if cap(objs) <= maxPooledObjsCap {
+		b.objs = objs[:0]
+	} else {
+		b.objs = nil
 	}
 }
 
@@ -272,6 +329,9 @@ func (s *noscanSlab) ensure(need, align int) {
 		return
 	}
 	sz := defaultSlabSize
+	if s.reusable && len(s.buf) > 0 {
+		sz = len(s.buf) * 2
+	}
 	if need > sz {
 		sz = need
 	}
@@ -284,7 +344,7 @@ func (s *noscanSlab) allocString(src []byte) string {
 	if n == 0 {
 		return ""
 	}
-	if n > defaultSlabSize/2 {
+	if !s.reusable && n > defaultSlabSize/2 {
 		return string(src)
 	}
 	s.ensure(n, 1)
@@ -299,7 +359,7 @@ func (s *noscanSlab) allocBytes(src []byte) []byte {
 	if n == 0 {
 		return zeroBytes
 	}
-	if n > defaultSlabSize/2 {
+	if !s.reusable && n > defaultSlabSize/2 {
 		cp := make([]byte, n)
 		copy(cp, src)
 		return cp
@@ -316,7 +376,7 @@ func (s *noscanSlab) allocI64Slice(n int) []int64 {
 		return emptyI64Slice
 	}
 	need := n * 8
-	if need > defaultSlabSize/2 {
+	if !s.reusable && need > defaultSlabSize/2 {
 		return make([]int64, n)
 	}
 	s.ensure(need, 8)
@@ -330,7 +390,7 @@ func (s *noscanSlab) allocI32Slice(n int) []int32 {
 		return emptyI32Slice
 	}
 	need := n * 4
-	if need > defaultSlabSize/2 {
+	if !s.reusable && need > defaultSlabSize/2 {
 		return make([]int32, n)
 	}
 	s.ensure(need, 4)
@@ -340,7 +400,7 @@ func (s *noscanSlab) allocI32Slice(n int) []int32 {
 }
 
 // Cache ptrTypeKey -> *decProg so DecodeObject skips reflect.TypeOf(val).Elem() on hot path!
-var ptrDecCache = newTypeCache[decProg]()
+var ptrDecCache = newDecProgCache()
 
 // DecodeObject deserializes buf into val (must be a non-nil pointer).
 func DecodeObject(buf []byte, val interface{}) (int, error) {
@@ -348,7 +408,10 @@ func DecodeObject(buf []byte, val interface{}) (int, error) {
 	if ptrKey == 0 {
 		return 0, DecodeError{nil}
 	}
-	prog, ok := ptrDecCache.get(ptrKey)
+	prog, ok := ptrDecCache.getFast(ptrKey)
+	if !ok {
+		prog, ok = ptrDecCache.get(ptrKey)
+	}
 	if !ok {
 		vt := reflect.TypeOf(val)
 		if vt.Kind() != reflect.Pointer {
@@ -370,7 +433,7 @@ func DecodeObject(buf []byte, val interface{}) (int, error) {
 
 	slab := slabPool.Get().(*noscanSlab)
 	ctxBuf, ctxSlot := getDecCtx()
-	n, err := runDecode(prog, buf, data, slab, ctxBuf, 0)
+	n, err := runDecode(prog, buf, data, slab, ctxBuf, 0, nil)
 	putDecCtx(ctxBuf, ctxSlot)
 	slabPool.Put(slab)
 	runtime.KeepAlive(val)
@@ -380,7 +443,7 @@ func DecodeObject(buf []byte, val interface{}) (int, error) {
 
 // commitPtrWrites applies all queued integer PtrWrites using standard Go pointer
 // assignments so the Go compiler emits exact GC write barriers for every Go version.
-func commitPtrWrites(ctx *vm.DecodeCtx, objs []unsafe.Pointer, slabBase, bufBase unsafe.Pointer) {
+func commitPtrWrites(ctx *vm.DecodeCtx, objs []unsafe.Pointer, slab *noscanSlab, slabBase, bufBase unsafe.Pointer) {
 	n := int(ctx.WriteLen)
 	if n == 0 {
 		return
@@ -389,18 +452,40 @@ func commitPtrWrites(ctx *vm.DecodeCtx, objs []unsafe.Pointer, slabBase, bufBase
 	for i := range writes {
 		w := writes[i]
 		dst := (*unsafe.Pointer)(unsafe.Add(objs[w.ObjIdx], uintptr(w.FieldOff)))
-		switch w.SrcFlag {
+		switch w.SrcFlag & 0xff {
 		case vm.SrcSlab:
 			*dst = unsafe.Add(slabBase, uintptr(w.SrcOff))
 		case vm.SrcBuf:
 			*dst = unsafe.Add(bufBase, uintptr(w.SrcOff))
 		case vm.SrcNil:
-			*dst = nil
+			if *dst != nil {
+				*dst = nil
+			}
 		case vm.SrcZeroSlice:
 			*dst = zeroSliceBase
+		case vm.SrcStrSlot:
+			slot := &slab.strBuf[w.SrcFlag>>8]
+			*(*unsafe.Pointer)(unsafe.Pointer(slot)) = unsafe.Add(slabBase, uintptr(w.SrcOff))
+			*dst = unsafe.Pointer(slot)
+		case vm.SrcStrSlotEmpty:
+			slot := &slab.strBuf[w.SrcFlag>>8]
+			*(*unsafe.Pointer)(unsafe.Pointer(slot)) = nil
+			*dst = unsafe.Pointer(slot)
 		}
 	}
 	ctx.WriteLen = 0
+}
+
+func syncStrSlabCtx(ctx *vm.DecodeCtx, slab *noscanSlab) {
+	if len(slab.strBuf) > 0 {
+		ctx.StrSlabPtr = uintptr(unsafe.Pointer(unsafe.SliceData(slab.strBuf)))
+		ctx.StrSlabPos = int64(slab.strPos) * 16
+		ctx.StrSlabCap = int64(len(slab.strBuf)) * 16
+	} else {
+		ctx.StrSlabPtr = 0
+		ctx.StrSlabPos = 0
+		ctx.StrSlabCap = 0
+	}
 }
 
 type multiReqState struct {
@@ -408,7 +493,7 @@ type multiReqState struct {
 	seen    map[uint16]bool
 }
 
-func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab, cur *decCtxBuf, depth int) (int, error) {
+func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab, cur *decCtxBuf, depth int, stash *reuseStash) (int, error) {
 	if prog.topInit != nil {
 		callInitDefault(prog.topInit, root)
 	}
@@ -423,12 +508,27 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 		ctx.BufLen = 0
 	}
 
-	var objs []unsafe.Pointer
-	if cur.objs != nil {
-		objs = append(cur.objs[:0], root)
-	} else {
-		cur.inlineObjs[0] = root
-		objs = cur.inlineObjs[:1]
+	var inlineObjs [inlineObjsCap]unsafe.Pointer
+	inlineObjs[0] = root
+	objs := inlineObjs[:1]
+	var heapObjs []unsafe.Pointer
+	appendObj := func(p unsafe.Pointer) uint32 {
+		idx := uint32(len(objs))
+		if heapObjs == nil && len(objs) < inlineObjsCap {
+			objs = append(objs, p)
+			return idx
+		}
+		if heapObjs == nil {
+			if cur.objs != nil && cap(cur.objs) >= inlineObjsCap+1 {
+				heapObjs = append(cur.objs[:0], objs...)
+			} else {
+				heapObjs = make([]unsafe.Pointer, len(objs), inlineObjsCap*2)
+				copy(heapObjs, objs)
+			}
+		}
+		heapObjs = append(heapObjs, p)
+		objs = heapObjs
+		return idx
 	}
 
 	slabBase := unsafe.Pointer(unsafe.SliceData(slab.buf))
@@ -453,9 +553,12 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 	ctx.StackPtr = 0
 	ctx.StackCap = vm.DecInlineStackCap
 	ctx.LoopBudget = vm.DefaultLoopBudget
+	syncStrSlabCtx(ctx, slab)
 
 	var dynStack []vm.DecFrame
 	var reqStack []multiReqState
+	var arenaBase unsafe.Pointer
+	var arenaUsed uint64
 
 	getStackSlice := func() []vm.DecFrame {
 		if dynStack != nil {
@@ -467,20 +570,27 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 	pc := prog.entryPC
 	for {
 		exit := vm.Enter(pc, unsafe.Pointer(ctx))
-		// Invariant I5: ALWAYS commit pending PtrWrites against the current slabBase first!
-		commitPtrWrites(ctx, objs, slabBase, bufBase)
+		// Invariant I5: ALWAYS commit pending PtrWrites against the current slabBase/strBuf first!
+		if ctx.WriteLen != 0 {
+			commitPtrWrites(ctx, objs, slab, slabBase, bufBase)
+		}
 		slab.pos = int(ctx.SlabPos)
+		slab.strPos = int(ctx.StrSlabPos >> 4)
 
 		switch exit {
 		case vm.ExitDone:
 			ic := int(ctx.IC)
-			cur.releaseObjs(objs)
+			if heapObjs != nil {
+				cur.releaseObjs(heapObjs)
+			}
 			return ic, nil
 
 		case vm.ExitError:
 			ic := int(ctx.IC)
 			err := decodeErrFromCtx(prog, ctx)
-			cur.releaseObjs(objs)
+			if heapObjs != nil {
+				cur.releaseObjs(heapObjs)
+			}
 			return ic, err
 
 		case vm.ExitYield:
@@ -492,7 +602,9 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 			if newCap > defs.StackSize {
 				if int(ctx.StackCap) >= defs.StackSize {
 					ic := int(ctx.IC)
-					cur.releaseObjs(objs)
+					if heapObjs != nil {
+						cur.releaseObjs(heapObjs)
+					}
 					return ic, fmt.Errorf("frugal: decoder stack overflow")
 				}
 				newCap = defs.StackSize
@@ -516,23 +628,97 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 			}
 			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
+		case vm.ExitFlushStrSlab:
+			sz := defaultStrSlabLen
+			if slab.reusable && len(slab.strBuf) > 0 {
+				sz = len(slab.strBuf) * 2
+				if sz > 1<<20 {
+					sz = 1 << 20
+				}
+			}
+			slab.strBuf = make([]string, sz)
+			slab.strPos = 0
+			syncStrSlabCtx(ctx, slab)
+			pc = prog.entryPC + uintptr(ctx.ResumeOff)
+
+		case vm.ExitAllocLargeStr:
+			n := int(ctx.Arg0)
+			kind := ctx.Arg1 // 0=string, 1=[]byte, 2=*string
+			src := buf[ctx.IC+4 : ctx.IC+4+int64(n)]
+			dst := unsafe.Add(objs[ctx.ObjIdx], uintptr(ctx.ObjOff))
+			if slab.reusable {
+				slab.ensure(n, 1)
+				slabBase = unsafe.Pointer(unsafe.SliceData(slab.buf))
+				p := unsafe.Add(slabBase, uintptr(slab.pos))
+				copy(slab.buf[slab.pos:slab.pos+n], src)
+				slab.pos += n
+				ctx.SlabPtr = uintptr(slabBase)
+				ctx.SlabPos = int64(slab.pos)
+				ctx.SlabCap = int64(len(slab.buf))
+				switch kind {
+				case 0:
+					*(*string)(dst) = unsafe.String((*byte)(p), n)
+				case 1:
+					*(*[]byte)(dst) = unsafe.Slice((*byte)(p), n)
+				case 2:
+					slot := (*string)(slab.allocStrSlot())
+					*slot = unsafe.String((*byte)(p), n)
+					*(*unsafe.Pointer)(dst) = unsafe.Pointer(slot)
+					syncStrSlabCtx(ctx, slab)
+				}
+			} else {
+				cp := make([]byte, n)
+				copy(cp, src)
+				switch kind {
+				case 0:
+					*(*string)(dst) = unsafe.String(unsafe.SliceData(cp), n)
+				case 1:
+					*(*[]byte)(dst) = cp
+				case 2:
+					slot := (*string)(slab.allocStrSlot())
+					*slot = unsafe.String(unsafe.SliceData(cp), n)
+					*(*unsafe.Pointer)(dst) = unsafe.Pointer(slot)
+					syncStrSlabCtx(ctx, slab)
+				}
+			}
+			ctx.IC += 4 + int64(n)
+			pc = prog.entryPC + uintptr(ctx.ResumeOff)
+
 		case vm.ExitDerefAlloc:
-			dd := prog.derefTypes[ctx.Arg0]
+			dd := &prog.derefTypes[ctx.Arg0]
 			dst := (*unsafe.Pointer)(unsafe.Add(objs[ctx.ObjIdx], uintptr(ctx.ObjOff)))
 			p := *dst
 			if p == nil {
 				switch dd.kind {
 				case derefString:
 					p = slab.allocStrSlot()
+					syncStrSlabCtx(ctx, slab)
 				case derefBinary:
 					p = unsafe.Pointer(new([]byte))
 				default:
-					p = reflect.New(dd.rt).UnsafePointer()
+					if stash != nil {
+						p = stash.popStruct(dd.rtKey)
+					}
+					if p == nil {
+						if dd.inArena {
+							bit := uint64(1) << dd.arenaSlot
+							if arenaUsed&bit == 0 {
+								if arenaBase == nil {
+									arenaBase = reflect.New(prog.arenaType).UnsafePointer()
+								}
+								arenaUsed |= bit
+								p = unsafe.Add(arenaBase, dd.arenaOff)
+							} else {
+								p = reflect.New(dd.rt).UnsafePointer()
+							}
+						} else {
+							p = reflect.New(dd.rt).UnsafePointer()
+						}
+					}
 				}
 				*dst = p // Go compiler emits exact GC write barrier!
 			}
-			idx := uint32(len(objs))
-			objs = append(objs, p)
+			idx := appendObj(p)
 			ctx.WP = uintptr(p)
 			ctx.ObjIdx = idx
 			ctx.ObjOff = 0
@@ -544,7 +730,9 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 			rem := len(buf) - int(ctx.IC)
 			if cnt < 0 || cnt > rem {
 				ic := int(ctx.IC)
-				cur.releaseObjs(objs)
+				if heapObjs != nil {
+					cur.releaseObjs(heapObjs)
+				}
 				return ic, fmt.Errorf("frugal: declared list size %d exceeds remaining buffer %d", cnt, rem)
 			}
 			dst := unsafe.Add(objs[ctx.ObjIdx], uintptr(ctx.ObjOff))
@@ -559,70 +747,154 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 				top.Counter = 0
 			} else {
 				var elemBase unsafe.Pointer
+				decodedInGo := false
 				switch sd.kind {
 				case sliceAllocString:
-					s := make([]string, cnt)
-					elemBase = unsafe.Pointer(unsafe.SliceData(s))
+					var capN int
+					if stash != nil {
+						elemBase, capN = stash.popSlice(stringElemKey, cnt)
+					}
+					if elemBase == nil {
+						s := make([]string, cnt)
+						elemBase = unsafe.Pointer(unsafe.SliceData(s))
+						capN = cnt
+					}
 					sh := (*sliceHeader)(dst)
 					sh.data = elemBase
 					sh.len = cnt
-					sh.cap = cnt
+					sh.cap = capN
 				case sliceAllocBinary:
-					s := make([][]byte, cnt)
-					elemBase = unsafe.Pointer(unsafe.SliceData(s))
+					var capN int
+					if stash != nil {
+						elemBase, capN = stash.popSlice(bytesElemKey, cnt)
+					}
+					if elemBase == nil {
+						s := make([][]byte, cnt)
+						elemBase = unsafe.Pointer(unsafe.SliceData(s))
+						capN = cnt
+					}
 					sh := (*sliceHeader)(dst)
 					sh.data = elemBase
 					sh.len = cnt
-					sh.cap = cnt
+					sh.cap = capN
 				case sliceAllocPtrStruct:
-					// Batch-allocate ONE contiguous []SubStruct (or single reflect.New when cnt==1)
-					// plus native []unsafe.Pointer (GC-identical to []*SubStruct: 1 alloc instead of 2).
-					var backingPtr unsafe.Pointer
-					if cnt == 1 {
-						backingPtr = reflect.New(sd.elemType).UnsafePointer()
+					if stash != nil && stash.hasStruct(sd.backingElemKey) {
+						elemProg, err := sd.resolveElemProg(prog.opts)
+						if err != nil {
+							ic := int(ctx.IC)
+							if heapObjs != nil {
+								cur.releaseObjs(heapObjs)
+							}
+							return ic, err
+						}
+						ptrsData, ptrsCap := stash.popSlice(sd.elemKey, cnt)
+						if ptrsData == nil {
+							ptrs := make([]unsafe.Pointer, cnt)
+							ptrsData = unsafe.Pointer(unsafe.SliceData(ptrs))
+							ptrsCap = cnt
+						}
+						ptrsSlice := unsafe.Slice((*unsafe.Pointer)(ptrsData), cnt)
+						var remBase unsafe.Pointer
+						var remIdx int
+						childCtx := cur.getChild(depth)
+						for i := 0; i < cnt; i++ {
+							ep := stash.popStruct(sd.backingElemKey)
+							if ep == nil {
+								if remBase == nil {
+									remBase = sd.backing.alloc(cnt - i)
+									remIdx = 0
+								}
+								ep = unsafe.Add(remBase, uintptr(remIdx)*sd.elemSize)
+								remIdx++
+							}
+							consumed, err := runDecode(elemProg, buf[ctx.IC:], ep, slab, childCtx, depth+1, stash)
+							if err != nil {
+								ic := int(ctx.IC)
+								if heapObjs != nil {
+									cur.releaseObjs(heapObjs)
+								}
+								return ic + consumed, err
+							}
+							ctx.IC += int64(consumed)
+							ptrsSlice[i] = ep
+						}
+						sh := (*sliceHeader)(dst)
+						sh.data = ptrsData
+						sh.len = cnt
+						sh.cap = ptrsCap
+						slabBase = unsafe.Pointer(unsafe.SliceData(slab.buf))
+						ctx.SlabPtr = uintptr(slabBase)
+						ctx.SlabPos = int64(slab.pos)
+						ctx.SlabCap = int64(len(slab.buf))
+						syncStrSlabCtx(ctx, slab)
+						top.Counter = 0
+						decodedInGo = true
 					} else {
-						backingPtr = reflect.MakeSlice(sd.backingType, cnt, cnt).UnsafePointer()
+						// Batch-allocate ONE contiguous backing array (1..8 via cached ArrayOf, >8 via MakeSlice)
+						// plus native []unsafe.Pointer (GC-identical to []*SubStruct: 0 garbage SliceHeader).
+						backingPtr := sd.backing.alloc(cnt)
+						var ptrsData unsafe.Pointer
+						var ptrsCap int
+						if stash != nil {
+							ptrsData, ptrsCap = stash.popSlice(sd.elemKey, cnt)
+						}
+						if ptrsData == nil {
+							ptrs := make([]unsafe.Pointer, cnt)
+							ptrsData = unsafe.Pointer(unsafe.SliceData(ptrs))
+							ptrsCap = cnt
+						}
+						ptrsSlice := unsafe.Slice((*unsafe.Pointer)(ptrsData), cnt)
+						for i := 0; i < cnt; i++ {
+							ptrsSlice[i] = unsafe.Add(backingPtr, uintptr(i)*sd.elemSize)
+						}
+						sh := (*sliceHeader)(dst)
+						sh.data = ptrsData
+						sh.len = cnt
+						sh.cap = ptrsCap
+						elemBase = backingPtr
 					}
-					ptrs := make([]unsafe.Pointer, cnt)
-					for i := 0; i < cnt; i++ {
-						ptrs[i] = unsafe.Add(backingPtr, uintptr(i)*sd.elemSize)
-					}
-					sh := (*sliceHeader)(dst)
-					sh.data = unsafe.Pointer(unsafe.SliceData(ptrs))
-					sh.len = cnt
-					sh.cap = cnt
-					elemBase = backingPtr
 				default:
-					sl := reflect.MakeSlice(sd.sliceType, cnt, cnt)
-					elemBase = sl.UnsafePointer()
+					var capN int
+					if stash != nil {
+						elemBase, capN = stash.popSlice(sd.elemKey, cnt)
+					}
+					if elemBase == nil {
+						elemBase = sd.backing.alloc(cnt)
+						capN = cnt
+					}
 					sh := (*sliceHeader)(dst)
 					sh.data = elemBase
 					sh.len = cnt
-					sh.cap = cnt
+					sh.cap = capN
 				}
-				idx := uint32(len(objs))
-				objs = append(objs, elemBase)
-				ctx.WP = uintptr(elemBase)
-				ctx.ObjIdx = idx
-				ctx.ObjOff = 0
-				top.Counter = uint64(cnt)
+				if !decodedInGo {
+					idx := appendObj(elemBase)
+					ctx.WP = uintptr(elemBase)
+					ctx.ObjIdx = idx
+					ctx.ObjOff = 0
+					top.Counter = uint64(cnt)
+				}
 			}
 			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		case vm.ExitDecodeMap:
 			md := prog.maps[ctx.Arg0]
 			dst := unsafe.Add(objs[ctx.ObjIdx], uintptr(ctx.ObjOff))
-			newIC, err := decodeMap(md, buf, int(ctx.IC), dst, slab, cur, depth)
+			raw, newIC, err := decodeMap(md, buf, int(ctx.IC), slab, cur, depth, stash)
 			if err != nil {
-				cur.releaseObjs(objs)
+				if heapObjs != nil {
+					cur.releaseObjs(heapObjs)
+				}
 				return newIC, err
 			}
+			*(*unsafe.Pointer)(dst) = raw
 			ctx.IC = int64(newIC)
 			// Sync slab in case decodeMap advanced/refilled it.
 			slabBase = unsafe.Pointer(unsafe.SliceData(slab.buf))
 			ctx.SlabPtr = uintptr(slabBase)
 			ctx.SlabPos = int64(slab.pos)
 			ctx.SlabCap = int64(len(slab.buf))
+			syncStrSlabCtx(ctx, slab)
 			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		case vm.ExitDecodeDefer:
@@ -630,14 +902,18 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 			child, err := resolveDecoder(rtypeKey(dt), dt, prog.opts)
 			if err != nil {
 				ic := int(ctx.IC)
-				cur.releaseObjs(objs)
+				if heapObjs != nil {
+					cur.releaseObjs(heapObjs)
+				}
 				return ic, err
 			}
 			dst := unsafe.Add(objs[ctx.ObjIdx], uintptr(ctx.ObjOff))
-			consumed, err := runDecode(child, buf[ctx.IC:], dst, slab, cur.getChild(depth), depth+1)
+			consumed, err := runDecode(child, buf[ctx.IC:], dst, slab, cur.getChild(depth), depth+1, stash)
 			if err != nil {
 				ic := int(ctx.IC)
-				cur.releaseObjs(objs)
+				if heapObjs != nil {
+					cur.releaseObjs(heapObjs)
+				}
 				return ic + consumed, err
 			}
 			ctx.IC += int64(consumed)
@@ -645,12 +921,15 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 			ctx.SlabPtr = uintptr(slabBase)
 			ctx.SlabPos = int64(slab.pos)
 			ctx.SlabCap = int64(len(slab.buf))
+			syncStrSlabCtx(ctx, slab)
 			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		case vm.ExitSkipField:
 			newIC, err := skipValue(buf, int(ctx.IC), defs.Tag(ctx.Tag))
 			if err != nil {
-				cur.releaseObjs(objs)
+				if heapObjs != nil {
+					cur.releaseObjs(heapObjs)
+				}
 				return newIC, err
 			}
 			ctx.IC = int64(newIC)
@@ -659,7 +938,9 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 		case vm.ExitSkipStruct:
 			newIC, err := skipValue(buf, int(ctx.IC), defs.T_struct)
 			if err != nil {
-				cur.releaseObjs(objs)
+				if heapObjs != nil {
+					cur.releaseObjs(heapObjs)
+				}
 				return newIC, err
 			}
 			ctx.IC = int64(newIC)
@@ -688,7 +969,9 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 			for _, id := range rd.reqIDs {
 				if !top.seen[id] {
 					ic := int(ctx.IC)
-					cur.releaseObjs(objs)
+					if heapObjs != nil {
+						cur.releaseObjs(heapObjs)
+					}
 					return ic, fmt.Errorf("frugal: missing required field %d for type %s", id, rd.structType)
 				}
 			}
@@ -711,7 +994,7 @@ func decodeErrFromCtx(prog *decProg, ctx *vm.DecodeCtx) error {
 	case vm.ErrMissingRequired:
 		rd := &prog.reqs[ctx.Arg0]
 		remMask := uint64(ctx.Arg1)
-		bit := bits.TrailingZeros64(remMask)
+		bit := int(ctx.Arg2)*64 + bits.TrailingZeros64(remMask)
 		fid := uint16(0)
 		if bit < len(rd.reqIDs) {
 			fid = rd.reqIDs[bit]
@@ -748,7 +1031,16 @@ func readBin(buf []byte, pos int, slab *noscanSlab) ([]byte, int, error) {
 	return slab.allocBytes(buf[pos : pos+ln]), pos + ln, nil
 }
 
-func readStrSlice(buf []byte, pos int, slab *noscanSlab) ([]string, int, error) {
+func reuseOrMakeMap[K comparable, V any](stash *reuseStash, rtKey uintptr, cnt int) map[K]V {
+	if stash != nil {
+		if raw := stash.popMap(rtKey); raw != nil {
+			return *(*map[K]V)(unsafe.Pointer(&raw))
+		}
+	}
+	return make(map[K]V, cnt)
+}
+
+func readStrSlice(buf []byte, pos int, slab *noscanSlab, stash *reuseStash) ([]string, int, error) {
 	if pos+5 > len(buf) {
 		return nil, pos, fmt.Errorf("frugal: unexpected EOF decoding string list header")
 	}
@@ -774,7 +1066,15 @@ func readStrSlice(buf []byte, pos int, slab *noscanSlab) ([]string, int, error) 
 	if cnt > (len(buf)-pos)/4 {
 		return nil, pos, fmt.Errorf("frugal: list length %d exceeds remaining wire bytes", cnt)
 	}
-	s := make([]string, cnt)
+	var s []string
+	if stash != nil {
+		if data, c := stash.popSlice(stringElemKey, cnt); data != nil {
+			s = unsafe.Slice((*string)(data), c)[:cnt]
+		}
+	}
+	if s == nil {
+		s = make([]string, cnt)
+	}
 	for i := 0; i < cnt; i++ {
 		str, p2, err := readStr(buf, pos, slab)
 		if err != nil {
@@ -854,6 +1154,57 @@ func readI32Slice(buf []byte, pos int, slab *noscanSlab) ([]int32, int, error) {
 	return s, pos, nil
 }
 
+func readPtrStructSlice(md *mapDesc, vProg *decProg, buf []byte, pos int, slab *noscanSlab, child *decCtxBuf, depth int, stash *reuseStash) ([]unsafe.Pointer, int, error) {
+	if pos+5 > len(buf) {
+		return nil, pos, fmt.Errorf("frugal: unexpected EOF decoding struct list header")
+	}
+	et := defs.Tag(buf[pos])
+	if et != defs.T_struct {
+		return nil, pos, fmt.Errorf("frugal: type mismatch, %d expected, got %d", defs.T_struct, et)
+	}
+	cnt := int(int32(binary.BigEndian.Uint32(buf[pos+1:])))
+	pos += 5
+	if cnt < 0 || cnt > len(buf)-pos {
+		return nil, pos, fmt.Errorf("frugal: declared list size %d exceeds remaining buffer %d", cnt, len(buf)-pos)
+	}
+	if cnt == 0 {
+		return emptyPtrSlice, pos, nil
+	}
+	var ptrs []unsafe.Pointer
+	if stash != nil {
+		if data, capN := stash.popSlice(md.vListElemKey, cnt); data != nil {
+			ptrs = unsafe.Slice((*unsafe.Pointer)(data), capN)[:cnt]
+		}
+	}
+	if ptrs == nil {
+		ptrs = make([]unsafe.Pointer, cnt)
+	}
+	var base unsafe.Pointer
+	var idx int
+	stride := md.v.V.V.S.Size()
+	for i := 0; i < cnt; i++ {
+		var ep unsafe.Pointer
+		if stash != nil {
+			ep = stash.popStruct(md.vStructKey)
+		}
+		if ep == nil {
+			if base == nil {
+				base = md.vBacking.alloc(cnt - i)
+				idx = 0
+			}
+			ep = unsafe.Add(base, uintptr(idx)*stride)
+			idx++
+		}
+		consumed, err := runDecode(vProg, buf[pos:], ep, slab, child, depth+1, stash)
+		if err != nil {
+			return nil, pos + consumed, err
+		}
+		pos += consumed
+		ptrs[i] = ep
+	}
+	return ptrs, pos, nil
+}
+
 func (md *mapDesc) resolveDecProg(isKey bool) (*decProg, error) {
 	var slot *atomic.Pointer[decProg]
 	var t *defs.Type
@@ -870,6 +1221,8 @@ func (md *mapDesc) resolveDecProg(isKey bool) (*decProg, error) {
 	st := t.S
 	if t.T == defs.T_pointer {
 		st = t.V.S
+	} else if (t.T == defs.T_list || t.T == defs.T_set) && t.V != nil && t.V.T == defs.T_pointer && t.V.V != nil && t.V.V.T == defs.T_struct {
+		st = t.V.V.S
 	}
 	p, err := resolveDecoder(rtypeKey(st), st, md.opts)
 	if err != nil {
@@ -879,59 +1232,58 @@ func (md *mapDesc) resolveDecProg(isKey bool) (*decProg, error) {
 	return p, nil
 }
 
-func decodeMap(md *mapDesc, buf []byte, pos int, dst unsafe.Pointer, slab *noscanSlab, cur *decCtxBuf, depth int) (int, error) {
+func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBuf, depth int, stash *reuseStash) (unsafe.Pointer, int, error) {
 	if pos+6 > len(buf) {
-		return pos, fmt.Errorf("frugal: unexpected EOF reading map header")
+		return nil, pos, fmt.Errorf("frugal: unexpected EOF reading map header")
 	}
 	kt := defs.Tag(buf[pos])
 	vt := defs.Tag(buf[pos+1])
 	if kt != md.kTag {
-		return pos, fmt.Errorf("frugal: map key type mismatch, expected %d got %d", md.kTag, kt)
+		return nil, pos, fmt.Errorf("frugal: map key type mismatch, expected %d got %d", md.kTag, kt)
 	}
 	if vt != md.vTag {
-		return pos, fmt.Errorf("frugal: map value type mismatch, expected %d got %d", md.vTag, vt)
+		return nil, pos, fmt.Errorf("frugal: map value type mismatch, expected %d got %d", md.vTag, vt)
 	}
 	cnt := int(int32(binary.BigEndian.Uint32(buf[pos+2:])))
 	pos += 6
 	if cnt < 0 {
-		return pos, fmt.Errorf("frugal: negative map length %d", cnt)
+		return nil, pos, fmt.Errorf("frugal: negative map length %d", cnt)
 	}
 	minPair := 2
 	if md.kFixed > 0 && md.vFixed > 0 {
 		minPair = md.kFixed + md.vFixed
 	}
 	if cnt > (len(buf)-pos)/minPair {
-		return pos, fmt.Errorf("frugal: declared map size %d exceeds remaining buffer %d", cnt, len(buf)-pos)
+		return nil, pos, fmt.Errorf("frugal: declared map size %d exceeds remaining buffer %d", cnt, len(buf)-pos)
 	}
 
 	// Fast monomorphic SwissMap-native paths!
 	switch md.fast {
 	case mapFastStrStr:
-		m := make(map[string]string, cnt)
+		m := reuseOrMakeMap[string, string](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			k, p2, err := readStr(buf, pos, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			v, p3, err := readStr(buf, p2, slab)
 			if err != nil {
-				return p3, err
+				return nil, p3, err
 			}
 			m[k] = v
 			pos = p3
 		}
-		*(*map[string]string)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastStrI64:
-		m := make(map[string]int64, cnt)
+		m := reuseOrMakeMap[string, int64](stash, md.rtKey, cnt)
 		if md.vIsEnum {
 			for i := 0; i < cnt; i++ {
 				k, p2, err := readStr(buf, pos, slab)
 				if err != nil {
-					return p2, err
+					return nil, p2, err
 				}
 				if p2+4 > len(buf) {
-					return p2, fmt.Errorf("frugal: unexpected EOF in map<string:enum>")
+					return nil, p2, fmt.Errorf("frugal: unexpected EOF in map<string:enum>")
 				}
 				m[k] = int64(int32(binary.BigEndian.Uint32(buf[p2:])))
 				pos = p2 + 4
@@ -940,89 +1292,84 @@ func decodeMap(md *mapDesc, buf []byte, pos int, dst unsafe.Pointer, slab *nosca
 			for i := 0; i < cnt; i++ {
 				k, p2, err := readStr(buf, pos, slab)
 				if err != nil {
-					return p2, err
+					return nil, p2, err
 				}
 				if p2+8 > len(buf) {
-					return p2, fmt.Errorf("frugal: unexpected EOF in map<string:i64>")
+					return nil, p2, fmt.Errorf("frugal: unexpected EOF in map<string:i64>")
 				}
 				m[k] = int64(binary.BigEndian.Uint64(buf[p2:]))
 				pos = p2 + 8
 			}
 		}
-		*(*map[string]int64)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastStrI32:
-		m := make(map[string]int32, cnt)
+		m := reuseOrMakeMap[string, int32](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			k, p2, err := readStr(buf, pos, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			if p2+4 > len(buf) {
-				return p2, fmt.Errorf("frugal: unexpected EOF in map<string:i32>")
+				return nil, p2, fmt.Errorf("frugal: unexpected EOF in map<string:i32>")
 			}
 			m[k] = int32(binary.BigEndian.Uint32(buf[p2:]))
 			pos = p2 + 4
 		}
-		*(*map[string]int32)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastStrBool:
-		m := make(map[string]bool, cnt)
+		m := reuseOrMakeMap[string, bool](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			k, p2, err := readStr(buf, pos, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			if p2+1 > len(buf) {
-				return p2, fmt.Errorf("frugal: unexpected EOF in map<string:bool>")
+				return nil, p2, fmt.Errorf("frugal: unexpected EOF in map<string:bool>")
 			}
 			m[k] = buf[p2] != 0
 			pos = p2 + 1
 		}
-		*(*map[string]bool)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastStrF64:
-		m := make(map[string]float64, cnt)
+		m := reuseOrMakeMap[string, float64](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			k, p2, err := readStr(buf, pos, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			if p2+8 > len(buf) {
-				return p2, fmt.Errorf("frugal: unexpected EOF in map<string:double>")
+				return nil, p2, fmt.Errorf("frugal: unexpected EOF in map<string:double>")
 			}
 			m[k] = math.Float64frombits(binary.BigEndian.Uint64(buf[p2:]))
 			pos = p2 + 8
 		}
-		*(*map[string]float64)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastStrBin:
-		m := make(map[string][]byte, cnt)
+		m := reuseOrMakeMap[string, []byte](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			k, p2, err := readStr(buf, pos, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			v, p3, err := readBin(buf, p2, slab)
 			if err != nil {
-				return p3, err
+				return nil, p3, err
 			}
 			m[k] = v
 			pos = p3
 		}
-		*(*map[string][]byte)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI64Str:
-		m := make(map[int64]string, cnt)
+		m := reuseOrMakeMap[int64, string](stash, md.rtKey, cnt)
 		if md.kIsEnum {
 			for i := 0; i < cnt; i++ {
 				if pos+4 > len(buf) {
-					return pos, fmt.Errorf("frugal: unexpected EOF in map<enum:string>")
+					return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<enum:string>")
 				}
 				k := int64(int32(binary.BigEndian.Uint32(buf[pos:])))
 				v, p2, err := readStr(buf, pos+4, slab)
 				if err != nil {
-					return p2, err
+					return nil, p2, err
 				}
 				m[k] = v
 				pos = p2
@@ -1030,21 +1377,20 @@ func decodeMap(md *mapDesc, buf []byte, pos int, dst unsafe.Pointer, slab *nosca
 		} else {
 			for i := 0; i < cnt; i++ {
 				if pos+8 > len(buf) {
-					return pos, fmt.Errorf("frugal: unexpected EOF in map<i64:string>")
+					return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i64:string>")
 				}
 				k := int64(binary.BigEndian.Uint64(buf[pos:]))
 				v, p2, err := readStr(buf, pos+8, slab)
 				if err != nil {
-					return p2, err
+					return nil, p2, err
 				}
 				m[k] = v
 				pos = p2
 			}
 		}
-		*(*map[int64]string)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI64I64:
-		m := make(map[int64]int64, cnt)
+		m := reuseOrMakeMap[int64, int64](stash, md.rtKey, cnt)
 		switch {
 		case !md.kIsEnum && !md.vIsEnum:
 			for i := 0; i < cnt; i++ {
@@ -1075,10 +1421,9 @@ func decodeMap(md *mapDesc, buf []byte, pos int, dst unsafe.Pointer, slab *nosca
 				pos += 12
 			}
 		}
-		*(*map[int64]int64)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI64I32:
-		m := make(map[int64]int32, cnt)
+		m := reuseOrMakeMap[int64, int32](stash, md.rtKey, cnt)
 		if md.kIsEnum {
 			for i := 0; i < cnt; i++ {
 				k := int64(int32(binary.BigEndian.Uint32(buf[pos:])))
@@ -1094,10 +1439,9 @@ func decodeMap(md *mapDesc, buf []byte, pos int, dst unsafe.Pointer, slab *nosca
 				pos += 12
 			}
 		}
-		*(*map[int64]int32)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI64I16:
-		m := make(map[int64]int16, cnt)
+		m := reuseOrMakeMap[int64, int16](stash, md.rtKey, cnt)
 		if md.kIsEnum {
 			for i := 0; i < cnt; i++ {
 				k := int64(int32(binary.BigEndian.Uint32(buf[pos:])))
@@ -1113,36 +1457,33 @@ func decodeMap(md *mapDesc, buf []byte, pos int, dst unsafe.Pointer, slab *nosca
 				pos += 10
 			}
 		}
-		*(*map[int64]int16)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI32Str:
-		m := make(map[int32]string, cnt)
+		m := reuseOrMakeMap[int32, string](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			if pos+4 > len(buf) {
-				return pos, fmt.Errorf("frugal: unexpected EOF in map<i32:string>")
+				return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i32:string>")
 			}
 			k := int32(binary.BigEndian.Uint32(buf[pos:]))
 			v, p2, err := readStr(buf, pos+4, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			m[k] = v
 			pos = p2
 		}
-		*(*map[int32]string)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI32I32:
-		m := make(map[int32]int32, cnt)
+		m := reuseOrMakeMap[int32, int32](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			k := int32(binary.BigEndian.Uint32(buf[pos:]))
 			v := int32(binary.BigEndian.Uint32(buf[pos+4:]))
 			m[k] = v
 			pos += 8
 		}
-		*(*map[int32]int32)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI32I64:
-		m := make(map[int32]int64, cnt)
+		m := reuseOrMakeMap[int32, int64](stash, md.rtKey, cnt)
 		if md.vIsEnum {
 			for i := 0; i < cnt; i++ {
 				k := int32(binary.BigEndian.Uint32(buf[pos:]))
@@ -1158,248 +1499,227 @@ func decodeMap(md *mapDesc, buf []byte, pos int, dst unsafe.Pointer, slab *nosca
 				pos += 12
 			}
 		}
-		*(*map[int32]int64)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI16Str:
-		m := make(map[int16]string, cnt)
+		m := reuseOrMakeMap[int16, string](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			if pos+2 > len(buf) {
-				return pos, fmt.Errorf("frugal: unexpected EOF in map<i16:string>")
+				return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i16:string>")
 			}
 			k := int16(binary.BigEndian.Uint16(buf[pos:]))
 			v, p2, err := readStr(buf, pos+2, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			m[k] = v
 			pos = p2
 		}
-		*(*map[int16]string)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI8Str:
-		m := make(map[int8]string, cnt)
+		m := reuseOrMakeMap[int8, string](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			if pos+1 > len(buf) {
-				return pos, fmt.Errorf("frugal: unexpected EOF in map<i8:string>")
+				return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i8:string>")
 			}
 			k := int8(buf[pos])
 			v, p2, err := readStr(buf, pos+1, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			m[k] = v
 			pos = p2
 		}
-		*(*map[int8]string)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastStrListStr:
-		m := make(map[string][]string, cnt)
+		m := reuseOrMakeMap[string, []string](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			k, p2, err := readStr(buf, pos, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
-			v, p3, err := readStrSlice(buf, p2, slab)
+			v, p3, err := readStrSlice(buf, p2, slab, stash)
 			if err != nil {
-				return p3, err
+				return nil, p3, err
 			}
 			m[k] = v
 			pos = p3
 		}
-		*(*map[string][]string)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI64ListStr:
-		m := make(map[int64][]string, cnt)
+		m := reuseOrMakeMap[int64, []string](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			if pos+8 > len(buf) {
-				return pos, fmt.Errorf("frugal: unexpected EOF in map<i64:list<string>>")
+				return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i64:list<string>>")
 			}
 			k := int64(binary.BigEndian.Uint64(buf[pos:]))
-			v, p2, err := readStrSlice(buf, pos+8, slab)
+			v, p2, err := readStrSlice(buf, pos+8, slab, stash)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			m[k] = v
 			pos = p2
 		}
-		*(*map[int64][]string)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI32ListStr:
-		m := make(map[int32][]string, cnt)
+		m := reuseOrMakeMap[int32, []string](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			if pos+4 > len(buf) {
-				return pos, fmt.Errorf("frugal: unexpected EOF in map<i32:list<string>>")
+				return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i32:list<string>>")
 			}
 			k := int32(binary.BigEndian.Uint32(buf[pos:]))
-			v, p2, err := readStrSlice(buf, pos+4, slab)
+			v, p2, err := readStrSlice(buf, pos+4, slab, stash)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			m[k] = v
 			pos = p2
 		}
-		*(*map[int32][]string)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastStrListI64:
-		m := make(map[string][]int64, cnt)
+		m := reuseOrMakeMap[string, []int64](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			k, p2, err := readStr(buf, pos, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			v, p3, err := readI64Slice(buf, p2, slab)
 			if err != nil {
-				return p3, err
+				return nil, p3, err
 			}
 			m[k] = v
 			pos = p3
 		}
-		*(*map[string][]int64)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastStrListI32:
-		m := make(map[string][]int32, cnt)
+		m := reuseOrMakeMap[string, []int32](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			k, p2, err := readStr(buf, pos, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			v, p3, err := readI32Slice(buf, p2, slab)
 			if err != nil {
-				return p3, err
+				return nil, p3, err
 			}
 			m[k] = v
 			pos = p3
 		}
-		*(*map[string][]int32)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI64ListI64:
-		m := make(map[int64][]int64, cnt)
+		m := reuseOrMakeMap[int64, []int64](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			if pos+8 > len(buf) {
-				return pos, fmt.Errorf("frugal: unexpected EOF in map<i64:list<i64>>")
+				return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i64:list<i64>>")
 			}
 			k := int64(binary.BigEndian.Uint64(buf[pos:]))
 			v, p2, err := readI64Slice(buf, pos+8, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			m[k] = v
 			pos = p2
 		}
-		*(*map[int64][]int64)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI64ListI32:
-		m := make(map[int64][]int32, cnt)
+		m := reuseOrMakeMap[int64, []int32](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			if pos+8 > len(buf) {
-				return pos, fmt.Errorf("frugal: unexpected EOF in map<i64:list<i32>>")
+				return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i64:list<i32>>")
 			}
 			k := int64(binary.BigEndian.Uint64(buf[pos:]))
 			v, p2, err := readI32Slice(buf, pos+8, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			m[k] = v
 			pos = p2
 		}
-		*(*map[int64][]int32)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI64Bool:
-		m := make(map[int64]bool, cnt)
+		m := reuseOrMakeMap[int64, bool](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			k := int64(binary.BigEndian.Uint64(buf[pos:]))
 			m[k] = buf[pos+8] != 0
 			pos += 9
 		}
-		*(*map[int64]bool)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI64F64:
-		m := make(map[int64]float64, cnt)
+		m := reuseOrMakeMap[int64, float64](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			k := int64(binary.BigEndian.Uint64(buf[pos:]))
 			v := math.Float64frombits(binary.BigEndian.Uint64(buf[pos+8:]))
 			m[k] = v
 			pos += 16
 		}
-		*(*map[int64]float64)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI32Bool:
-		m := make(map[int32]bool, cnt)
+		m := reuseOrMakeMap[int32, bool](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			k := int32(binary.BigEndian.Uint32(buf[pos:]))
 			m[k] = buf[pos+4] != 0
 			pos += 5
 		}
-		*(*map[int32]bool)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI32F64:
-		m := make(map[int32]float64, cnt)
+		m := reuseOrMakeMap[int32, float64](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			k := int32(binary.BigEndian.Uint32(buf[pos:]))
 			v := math.Float64frombits(binary.BigEndian.Uint64(buf[pos+4:]))
 			m[k] = v
 			pos += 12
 		}
-		*(*map[int32]float64)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI64Bin:
-		m := make(map[int64][]byte, cnt)
+		m := reuseOrMakeMap[int64, []byte](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			if pos+8 > len(buf) {
-				return pos, fmt.Errorf("frugal: unexpected EOF in map<i64:binary>")
+				return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i64:binary>")
 			}
 			k := int64(binary.BigEndian.Uint64(buf[pos:]))
 			v, p2, err := readBin(buf, pos+8, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			m[k] = v
 			pos = p2
 		}
-		*(*map[int64][]byte)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI32Bin:
-		m := make(map[int32][]byte, cnt)
+		m := reuseOrMakeMap[int32, []byte](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
 			if pos+4 > len(buf) {
-				return pos, fmt.Errorf("frugal: unexpected EOF in map<i32:binary>")
+				return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i32:binary>")
 			}
 			k := int32(binary.BigEndian.Uint32(buf[pos:]))
 			v, p2, err := readBin(buf, pos+4, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			m[k] = v
 			pos = p2
 		}
-		*(*map[int32][]byte)(dst) = m
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI64Ptr:
-		mv := reflect.MakeMapWithSize(md.rt, cnt)
-		*(*unsafe.Pointer)(dst) = mv.UnsafePointer()
+		m := reuseOrMakeMap[int64, unsafe.Pointer](stash, md.rtKey, cnt)
 		if cnt == 0 {
-			return pos, nil
+			return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 		}
-		m := *(*map[int64]unsafe.Pointer)(dst)
 		kSize := 8
 		if md.kIsEnum {
 			kSize = 4
 		}
-		if md.vBackingType != nil {
+		if md.vBacking != nil {
 			vProg, err := md.resolveDecProg(false)
 			if err != nil {
-				return pos, err
+				return nil, pos, err
 			}
 			var vBase unsafe.Pointer
-			if cnt == 1 {
-				vBase = reflect.New(md.v.V.S).UnsafePointer()
-			} else {
-				vBase = reflect.MakeSlice(md.vBackingType, cnt, cnt).UnsafePointer()
-			}
+			var vIdx int
 			vStride := md.v.V.S.Size()
+			child := cur.getChild(depth)
 			for i := 0; i < cnt; i++ {
 				if pos+kSize > len(buf) {
-					return pos, fmt.Errorf("frugal: unexpected EOF in map<i64:*struct>")
+					return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i64:*struct>")
 				}
 				var k int64
 				if md.kIsEnum {
@@ -1408,20 +1728,31 @@ func decodeMap(md *mapDesc, buf []byte, pos int, dst unsafe.Pointer, slab *nosca
 					k = int64(binary.BigEndian.Uint64(buf[pos:]))
 				}
 				pos += kSize
-				ep := unsafe.Add(vBase, uintptr(i)*vStride)
-				consumed, err := runDecode(vProg, buf[pos:], ep, slab, cur.getChild(depth), depth+1)
+				var ep unsafe.Pointer
+				if stash != nil {
+					ep = stash.popStruct(md.vStructKey)
+				}
+				if ep == nil {
+					if vBase == nil {
+						vBase = md.vBacking.alloc(cnt - i)
+						vIdx = 0
+					}
+					ep = unsafe.Add(vBase, uintptr(vIdx)*vStride)
+					vIdx++
+				}
+				consumed, err := runDecode(vProg, buf[pos:], ep, slab, child, depth+1, stash)
 				if err != nil {
-					return pos + consumed, err
+					return nil, pos + consumed, err
 				}
 				pos += consumed
 				m[k] = ep
 			}
-			return pos, nil
+			return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 		}
 		if md.v.T == defs.T_map {
 			for i := 0; i < cnt; i++ {
 				if pos+kSize > len(buf) {
-					return pos, fmt.Errorf("frugal: unexpected EOF in map<i64:map>")
+					return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i64:map>")
 				}
 				var k int64
 				if md.kIsEnum {
@@ -1432,17 +1763,17 @@ func decodeMap(md *mapDesc, buf []byte, pos int, dst unsafe.Pointer, slab *nosca
 				pos += kSize
 				var subMapPtr unsafe.Pointer
 				var err error
-				pos, err = decodeMap(md.vMapDesc, buf, pos, unsafe.Pointer(&subMapPtr), slab, cur, depth)
+				subMapPtr, pos, err = decodeMap(md.vMapDesc, buf, pos, slab, cur, depth, stash)
 				if err != nil {
-					return pos, err
+					return nil, pos, err
 				}
 				m[k] = subMapPtr
 			}
-			return pos, nil
+			return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 		}
 		for i := 0; i < cnt; i++ {
 			if pos+kSize > len(buf) {
-				return pos, fmt.Errorf("frugal: unexpected EOF in map<i64:ptr>")
+				return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i64:ptr>")
 			}
 			var k int64
 			if md.kIsEnum {
@@ -1453,200 +1784,371 @@ func decodeMap(md *mapDesc, buf []byte, pos int, dst unsafe.Pointer, slab *nosca
 			pos += kSize
 			var vp unsafe.Pointer
 			var err error
-			pos, err = decodeElem(md.v, nil, nil, buf, pos, unsafe.Pointer(&vp), slab, md.opts, cur, depth)
+			vp, pos, err = decodePtrElem(md.v, buf, pos, slab, md.opts, cur, depth, stash)
 			if err != nil {
-				return pos, err
+				return nil, pos, err
 			}
 			m[k] = vp
 		}
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI32Ptr:
-		mv := reflect.MakeMapWithSize(md.rt, cnt)
-		*(*unsafe.Pointer)(dst) = mv.UnsafePointer()
+		m := reuseOrMakeMap[int32, unsafe.Pointer](stash, md.rtKey, cnt)
 		if cnt == 0 {
-			return pos, nil
+			return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 		}
-		m := *(*map[int32]unsafe.Pointer)(dst)
-		if md.vBackingType != nil {
+		if md.vBacking != nil {
 			vProg, err := md.resolveDecProg(false)
 			if err != nil {
-				return pos, err
+				return nil, pos, err
 			}
 			var vBase unsafe.Pointer
-			if cnt == 1 {
-				vBase = reflect.New(md.v.V.S).UnsafePointer()
-			} else {
-				vBase = reflect.MakeSlice(md.vBackingType, cnt, cnt).UnsafePointer()
-			}
+			var vIdx int
 			vStride := md.v.V.S.Size()
 			for i := 0; i < cnt; i++ {
 				if pos+4 > len(buf) {
-					return pos, fmt.Errorf("frugal: unexpected EOF in map<i32:*struct>")
+					return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i32:*struct>")
 				}
 				k := int32(binary.BigEndian.Uint32(buf[pos:]))
 				pos += 4
-				ep := unsafe.Add(vBase, uintptr(i)*vStride)
-				consumed, err := runDecode(vProg, buf[pos:], ep, slab, cur.getChild(depth), depth+1)
+				var ep unsafe.Pointer
+				if stash != nil {
+					ep = stash.popStruct(md.vStructKey)
+				}
+				if ep == nil {
+					if vBase == nil {
+						vBase = md.vBacking.alloc(cnt - i)
+						vIdx = 0
+					}
+					ep = unsafe.Add(vBase, uintptr(vIdx)*vStride)
+					vIdx++
+				}
+				consumed, err := runDecode(vProg, buf[pos:], ep, slab, cur.getChild(depth), depth+1, stash)
 				if err != nil {
-					return pos + consumed, err
+					return nil, pos + consumed, err
 				}
 				pos += consumed
 				m[k] = ep
 			}
-			return pos, nil
+			return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 		}
 		if md.v.T == defs.T_map {
 			for i := 0; i < cnt; i++ {
 				if pos+4 > len(buf) {
-					return pos, fmt.Errorf("frugal: unexpected EOF in map<i32:map>")
+					return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i32:map>")
 				}
 				k := int32(binary.BigEndian.Uint32(buf[pos:]))
 				pos += 4
 				var subMapPtr unsafe.Pointer
 				var err error
-				pos, err = decodeMap(md.vMapDesc, buf, pos, unsafe.Pointer(&subMapPtr), slab, cur, depth)
+				subMapPtr, pos, err = decodeMap(md.vMapDesc, buf, pos, slab, cur, depth, stash)
 				if err != nil {
-					return pos, err
+					return nil, pos, err
 				}
 				m[k] = subMapPtr
 			}
-			return pos, nil
+			return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 		}
 		for i := 0; i < cnt; i++ {
 			if pos+4 > len(buf) {
-				return pos, fmt.Errorf("frugal: unexpected EOF in map<i32:ptr>")
+				return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i32:ptr>")
 			}
 			k := int32(binary.BigEndian.Uint32(buf[pos:]))
 			pos += 4
 			var vp unsafe.Pointer
 			var err error
-			pos, err = decodeElem(md.v, nil, nil, buf, pos, unsafe.Pointer(&vp), slab, md.opts, cur, depth)
+			vp, pos, err = decodePtrElem(md.v, buf, pos, slab, md.opts, cur, depth, stash)
 			if err != nil {
-				return pos, err
+				return nil, pos, err
 			}
 			m[k] = vp
 		}
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastStrPtr:
-		mv := reflect.MakeMapWithSize(md.rt, cnt)
-		*(*unsafe.Pointer)(dst) = mv.UnsafePointer()
+		m := reuseOrMakeMap[string, unsafe.Pointer](stash, md.rtKey, cnt)
 		if cnt == 0 {
-			return pos, nil
+			return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 		}
-		m := *(*map[string]unsafe.Pointer)(dst)
-		if md.vBackingType != nil {
+		if md.vBacking != nil {
 			vProg, err := md.resolveDecProg(false)
 			if err != nil {
-				return pos, err
+				return nil, pos, err
 			}
 			var vBase unsafe.Pointer
-			if cnt == 1 {
-				vBase = reflect.New(md.v.V.S).UnsafePointer()
-			} else {
-				vBase = reflect.MakeSlice(md.vBackingType, cnt, cnt).UnsafePointer()
-			}
+			var vIdx int
 			vStride := md.v.V.S.Size()
+			child := cur.getChild(depth)
 			for i := 0; i < cnt; i++ {
 				k, p2, err := readStr(buf, pos, slab)
 				if err != nil {
-					return p2, err
+					return nil, p2, err
 				}
 				pos = p2
-				ep := unsafe.Add(vBase, uintptr(i)*vStride)
-				consumed, err := runDecode(vProg, buf[pos:], ep, slab, cur.getChild(depth), depth+1)
+				var ep unsafe.Pointer
+				if stash != nil {
+					ep = stash.popStruct(md.vStructKey)
+				}
+				if ep == nil {
+					if vBase == nil {
+						vBase = md.vBacking.alloc(cnt - i)
+						vIdx = 0
+					}
+					ep = unsafe.Add(vBase, uintptr(vIdx)*vStride)
+					vIdx++
+				}
+				consumed, err := runDecode(vProg, buf[pos:], ep, slab, child, depth+1, stash)
 				if err != nil {
-					return pos + consumed, err
+					return nil, pos + consumed, err
 				}
 				pos += consumed
 				m[k] = ep
 			}
-			return pos, nil
+			return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 		}
 		if md.v.T == defs.T_map {
 			for i := 0; i < cnt; i++ {
 				k, p2, err := readStr(buf, pos, slab)
 				if err != nil {
-					return p2, err
+					return nil, p2, err
 				}
 				pos = p2
 				var subMapPtr unsafe.Pointer
-				pos, err = decodeMap(md.vMapDesc, buf, pos, unsafe.Pointer(&subMapPtr), slab, cur, depth)
+				subMapPtr, pos, err = decodeMap(md.vMapDesc, buf, pos, slab, cur, depth, stash)
 				if err != nil {
-					return pos, err
+					return nil, pos, err
 				}
 				m[k] = subMapPtr
 			}
-			return pos, nil
+			return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 		}
 		for i := 0; i < cnt; i++ {
 			k, p2, err := readStr(buf, pos, slab)
 			if err != nil {
-				return p2, err
+				return nil, p2, err
 			}
 			pos = p2
 			var vp unsafe.Pointer
-			pos, err = decodeElem(md.v, nil, nil, buf, pos, unsafe.Pointer(&vp), slab, md.opts, cur, depth)
+			vp, pos, err = decodePtrElem(md.v, buf, pos, slab, md.opts, cur, depth, stash)
 			if err != nil {
-				return pos, err
+				return nil, pos, err
 			}
 			m[k] = vp
 		}
-		return pos, nil
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
+	case mapFastI64ListPtr:
+		m := reuseOrMakeMap[int64, []unsafe.Pointer](stash, md.rtKey, cnt)
+		if cnt == 0 {
+			return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
+		}
+		vProg, err := md.resolveDecProg(false)
+		if err != nil {
+			return nil, pos, err
+		}
+		child := cur.getChild(depth)
+		if md.kIsEnum {
+			for i := 0; i < cnt; i++ {
+				if pos+4 > len(buf) {
+					return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<enum:list<*struct>>")
+				}
+				k := int64(int32(binary.BigEndian.Uint32(buf[pos:])))
+				pos += 4
+				var list []unsafe.Pointer
+				list, pos, err = readPtrStructSlice(md, vProg, buf, pos, slab, child, depth, stash)
+				if err != nil {
+					return nil, pos, err
+				}
+				m[k] = list
+			}
+		} else {
+			for i := 0; i < cnt; i++ {
+				if pos+8 > len(buf) {
+					return nil, pos, fmt.Errorf("frugal: unexpected EOF in map<i64:list<*struct>>")
+				}
+				k := int64(binary.BigEndian.Uint64(buf[pos:]))
+				pos += 8
+				var list []unsafe.Pointer
+				list, pos, err = readPtrStructSlice(md, vProg, buf, pos, slab, child, depth, stash)
+				if err != nil {
+					return nil, pos, err
+				}
+				m[k] = list
+			}
+		}
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
+	case mapFastStrListPtr:
+		m := reuseOrMakeMap[string, []unsafe.Pointer](stash, md.rtKey, cnt)
+		if cnt == 0 {
+			return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
+		}
+		vProg, err := md.resolveDecProg(false)
+		if err != nil {
+			return nil, pos, err
+		}
+		child := cur.getChild(depth)
+		for i := 0; i < cnt; i++ {
+			k, p2, err := readStr(buf, pos, slab)
+			if err != nil {
+				return nil, p2, err
+			}
+			pos = p2
+			var list []unsafe.Pointer
+			list, pos, err = readPtrStructSlice(md, vProg, buf, pos, slab, child, depth, stash)
+			if err != nil {
+				return nil, pos, err
+			}
+			m[k] = list
+		}
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
+	case mapFastPtrPtr:
+		m := reuseOrMakeMap[unsafe.Pointer, unsafe.Pointer](stash, md.rtKey, cnt)
+		if cnt == 0 {
+			return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
+		}
+		var kProg, vProg *decProg
+		var err error
+		var kBase, vBase unsafe.Pointer
+		var kIdx, vIdx int
+		var kStride, vStride uintptr
+		if md.kBacking != nil {
+			if kProg, err = md.resolveDecProg(true); err != nil {
+				return nil, pos, err
+			}
+			kStride = md.k.V.S.Size()
+		}
+		if md.vBacking != nil {
+			if vProg, err = md.resolveDecProg(false); err != nil {
+				return nil, pos, err
+			}
+			vStride = md.v.V.S.Size()
+		}
+		child := cur.getChild(depth)
+		for i := 0; i < cnt; i++ {
+			var kp unsafe.Pointer
+			if md.kBacking != nil {
+				if stash != nil {
+					kp = stash.popStruct(md.kStructKey)
+				}
+				if kp == nil {
+					if kBase == nil {
+						kBase = md.kBacking.alloc(cnt - i)
+						kIdx = 0
+					}
+					kp = unsafe.Add(kBase, uintptr(kIdx)*kStride)
+					kIdx++
+				}
+				consumed, err := runDecode(kProg, buf[pos:], kp, slab, child, depth+1, stash)
+				if err != nil {
+					return nil, pos + consumed, err
+				}
+				pos += consumed
+			} else {
+				kp, pos, err = decodePtrElem(md.k, buf, pos, slab, md.opts, cur, depth, stash)
+				if err != nil {
+					return nil, pos, err
+				}
+			}
+
+			var vp unsafe.Pointer
+			if md.vBacking != nil {
+				if stash != nil {
+					vp = stash.popStruct(md.vStructKey)
+				}
+				if vp == nil {
+					if vBase == nil {
+						vBase = md.vBacking.alloc(cnt - i)
+						vIdx = 0
+					}
+					vp = unsafe.Add(vBase, uintptr(vIdx)*vStride)
+					vIdx++
+				}
+				consumed, err := runDecode(vProg, buf[pos:], vp, slab, child, depth+1, stash)
+				if err != nil {
+					return nil, pos + consumed, err
+				}
+				pos += consumed
+			} else if md.v.T == defs.T_map {
+				vp, pos, err = decodeMap(md.vMapDesc, buf, pos, slab, cur, depth, stash)
+				if err != nil {
+					return nil, pos, err
+				}
+			} else {
+				vp, pos, err = decodePtrElem(md.v, buf, pos, slab, md.opts, cur, depth, stash)
+				if err != nil {
+					return nil, pos, err
+				}
+			}
+			m[kp] = vp
+		}
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	}
 
 	// General SwissMap-safe path using reflect.MakeMapWithSize + batch backing slices for pointer structs!
-	mv := reflect.MakeMapWithSize(md.rt, cnt)
-	*(*unsafe.Pointer)(dst) = mv.UnsafePointer()
+	var raw unsafe.Pointer
+	if stash != nil {
+		raw = stash.popMap(md.rtKey)
+	}
 	if cnt == 0 {
-		return pos, nil
+		if raw == nil {
+			raw = reflect.MakeMapWithSize(md.rt, 0).UnsafePointer()
+		}
+		return raw, pos, nil
 	}
 
 	var kBase, vBase unsafe.Pointer
+	var kIdx, vIdx int
 	var kStride, vStride uintptr
 	var kProg, vProg *decProg
 	var err error
-	kIsPtrStruct := md.kBackingType != nil
-	vIsPtrStruct := md.vBackingType != nil
+	kIsPtrStruct := md.kBacking != nil
+	vIsPtrStruct := md.vBacking != nil
 	if kIsPtrStruct {
 		if kProg, err = md.resolveDecProg(true); err != nil {
-			return pos, err
-		}
-		if cnt == 1 {
-			kBase = reflect.New(md.k.V.S).UnsafePointer()
-		} else {
-			kBase = reflect.MakeSlice(md.kBackingType, cnt, cnt).UnsafePointer()
+			return nil, pos, err
 		}
 		kStride = md.k.V.S.Size()
 	} else if md.k.T == defs.T_struct {
 		if kProg, err = md.resolveDecProg(true); err != nil {
-			return pos, err
+			return nil, pos, err
 		}
 	}
 	if vIsPtrStruct {
 		if vProg, err = md.resolveDecProg(false); err != nil {
-			return pos, err
-		}
-		if cnt == 1 {
-			vBase = reflect.New(md.v.V.S).UnsafePointer()
-		} else {
-			vBase = reflect.MakeSlice(md.vBackingType, cnt, cnt).UnsafePointer()
+			return nil, pos, err
 		}
 		vStride = md.v.V.S.Size()
 	} else if md.v.T == defs.T_struct {
 		if vProg, err = md.resolveDecProg(false); err != nil {
-			return pos, err
+			return nil, pos, err
 		}
 	}
 
 	sc := md.getScratch()
+	var mv reflect.Value
+	if raw != nil {
+		*(*unsafe.Pointer)(sc.mp) = raw
+		mv = sc.mv
+	} else {
+		mv = reflect.MakeMapWithSize(md.rt, cnt)
+		raw = mv.UnsafePointer()
+	}
 
 	for i := 0; i < cnt; i++ {
 		if kIsPtrStruct {
-			ep := unsafe.Add(kBase, uintptr(i)*kStride)
-			consumed, err := runDecode(kProg, buf[pos:], ep, slab, cur.getChild(depth), depth+1)
+			var ep unsafe.Pointer
+			if stash != nil {
+				ep = stash.popStruct(md.kStructKey)
+			}
+			if ep == nil {
+				if kBase == nil {
+					kBase = md.kBacking.alloc(cnt - i)
+					kIdx = 0
+				}
+				ep = unsafe.Add(kBase, uintptr(kIdx)*kStride)
+				kIdx++
+			}
+			consumed, err := runDecode(kProg, buf[pos:], ep, slab, cur.getChild(depth), depth+1, stash)
 			if err != nil {
 				md.putDecScratch(sc)
-				return pos + consumed, err
+				return nil, pos + consumed, err
 			}
 			pos += consumed
 			*(*unsafe.Pointer)(sc.kp) = ep
@@ -1654,19 +2156,30 @@ func decodeMap(md *mapDesc, buf []byte, pos int, dst unsafe.Pointer, slab *nosca
 			if !md.k.IsSimpleType() {
 				sc.kv.SetZero()
 			}
-			pos, err = decodeElem(md.k, md.kMapDesc, kProg, buf, pos, sc.kp, slab, md.opts, cur, depth)
+			pos, err = decodeElem(md.k, md.kMapDesc, kProg, buf, pos, sc.kp, slab, md.opts, cur, depth, stash)
 			if err != nil {
 				md.putDecScratch(sc)
-				return pos, err
+				return nil, pos, err
 			}
 		}
 
 		if vIsPtrStruct {
-			ep := unsafe.Add(vBase, uintptr(i)*vStride)
-			consumed, err := runDecode(vProg, buf[pos:], ep, slab, cur.getChild(depth), depth+1)
+			var ep unsafe.Pointer
+			if stash != nil {
+				ep = stash.popStruct(md.vStructKey)
+			}
+			if ep == nil {
+				if vBase == nil {
+					vBase = md.vBacking.alloc(cnt - i)
+					vIdx = 0
+				}
+				ep = unsafe.Add(vBase, uintptr(vIdx)*vStride)
+				vIdx++
+			}
+			consumed, err := runDecode(vProg, buf[pos:], ep, slab, cur.getChild(depth), depth+1, stash)
 			if err != nil {
 				md.putDecScratch(sc)
-				return pos + consumed, err
+				return nil, pos + consumed, err
 			}
 			pos += consumed
 			*(*unsafe.Pointer)(sc.vp) = ep
@@ -1675,19 +2188,37 @@ func decodeMap(md *mapDesc, buf []byte, pos int, dst unsafe.Pointer, slab *nosca
 			if !md.v.IsSimpleType() {
 				sc.vv.SetZero()
 			}
-			pos, err = decodeElem(md.v, md.vMapDesc, vProg, buf, pos, sc.vp, slab, md.opts, cur, depth)
+			pos, err = decodeElem(md.v, md.vMapDesc, vProg, buf, pos, sc.vp, slab, md.opts, cur, depth, stash)
 			if err != nil {
 				md.putDecScratch(sc)
-				return pos, err
+				return nil, pos, err
 			}
 		}
 		mv.SetMapIndex(sc.kv, sc.vv)
 	}
 	md.putDecScratch(sc)
-	return pos, nil
+	return raw, pos, nil
 }
 
-func decodeElem(t *defs.Type, subMap *mapDesc, cached *decProg, buf []byte, pos int, dst unsafe.Pointer, slab *noscanSlab, o opts.Options, cur *decCtxBuf, depth int) (int, error) {
+func decodePtrElem(t *defs.Type, buf []byte, pos int, slab *noscanSlab, o opts.Options, cur *decCtxBuf, depth int, stash *reuseStash) (unsafe.Pointer, int, error) {
+	var ptr unsafe.Pointer
+	if t.V.T == defs.T_string && t.V.S.Kind() == reflect.String {
+		ptr = unsafe.Pointer(new(string))
+	} else if t.V.T == defs.T_binary && t.V.S.Kind() == reflect.Slice && t.V.S.Elem().Kind() == reflect.Uint8 {
+		ptr = unsafe.Pointer(new([]byte))
+	} else {
+		if stash != nil && t.V.T == defs.T_struct {
+			ptr = stash.popStruct(rtypeKey(t.V.S))
+		}
+		if ptr == nil {
+			ptr = reflect.New(t.V.S).UnsafePointer()
+		}
+	}
+	newPos, err := decodeElem(t.V, nil, nil, buf, pos, ptr, slab, o, cur, depth, stash)
+	return ptr, newPos, err
+}
+
+func decodeElem(t *defs.Type, subMap *mapDesc, cached *decProg, buf []byte, pos int, dst unsafe.Pointer, slab *noscanSlab, o opts.Options, cur *decCtxBuf, depth int, stash *reuseStash) (int, error) {
 	switch t.T {
 	case defs.T_bool, defs.T_i8:
 		if pos+1 > len(buf) {
@@ -1737,7 +2268,12 @@ func decodeElem(t *defs.Type, subMap *mapDesc, cached *decProg, buf []byte, pos 
 		if subMap == nil {
 			subMap = newMapDesc(t, o)
 		}
-		return decodeMap(subMap, buf, pos, dst, slab, cur, depth)
+		raw, newPos, err := decodeMap(subMap, buf, pos, slab, cur, depth, stash)
+		if err != nil {
+			return newPos, err
+		}
+		*(*unsafe.Pointer)(dst) = raw
+		return newPos, nil
 	case defs.T_list, defs.T_set:
 		if pos+5 > len(buf) {
 			return pos, fmt.Errorf("frugal: unexpected EOF decoding list/set header")
@@ -1774,7 +2310,19 @@ func decodeElem(t *defs.Type, subMap *mapDesc, cached *decProg, buf []byte, pos 
 		}
 		switch {
 		case t.V.T == defs.T_string && t.V.S.Kind() == reflect.String:
-			s := make([]string, cnt)
+			var data unsafe.Pointer
+			var capN int
+			if stash != nil {
+				data, capN = stash.popSlice(stringElemKey, cnt)
+			}
+			var s []string
+			if data != nil {
+				s = unsafe.Slice((*string)(data), capN)[:cnt]
+			} else {
+				s = make([]string, cnt)
+				data = unsafe.Pointer(unsafe.SliceData(s))
+				capN = cnt
+			}
 			for i := 0; i < cnt; i++ {
 				str, p2, err := readStr(buf, pos, slab)
 				if err != nil {
@@ -1784,12 +2332,24 @@ func decodeElem(t *defs.Type, subMap *mapDesc, cached *decProg, buf []byte, pos 
 				pos = p2
 			}
 			sh := (*sliceHeader)(dst)
-			sh.data = unsafe.Pointer(unsafe.SliceData(s))
+			sh.data = data
 			sh.len = cnt
-			sh.cap = cnt
+			sh.cap = capN
 			return pos, nil
 		case t.V.T == defs.T_binary && t.V.S.Kind() == reflect.Slice && t.V.S.Elem().Kind() == reflect.Uint8:
-			s := make([][]byte, cnt)
+			var data unsafe.Pointer
+			var capN int
+			if stash != nil {
+				data, capN = stash.popSlice(bytesElemKey, cnt)
+			}
+			var s [][]byte
+			if data != nil {
+				s = unsafe.Slice((*[]byte)(data), capN)[:cnt]
+			} else {
+				s = make([][]byte, cnt)
+				data = unsafe.Pointer(unsafe.SliceData(s))
+				capN = cnt
+			}
 			for i := 0; i < cnt; i++ {
 				b, p2, err := readBin(buf, pos, slab)
 				if err != nil {
@@ -1799,9 +2359,9 @@ func decodeElem(t *defs.Type, subMap *mapDesc, cached *decProg, buf []byte, pos 
 				pos = p2
 			}
 			sh := (*sliceHeader)(dst)
-			sh.data = unsafe.Pointer(unsafe.SliceData(s))
+			sh.data = data
 			sh.len = cnt
-			sh.cap = cnt
+			sh.cap = capN
 			return pos, nil
 		case t.V.T == defs.T_i64 && t.V.S.Kind() == reflect.Int64:
 			s := slab.allocI64Slice(cnt)
@@ -1826,39 +2386,70 @@ func decodeElem(t *defs.Type, subMap *mapDesc, cached *decProg, buf []byte, pos 
 			sh.cap = cnt
 			return pos, nil
 		case t.V.T == defs.T_pointer && t.V.V.T == defs.T_struct:
-			prog, err := resolveDecoder(rtypeKey(t.V.V.S), t.V.V.S, o)
+			subKey := rtypeKey(t.V.V.S)
+			prog, err := resolveDecoder(subKey, t.V.V.S, o)
 			if err != nil {
 				return pos, err
 			}
-			var bBase unsafe.Pointer
-			if cnt == 1 {
-				bBase = reflect.New(t.V.V.S).UnsafePointer()
-			} else {
-				bBase = reflect.MakeSlice(reflect.SliceOf(t.V.V.S), cnt, cnt).UnsafePointer()
+			var ptrsData unsafe.Pointer
+			var ptrsCap int
+			if stash != nil {
+				ptrsData, ptrsCap = stash.popSlice(rtypeKey(t.V.S), cnt)
 			}
+			if ptrsData == nil {
+				ptrs := make([]unsafe.Pointer, cnt)
+				ptrsData = unsafe.Pointer(unsafe.SliceData(ptrs))
+				ptrsCap = cnt
+			}
+			ptrsSlice := unsafe.Slice((*unsafe.Pointer)(ptrsData), cnt)
+			var bBase unsafe.Pointer
+			var bIdx int
 			bStride := t.V.V.S.Size()
-			ptrs := make([]unsafe.Pointer, cnt)
 			for i := 0; i < cnt; i++ {
-				ep := unsafe.Add(bBase, uintptr(i)*bStride)
-				ptrs[i] = ep
-				consumed, err := runDecode(prog, buf[pos:], ep, slab, cur.getChild(depth), depth+1)
+				var ep unsafe.Pointer
+				if stash != nil {
+					ep = stash.popStruct(subKey)
+				}
+				if ep == nil {
+					if bBase == nil {
+						rem := cnt - i
+						if rem == 1 {
+							bBase = reflect.New(t.V.V.S).UnsafePointer()
+						} else {
+							bBase = reflect.MakeSlice(reflect.SliceOf(t.V.V.S), rem, rem).UnsafePointer()
+						}
+						bIdx = 0
+					}
+					ep = unsafe.Add(bBase, uintptr(bIdx)*bStride)
+					bIdx++
+				}
+				ptrsSlice[i] = ep
+				consumed, err := runDecode(prog, buf[pos:], ep, slab, cur.getChild(depth), depth+1, stash)
 				if err != nil {
 					return pos + consumed, err
 				}
 				pos += consumed
 			}
 			sh := (*sliceHeader)(dst)
-			sh.data = unsafe.Pointer(unsafe.SliceData(ptrs))
+			sh.data = ptrsData
 			sh.len = cnt
-			sh.cap = cnt
+			sh.cap = ptrsCap
 			return pos, nil
 		}
-		sl := reflect.MakeSlice(t.S, cnt, cnt)
-		base := sl.UnsafePointer()
+		var base unsafe.Pointer
+		var capN int
+		if stash != nil {
+			base, capN = stash.popSlice(rtypeKey(t.V.S), cnt)
+		}
+		if base == nil {
+			sl := reflect.MakeSlice(t.S, cnt, cnt)
+			base = sl.UnsafePointer()
+			capN = cnt
+		}
 		sh := (*sliceHeader)(dst)
 		sh.data = base
 		sh.len = cnt
-		sh.cap = cnt
+		sh.cap = capN
 		stride := t.V.S.Size()
 		var elemProg *decProg
 		if t.V.T == defs.T_struct {
@@ -1869,23 +2460,16 @@ func decodeElem(t *defs.Type, subMap *mapDesc, cached *decProg, buf []byte, pos 
 		}
 		for i := 0; i < cnt; i++ {
 			var err error
-			pos, err = decodeElem(t.V, nil, elemProg, buf, pos, unsafe.Add(base, uintptr(i)*stride), slab, o, cur, depth)
+			pos, err = decodeElem(t.V, nil, elemProg, buf, pos, unsafe.Add(base, uintptr(i)*stride), slab, o, cur, depth, stash)
 			if err != nil {
 				return pos, err
 			}
 		}
 		return pos, nil
 	case defs.T_pointer:
-		var ptr unsafe.Pointer
-		if t.V.T == defs.T_string && t.V.S.Kind() == reflect.String {
-			ptr = unsafe.Pointer(new(string))
-		} else if t.V.T == defs.T_binary && t.V.S.Kind() == reflect.Slice && t.V.S.Elem().Kind() == reflect.Uint8 {
-			ptr = unsafe.Pointer(new([]byte))
-		} else {
-			ptr = reflect.New(t.V.S).UnsafePointer()
-		}
+		ptr, newPos, err := decodePtrElem(t, buf, pos, slab, o, cur, depth, stash)
 		*(*unsafe.Pointer)(dst) = ptr
-		return decodeElem(t.V, nil, nil, buf, pos, ptr, slab, o, cur, depth)
+		return newPos, err
 	default:
 		prog := cached
 		if prog == nil {
@@ -1895,7 +2479,7 @@ func decodeElem(t *defs.Type, subMap *mapDesc, cached *decProg, buf []byte, pos 
 				return pos, err
 			}
 		}
-		consumed, err := runDecode(prog, buf[pos:], dst, slab, cur.getChild(depth), depth+1)
+		consumed, err := runDecode(prog, buf[pos:], dst, slab, cur.getChild(depth), depth+1, stash)
 		return pos + consumed, err
 	}
 }

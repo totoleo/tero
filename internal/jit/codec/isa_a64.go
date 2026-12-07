@@ -272,6 +272,26 @@ func (a *a64Asm) rev64(rd, rn a64Reg) {
 	a.emit(0xdac00c00 | (uint32(rn) << 5) | uint32(rd))
 }
 
+func (a *a64Asm) ldrq(vt uint32, rn a64Reg, off uint32) {
+	a.emit(0x3dc00000 | ((off >> 4) << 10) | (uint32(rn) << 5) | (vt & 31))
+}
+
+func (a *a64Asm) strq(vt uint32, rn a64Reg, off uint32) {
+	a.emit(0x3d800000 | ((off >> 4) << 10) | (uint32(rn) << 5) | (vt & 31))
+}
+
+func (a *a64Asm) rev64v16b(vd, vn uint32) {
+	a.emit(0x4e200800 | ((vn & 31) << 5) | (vd & 31))
+}
+
+func (a *a64Asm) rev32v16b(vd, vn uint32) {
+	a.emit(0x6e200800 | ((vn & 31) << 5) | (vd & 31))
+}
+
+func (a *a64Asm) rev16v16b(vd, vn uint32) {
+	a.emit(0x4e201800 | ((vn & 31) << 5) | (vd & 31))
+}
+
 // Unsigned scaled-offset loads and stores.
 func (a *a64Asm) ldrb(rt, rn a64Reg, off uint32) {
 	a.emit(0x39400000 | (off << 10) | (uint32(rn) << 5) | uint32(rt))
@@ -317,12 +337,44 @@ func (a *a64Asm) sturh(rt, rn a64Reg, off int32) {
 	a.emit(0x78000000 | ((uint32(off) & 0x1ff) << 12) | (uint32(rn) << 5) | uint32(rt))
 }
 
+// sturw emits STUR Wt, [Xn, #simm9] (unscaled signed 9-bit byte offset).
+func (a *a64Asm) sturw(rt, rn a64Reg, off int32) {
+	if off < -256 || off > 255 {
+		panic("asm_arm64: sturw offset out of range")
+	}
+	a.emit(0xb8000000 | ((uint32(off) & 0x1ff) << 12) | (uint32(rn) << 5) | uint32(rt))
+}
+
+// stur emits STUR Xt, [Xn, #simm9] (unscaled signed 9-bit byte offset).
+func (a *a64Asm) stur(rt, rn a64Reg, off int32) {
+	if off < -256 || off > 255 {
+		panic("asm_arm64: stur offset out of range")
+	}
+	a.emit(0xf8000000 | ((uint32(off) & 0x1ff) << 12) | (uint32(rn) << 5) | uint32(rt))
+}
+
 // ldurh emits LDURH Wt, [Xn, #simm9] (unscaled signed 9-bit byte offset).
 func (a *a64Asm) ldurh(rt, rn a64Reg, off int32) {
 	if off < -256 || off > 255 {
 		panic("asm_arm64: ldurh offset out of range")
 	}
 	a.emit(0x78400000 | ((uint32(off) & 0x1ff) << 12) | (uint32(rn) << 5) | uint32(rt))
+}
+
+// ldurw emits LDUR Wt, [Xn, #simm9] (unscaled signed 9-bit byte offset).
+func (a *a64Asm) ldurw(rt, rn a64Reg, off int32) {
+	if off < -256 || off > 255 {
+		panic("asm_arm64: ldurw offset out of range")
+	}
+	a.emit(0xb8400000 | ((uint32(off) & 0x1ff) << 12) | (uint32(rn) << 5) | uint32(rt))
+}
+
+// ldur emits LDUR Xt, [Xn, #simm9] (unscaled signed 9-bit byte offset).
+func (a *a64Asm) ldur(rt, rn a64Reg, off int32) {
+	if off < -256 || off > 255 {
+		panic("asm_arm64: ldur offset out of range")
+	}
+	a.emit(0xf8400000 | ((uint32(off) & 0x1ff) << 12) | (uint32(rn) << 5) | uint32(rt))
 }
 
 func (a *a64Asm) strw(rt, rn a64Reg, off uint32) {

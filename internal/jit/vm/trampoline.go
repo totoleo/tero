@@ -46,6 +46,8 @@ const (
 	ExitReqBitmapInit = 28
 	ExitReqBitmapMark = 29
 	ExitReqBitmapChk  = 30
+	ExitFlushStrSlab  = 31
+	ExitAllocLargeStr = 32
 )
 
 // Error codes passed via EncodeCtx.ErrCode / DecodeCtx.ErrCode on ExitError.
@@ -70,3 +72,7 @@ const DefaultLoopBudget = 4096
 //
 //go:noescape
 func Enter(entryPC uintptr, ctx unsafe.Pointer) int
+
+// HasSSSE3 reports whether the host CPU supports SSSE3 (AMD64 PSHUFB).
+// Always returns false on non-AMD64 architectures.
+func HasSSSE3() bool

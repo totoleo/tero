@@ -36,9 +36,23 @@ func jitEncodeObject(buf []byte, w thrift.NocopyWriter, val interface{}) (int, e
 	panic("JIT is disabled on this build target")
 }
 
+func jitAppendObject(dst []byte, val interface{}) ([]byte, error) {
+	panic("JIT is disabled on this build target")
+}
+
 func jitDecodeObject(buf []byte, val interface{}) (int, error) {
 	panic("JIT is disabled on this build target")
 }
+
+type jitReusableDecoder struct{}
+
+func newJITReusableDecoder() *jitReusableDecoder { return nil }
+
+func (*jitReusableDecoder) DecodeObject(buf []byte, val interface{}) (int, error) {
+	panic("JIT is disabled on this build target")
+}
+
+func (*jitReusableDecoder) Reset() {}
 
 // Pretouch is a no-op when JIT is disabled.
 func Pretouch(vt reflect.Type, options ...Option) error {

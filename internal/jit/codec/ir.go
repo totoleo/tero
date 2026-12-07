@@ -67,6 +67,9 @@ const (
 	mapFastI64Ptr
 	mapFastI32Ptr
 	mapFastStrPtr
+	mapFastI64ListPtr
+	mapFastStrListPtr
+	mapFastPtrPtr
 )
 
 type mapScratch struct {
@@ -79,28 +82,55 @@ type mapScratch struct {
 	vp   unsafe.Pointer
 }
 
+type smallArrCache struct {
+	elem     reflect.Type
+	slice    reflect.Type
+	arr      [9]atomic.Pointer[reflect.Type]
+	elemProg atomic.Pointer[decProg]
+}
+
+func (c *smallArrCache) alloc(n int) unsafe.Pointer {
+	if n == 1 {
+		return reflect.New(c.elem).UnsafePointer()
+	}
+	if n <= 8 {
+		p := c.arr[n].Load()
+		if p == nil {
+			at := reflect.ArrayOf(n, c.elem)
+			c.arr[n].Store(&at)
+			p = &at
+		}
+		return reflect.New(*p).UnsafePointer()
+	}
+	return reflect.MakeSlice(c.slice, n, n).UnsafePointer()
+}
+
 type mapDesc struct {
-	rt           reflect.Type
+	kTag        defs.Tag
+	vTag        defs.Tag
+	fast        mapFastKind
+	kIsEnum     bool
+	vIsEnum     bool
+	vIsSet      bool
+	kFixed      int // wire bytes if fixed, else 0
+	vFixed      int // wire bytes if fixed, else 0
+	rt          reflect.Type
+	rtKey       uintptr
+	kStructKey   uintptr
+	vStructKey   uintptr
+	vListElemKey uintptr
 	k            *defs.Type
-	v            *defs.Type
-	kTag         defs.Tag
-	vTag         defs.Tag
-	kFixed       int // wire bytes if fixed, else 0
-	vFixed       int // wire bytes if fixed, else 0
-	kMapDesc     *mapDesc
-	vMapDesc     *mapDesc
-	kBackingType reflect.Type
-	vBackingType reflect.Type
-	fast         mapFastKind
-	kIsEnum      bool
-	vIsEnum      bool
-	vIsSet       bool
-	opts         opts.Options
-	scratchPool  sync.Pool
-	kDecProg     atomic.Pointer[decProg]
-	vDecProg     atomic.Pointer[decProg]
-	kEncProg     atomic.Pointer[encProg]
-	vEncProg     atomic.Pointer[encProg]
+	v           *defs.Type
+	kBacking    *smallArrCache
+	vBacking    *smallArrCache
+	kMapDesc    *mapDesc
+	vMapDesc    *mapDesc
+	kDecProg    atomic.Pointer[decProg]
+	vDecProg    atomic.Pointer[decProg]
+	kEncProg    atomic.Pointer[encProg]
+	vEncProg    atomic.Pointer[encProg]
+	opts        opts.Options
+	scratchPool sync.Pool
 }
 
 func (md *mapDesc) getScratch() *mapScratch {
@@ -172,6 +202,7 @@ func defsTypeEqual(a, b *defs.Type) bool {
 func newMapDesc(vt *defs.Type, o opts.Options) *mapDesc {
 	md := &mapDesc{
 		rt:     vt.S,
+		rtKey:  rtypeKey(vt.S),
 		k:      cloneDefsType(vt.K),
 		v:      cloneDefsType(vt.V),
 		kTag:   vt.K.Tag(),
@@ -208,6 +239,10 @@ func newMapDesc(vt *defs.Type, o opts.Options) *mapDesc {
 		vIsPtrOrMap := (v.T == defs.T_pointer || v.T == defs.T_map) &&
 			(v.S.Kind() == reflect.Pointer || v.S.Kind() == reflect.Map) &&
 			v.S.Size() == 8
+		vIsListPtrStruct := vIsSeq && v.V != nil &&
+			v.V.T == defs.T_pointer && v.V.V != nil && v.V.V.T == defs.T_struct &&
+			v.S.Kind() == reflect.Slice && v.S.Elem().Kind() == reflect.Pointer
+		kIsPtr := k.T == defs.T_pointer && k.S.Kind() == reflect.Pointer && k.S.Size() == 8
 
 		switch {
 		case kIsStr && vIsStr:
@@ -228,6 +263,8 @@ func newMapDesc(vt *defs.Type, o opts.Options) *mapDesc {
 			md.fast = mapFastStrListI64
 		case kIsStr && vElemUnnamed && v.V.T == defs.T_i32 && v.V.S.Kind() == reflect.Int32:
 			md.fast = mapFastStrListI32
+		case kIsStr && vIsListPtrStruct:
+			md.fast = mapFastStrListPtr
 		case kIsStr && vIsPtrOrMap:
 			md.fast = mapFastStrPtr
 		case kIsI64 && vIsStr:
@@ -238,6 +275,8 @@ func newMapDesc(vt *defs.Type, o opts.Options) *mapDesc {
 			md.fast = mapFastI64I32
 		case kIsI64 && vIsI16:
 			md.fast = mapFastI64I16
+		case kIsI64 && vIsListPtrStruct:
+			md.fast = mapFastI64ListPtr
 		case kIsI64 && vIsPtrOrMap:
 			md.fast = mapFastI64Ptr
 		case kIsI64Pure && !vNamed && v.T == defs.T_bool:
@@ -272,17 +311,25 @@ func newMapDesc(vt *defs.Type, o opts.Options) *mapDesc {
 			md.fast = mapFastI16Str
 		case !kNamed && k.T == defs.T_i8 && vIsStr:
 			md.fast = mapFastI8Str
+		case kIsPtr && vIsPtrOrMap:
+			md.fast = mapFastPtrPtr
 		}
 	}
 	if md.k.T == defs.T_map {
 		md.kMapDesc = newMapDesc(md.k, o)
 	} else if md.k.T == defs.T_pointer && md.k.V.T == defs.T_struct {
-		md.kBackingType = reflect.SliceOf(md.k.V.S)
+		md.kBacking = &smallArrCache{elem: md.k.V.S, slice: reflect.SliceOf(md.k.V.S)}
+		md.kStructKey = rtypeKey(md.k.V.S)
 	}
 	if md.v.T == defs.T_map {
 		md.vMapDesc = newMapDesc(md.v, o)
 	} else if md.v.T == defs.T_pointer && md.v.V.T == defs.T_struct {
-		md.vBackingType = reflect.SliceOf(md.v.V.S)
+		md.vBacking = &smallArrCache{elem: md.v.V.S, slice: reflect.SliceOf(md.v.V.S)}
+		md.vStructKey = rtypeKey(md.v.V.S)
+	} else if (md.v.T == defs.T_list || md.v.T == defs.T_set) && md.v.V != nil && md.v.V.T == defs.T_pointer && md.v.V.V != nil && md.v.V.V.T == defs.T_struct {
+		md.vBacking = &smallArrCache{elem: md.v.V.V.S, slice: reflect.SliceOf(md.v.V.V.S)}
+		md.vStructKey = rtypeKey(md.v.V.V.S)
+		md.vListElemKey = rtypeKey(md.v.V.S)
 	}
 	return md
 }
@@ -297,11 +344,23 @@ const (
 )
 
 type sliceAllocDesc struct {
-	sliceType   reflect.Type // []E
-	elemType    reflect.Type // E (or Struct if sliceAllocPtrStruct)
-	backingType reflect.Type // []Struct if sliceAllocPtrStruct
-	elemSize    uintptr
-	kind        sliceAllocKind
+	backing        *smallArrCache
+	elemSize       uintptr
+	elemKey        uintptr
+	backingElemKey uintptr
+	kind           sliceAllocKind
+}
+
+func (sd *sliceAllocDesc) resolveElemProg(o opts.Options) (*decProg, error) {
+	if p := sd.backing.elemProg.Load(); p != nil {
+		return p, nil
+	}
+	p, err := resolveDecoder(sd.backingElemKey, sd.backing.elem, o)
+	if err != nil {
+		return nil, err
+	}
+	sd.backing.elemProg.Store(p)
+	return p, nil
 }
 
 type derefKind uint8
@@ -313,8 +372,12 @@ const (
 )
 
 type derefDesc struct {
-	rt   reflect.Type
-	kind derefKind
+	rt        reflect.Type
+	rtKey     uintptr
+	kind      derefKind
+	arenaOff  uintptr
+	arenaSlot uint8
+	inArena   bool
 }
 
 const (
@@ -400,9 +463,10 @@ const (
 	eWriteByte      // write 1 byte Iv
 	eWriteHdr       // write 3 bytes: Tag(Uv), ID(Iv) big-endian
 	eWriteZero32    // write 4 zero bytes (nil map/list length = 0)
-	eWriteScalar    // write Iv (1,2,4,8) bytes from *WP big-endian
-	eWriteEnum      // write 4 low bytes of *int64(WP) big-endian
-	eWriteStr       // write 4B len + bytes for string/binary at WP (handles NocopyWriter)
+	eWriteScalar        // write Iv (1,2,4,8) bytes from *WP big-endian
+	eWriteEnum          // write 4 low bytes of *int64(WP) big-endian
+	eWriteFieldScalarAt // fused 3B header (Uv=tag|(id<<8)) + BE scalar from WP+Iv (Aux=1,2,4,8 or 5=enum)
+	eWriteStr           // write 4B len + bytes for string/binary at WP (handles NocopyWriter)
 	eWritePrimSlice // write 5B header + primitive slice (Uv=tag, Iv=elemSize: 1,2,4,8; Flag=isEnum, Flag2=uniqueKind+1)
 	eSeek           // WP += Iv
 	ePush           // push WP onto EncFrame stack
@@ -885,18 +949,70 @@ func (c *encCompiler) encodeItem(sp int, vt *defs.Type, startpc int) {
 	c.ir.pin(jEnd)
 }
 
+func encDirectScalarInfo(fv defs.Field) (wireSize int32, isEnum int32, ok bool) {
+	if fv.Default.IsValid() && fv.Spec == defs.Optional {
+		return 0, 0, false
+	}
+	switch fv.Type.T {
+	case defs.T_bool, defs.T_i8:
+		return 1, 0, true
+	case defs.T_i16:
+		return 2, 0, true
+	case defs.T_i32:
+		return 4, 0, true
+	case defs.T_i64, defs.T_double:
+		return 8, 0, true
+	case defs.T_enum:
+		return 4, 1, true
+	}
+	return 0, 0, false
+}
+
 func (c *encCompiler) encodeStruct(sp int, vt *defs.Type, startpc int) {
 	fvs, err := defs.ResolveFields(vt.S)
 	if err != nil {
 		panic(err)
 	}
 	curOff := int64(0)
-	for _, fv := range fvs {
+	for i := 0; i < len(fvs); {
+		// Fuse runs of unconditional fixed-size scalar fields with a single eSizeCheck
+		// and direct-offset eWriteFieldScalarAt (zero eSeek, fused header+value write).
+		runEnd := i
+		totalBytes := int64(0)
+		for runEnd < len(fvs) {
+			ws, _, ok := encDirectScalarInfo(fvs[runEnd])
+			if !ok {
+				break
+			}
+			totalBytes += 3 + int64(ws)
+			runEnd++
+		}
+		if runEnd > i {
+			c.ir.emit(encInstr{op: eSizeCheck, iv: totalBytes})
+			for k := i; k < runEnd; k++ {
+				fv := fvs[k]
+				ws, isEnum, _ := encDirectScalarInfo(fv)
+				aux := ws
+				if isEnum == 1 {
+					aux = 5
+				}
+				c.ir.emit(encInstr{
+					op:  eWriteFieldScalarAt,
+					uv:  int32(uint32(fv.Type.Tag()) | (uint32(fv.ID) << 8)),
+					aux: aux,
+					iv:  int64(fv.F) - curOff,
+				})
+			}
+			i = runEnd
+			continue
+		}
+		fv := fvs[i]
 		if delta := int64(fv.F) - curOff; delta != 0 {
 			c.ir.emit(encInstr{op: eSeek, iv: delta})
 			curOff = int64(fv.F)
 		}
 		c.encodeField(sp+1, fv, startpc)
+		i++
 	}
 	if curOff != 0 {
 		c.ir.emit(encInstr{op: eSeek, iv: -curOff})
@@ -1064,6 +1180,12 @@ func optimizeEncIR(ir *encIR) {
 				written += 4
 			case eWriteScalar:
 				written += ir.ins[j].iv
+			case eWriteFieldScalarAt:
+				ws := int64(ir.ins[j].aux)
+				if ws == 5 {
+					ws = 4
+				}
+				written += 3 + ws
 			case eSizeCheck:
 				req := written + ir.ins[j].iv
 				if req > math.MaxInt32 {
@@ -1134,8 +1256,10 @@ const (
 	dHalt
 	dScalar         // read Iv (1,2,4,8) bytes BE -> store at WP
 	dEnum           // read 4B BE, sign-extend to int64 -> store at WP
+	dScalarAt       // read Uv (1,2,4,8) bytes BE (Aux=isEnum) -> store at WP+Iv (no dSeek)
 	dScalarPtr      // inline noscan slab alloc + read scalar/enum (Iv=wireSize, Aux=isEnum) + PtrWrite
 	dStr            // read 4B len + copy into noscan slab + PtrWrite (Aux: 0=str, 1=bin, 2=str_nocopy, 3=bin_nocopy)
+	dStrPtr         // inline noscan slab + StrSlab *string alloc + PtrWrite (zero VM-Exit)
 	dPrimList       // read 5B header (Uv=wireTag) + slab alloc + native decode loop (Iv=wireElemSize, Aux=isEnum) + PtrWrite
 	dSeek           // WP += Iv; ObjOff += Iv
 	dPush           // push (WP, ObjIdx, ObjOff, Counter=0) onto DecFrame stack
@@ -1145,7 +1269,9 @@ const (
 	dListIfZero     // if top.Counter == 0 -> goto To
 	dListNext       // top.Counter--; if top.Counter > 0 { WP += Iv; ObjOff += Iv; goto To }
 	dStructReadHdr  // read 1B tag into TAG; if 0 -> goto To; else read 2B BE fieldID into scratch
+	dBatchCheck     // speculative bounds check: if IC+Iv > BLEN -> goto To
 	dExpectHdr      // speculative 3B header check (Uv=tag, Iv=fieldID); on mismatch or <3B avail -> goto To
+	dExpectScalarAt // batch-checked 3B header (Uv=tag|(id<<8)) + decode scalar (Aux=1,2,4,8 or 5=enum) to WP+Iv; mismatch -> goto To
 	dExpectStop     // speculative 1B tSTOP (0x00) check; on non-zero -> goto To; on EOF -> lEOF
 	dDenseSwitch    // compact jump table: base=Uv, targets=Sw (entry -1 => fallthrough to skip)
 	dSparseSwitch   // binary search: Sw[:len/2]=sorted IDs, Sw[len/2:]=targets
@@ -1156,6 +1282,9 @@ const (
 	dReqInlineInit  // top.Counter = uint64(Iv)
 	dReqInlineMark  // top.Counter &= ^(1 << Iv)
 	dReqInlineCheck // if top.Counter != 0 -> ExitError(ErrMissingRequired, descIdx=Uv, remBits=top.Counter)
+	dReqWideInit    // ctx.ReqBits[Uv] = uint64(Iv)
+	dReqWideMark    // ctx.ReqBits[Uv] &= ^(1 << Iv)
+	dReqWideCheck   // if any ctx.ReqBits[0..Aux-1] != 0 -> ExitError(ErrMissingRequired, descIdx=Uv)
 	dReqMultiInit   // VM-Exit ExitReqBitmapInit(descIdx=Iv)
 	dReqMultiMark   // VM-Exit ExitReqBitmapMark(fieldID=Iv)
 	dReqMultiCheck  // VM-Exit ExitReqBitmapChk(descIdx=Iv)
@@ -1174,7 +1303,7 @@ type decInstr struct {
 
 func (i decInstr) isBranch() bool {
 	switch i.op {
-	case dGoto, dListIfZero, dListNext, dStructReadHdr, dExpectHdr, dExpectStop, dDenseSwitch, dSparseSwitch, dCheckTag:
+	case dGoto, dListIfZero, dListNext, dStructReadHdr, dBatchCheck, dExpectHdr, dExpectScalarAt, dExpectStop, dDenseSwitch, dSparseSwitch, dCheckTag:
 		return true
 	}
 	return false
@@ -1339,12 +1468,17 @@ func (c *decCompiler) compilePtr(sp int, vt *defs.Type, fopts defs.Options) {
 	case defs.T_enum:
 		c.ir.emit(decInstr{op: dScalarPtr, iv: 4, aux: 1})
 		return
+	case defs.T_string:
+		if ev.S.Kind() == reflect.String && fopts&defs.NoCopy == 0 {
+			c.ir.emit(decInstr{op: dStrPtr})
+			return
+		}
 	}
 
 	// Pointer to struct, string, binary, slice, map: allocate/reuse via VM-Exit.
 	c.ir.emit(decInstr{op: dPush})
 	idx := int64(len(c.ir.derefTypes))
-	dd := derefDesc{rt: ev.S, kind: derefGeneric}
+	dd := derefDesc{rt: ev.S, rtKey: rtypeKey(ev.S), kind: derefGeneric}
 	if ev.T == defs.T_string && ev.S.Kind() == reflect.String {
 		dd.kind = derefString
 	} else if ev.T == defs.T_binary && ev.S.Kind() == reflect.Slice && ev.S.Elem().Kind() == reflect.Uint8 {
@@ -1379,10 +1513,9 @@ func (c *decCompiler) compileList(sp int, vt *defs.Type) {
 
 	// Complex element slice: 1 VM-Exit allocates slice (and contiguous backing []Struct for []*Struct).
 	desc := sliceAllocDesc{
-		sliceType: vt.S,
-		elemType:  et.S,
-		elemSize:  et.S.Size(),
-		kind:      sliceAllocGeneric,
+		elemSize: et.S.Size(),
+		elemKey:  rtypeKey(et.S),
+		kind:     sliceAllocGeneric,
 	}
 	loopElem := et
 	if et.T == defs.T_string && et.S.Kind() == reflect.String {
@@ -1391,10 +1524,12 @@ func (c *decCompiler) compileList(sp int, vt *defs.Type) {
 		desc.kind = sliceAllocBinary
 	} else if et.T == defs.T_pointer && et.V.T == defs.T_struct {
 		desc.kind = sliceAllocPtrStruct
-		desc.elemType = et.V.S
-		desc.backingType = reflect.SliceOf(et.V.S)
+		desc.backing = &smallArrCache{elem: et.V.S, slice: reflect.SliceOf(et.V.S)}
+		desc.backingElemKey = rtypeKey(et.V.S)
 		desc.elemSize = et.V.S.Size()
 		loopElem = et.V // JIT decodes directly into contiguous backing []Struct without per-elem DerefAlloc!
+	} else {
+		desc.backing = &smallArrCache{elem: et.S, slice: vt.S}
 	}
 
 	idx := int64(len(c.ir.slices))
@@ -1451,8 +1586,11 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 
 	c.ir.emit(decInstr{op: dPush})
 
-	// Dense single-word inline required bitmap: works for up to 64 required fields regardless of sparse IDs (e.g. Base=255)!
+	// Dense single-word inline required bitmap (<=64 required fields) or
+	// top-level multi-word inline required bitmap (65..256 required fields, zero VM-Exits!).
 	inlineReq := len(reqIDs) > 0 && len(reqIDs) <= 64
+	wideReq := sp == 0 && len(reqIDs) > 64 && len(reqIDs) <= 256
+	wideWords := int32((len(reqIDs) + 63) / 64)
 	var reqBitIdx map[uint16]int
 	reqDescIdx := -1
 	if len(reqIDs) > 0 {
@@ -1469,9 +1607,58 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 				mask |= uint64(1) << k
 			}
 			c.ir.emit(decInstr{op: dReqInlineInit, iv: int64(mask)})
+		} else if wideReq {
+			reqBitIdx = make(map[uint16]int, len(reqIDs))
+			var masks [4]uint64
+			for k, id := range reqIDs {
+				reqBitIdx[id] = k
+				masks[k/64] |= uint64(1) << (k % 64)
+			}
+			for w := int32(0); w < wideWords; w++ {
+				c.ir.emit(decInstr{op: dReqWideInit, uv: w, iv: int64(masks[w])})
+			}
 		} else {
 			c.ir.emit(decInstr{op: dReqMultiInit, iv: int64(reqDescIdx)})
 		}
+	}
+
+	emitReqMark := func(id uint16) {
+		if inlineReq {
+			c.ir.emit(decInstr{op: dReqInlineMark, iv: int64(reqBitIdx[id])})
+		} else if wideReq {
+			bit := reqBitIdx[id]
+			c.ir.emit(decInstr{op: dReqWideMark, uv: int32(bit / 64), iv: int64(bit % 64)})
+		} else {
+			c.ir.emit(decInstr{op: dReqMultiMark, iv: int64(id)})
+		}
+	}
+	emitReqCheck := func() {
+		if len(reqIDs) == 0 {
+			return
+		}
+		if inlineReq {
+			c.ir.emit(decInstr{op: dReqInlineCheck, uv: int32(reqDescIdx)})
+		} else if wideReq {
+			c.ir.emit(decInstr{op: dReqWideCheck, uv: int32(reqDescIdx), aux: wideWords})
+		} else {
+			c.ir.emit(decInstr{op: dReqMultiCheck, iv: int64(reqDescIdx)})
+		}
+	}
+
+	scalarInfo := func(t defs.Tag) (wireSize int32, isEnum int32, ok bool) {
+		switch t {
+		case defs.T_bool, defs.T_i8:
+			return 1, 0, true
+		case defs.T_i16:
+			return 2, 0, true
+		case defs.T_i32:
+			return 4, 0, true
+		case defs.T_i64, defs.T_double:
+			return 8, 0, true
+		case defs.T_enum:
+			return 4, 1, true
+		}
+		return 0, 0, false
 	}
 
 	// Preserve density-aware field dispatch optimization (commit e9ed3d9).
@@ -1491,48 +1678,83 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 		}
 	}
 
-	// Speculative zero-code-duplication in-order fallthrough for structs with <= 32 fields:
+	// Speculative zero-code-duplication in-order fallthrough for structs with <= 128 fields:
 	// Hot path executes straight-line with 0 taken branches when fields arrive in ascending ID order.
-	// Mismatches (missing optional, out-of-order, unknown, type-mismatch, or <3B remaining) branch
-	// to the out-of-line slow switch, which re-enters the shared field body and resumes fallthrough!
-	if len(fvs) <= 32 {
-		expectPCs := make([]int, len(fvs)+1)
+	// Consecutive scalar runs (>=2 fields) are fused with a single dBatchCheck + dExpectScalarAt!
+	if len(fvs) <= 128 {
+		var slowBranches []int
 		bodyPCs := make([]int, len(fvs))
-		for idx, fv := range fvs {
-			expectPCs[idx] = c.ir.emit(decInstr{op: dExpectHdr, uv: int32(fv.Type.Tag()), iv: int64(fv.ID)})
-			bodyPCs[idx] = len(c.ir.ins)
-			if fv.Spec == defs.Required {
-				if inlineReq {
-					c.ir.emit(decInstr{op: dReqInlineMark, iv: int64(reqBitIdx[fv.ID])})
-				} else {
-					c.ir.emit(decInstr{op: dReqMultiMark, iv: int64(fv.ID)})
+		inBatch := make([]bool, len(fvs))
+		canBatchReq := inlineReq || wideReq || len(reqIDs) == 0
+
+		for idx := 0; idx < len(fvs); {
+			// Check for a consecutive run of >= 2 direct scalar/enum fields.
+			if canBatchReq {
+				runEnd := idx
+				totalBytes := int64(0)
+				for runEnd < len(fvs) {
+					ws, _, ok := scalarInfo(fvs[runEnd].Type.T)
+					if !ok {
+						break
+					}
+					totalBytes += 3 + int64(ws)
+					runEnd++
+				}
+				if runEnd-idx >= 2 {
+					slowBranches = append(slowBranches, c.ir.emit(decInstr{op: dBatchCheck, iv: totalBytes}))
+					for k := idx; k < runEnd; k++ {
+						fv := fvs[k]
+						ws, isEnum, _ := scalarInfo(fv.Type.T)
+						aux := ws
+						if isEnum == 1 {
+							aux = 5
+						}
+						slowBranches = append(slowBranches, c.ir.emit(decInstr{
+							op:  dExpectScalarAt,
+							uv:  int32(fv.Type.Tag()) | (int32(fv.ID) << 8),
+							aux: aux,
+							iv:  int64(fv.F),
+						}))
+						if fv.Spec == defs.Required {
+							emitReqMark(fv.ID)
+						}
+						inBatch[k] = true
+					}
+					idx = runEnd
+					continue
 				}
 			}
-			off := int64(fv.F)
-			if off != 0 {
-				c.ir.emit(decInstr{op: dSeek, iv: off})
+
+			fv := fvs[idx]
+			slowBranches = append(slowBranches, c.ir.emit(decInstr{op: dExpectHdr, uv: int32(fv.Type.Tag()), iv: int64(fv.ID)}))
+			bodyPCs[idx] = len(c.ir.ins)
+			if fv.Spec == defs.Required {
+				emitReqMark(fv.ID)
 			}
-			c.compileOne(sp+1, fv.Type, fv.Opts)
-			if off != 0 {
-				c.ir.emit(decInstr{op: dSeek, iv: -off})
+			if ws, isEnum, ok := scalarInfo(fv.Type.T); ok {
+				c.ir.emit(decInstr{op: dScalarAt, uv: ws, aux: isEnum, iv: int64(fv.F)})
+			} else {
+				off := int64(fv.F)
+				if off != 0 {
+					c.ir.emit(decInstr{op: dSeek, iv: off})
+				}
+				c.compileOne(sp+1, fv.Type, fv.Opts)
+				if off != 0 {
+					c.ir.emit(decInstr{op: dSeek, iv: -off})
+				}
 			}
+			idx++
 		}
-		expectPCs[len(fvs)] = c.ir.emit(decInstr{op: dExpectStop})
+		slowBranches = append(slowBranches, c.ir.emit(decInstr{op: dExpectStop}))
 
 		stopPC := len(c.ir.ins)
-		if len(reqIDs) > 0 {
-			if inlineReq {
-				c.ir.emit(decInstr{op: dReqInlineCheck, uv: int32(reqDescIdx)})
-			} else {
-				c.ir.emit(decInstr{op: dReqMultiCheck, iv: int64(reqDescIdx)})
-			}
-		}
+		emitReqCheck()
 		c.ir.emit(decInstr{op: dPop})
 		jEnd := c.ir.emit(decInstr{op: dGoto})
 
 		// Out-of-line slow dispatch switch.
 		slowPC := len(c.ir.ins)
-		for _, epc := range expectPCs {
+		for _, epc := range slowBranches {
 			c.ir.ins[epc].to = slowPC
 		}
 		c.ir.emit(decInstr{op: dStructReadHdr, to: stopPC})
@@ -1544,7 +1766,7 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 		skipPC := c.ir.emit(decInstr{op: dSkipField})
 		c.ir.emit(decInstr{op: dGoto, to: slowPC})
 
-		// Tiny tag-check stubs jumping into shared field bodies (zero body duplication).
+		// Tiny tag-check stubs jumping into shared field bodies (or inline dScalarAt for batched scalars).
 		for idx, fv := range fvs {
 			stubPC := len(c.ir.ins)
 			if useSparse {
@@ -1554,7 +1776,16 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 				cases[int(fv.ID)-base] = stubPC
 			}
 			c.ir.emit(decInstr{op: dCheckTag, uv: int32(fv.Type.Tag()), to: skipPC})
-			c.ir.emit(decInstr{op: dGoto, to: bodyPCs[idx]})
+			if inBatch[idx] {
+				if fv.Spec == defs.Required {
+					emitReqMark(fv.ID)
+				}
+				ws, isEnum, _ := scalarInfo(fv.Type.T)
+				c.ir.emit(decInstr{op: dScalarAt, uv: ws, aux: isEnum, iv: int64(fv.F)})
+				c.ir.emit(decInstr{op: dGoto, to: slowPC})
+			} else {
+				c.ir.emit(decInstr{op: dGoto, to: bodyPCs[idx]})
+			}
 		}
 		c.ir.pin(jEnd)
 		return
@@ -1580,32 +1811,26 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 		}
 		c.ir.emit(decInstr{op: dCheckTag, uv: int32(fv.Type.Tag()), to: skipPC})
 		if fv.Spec == defs.Required {
-			if inlineReq {
-				c.ir.emit(decInstr{op: dReqInlineMark, iv: int64(reqBitIdx[fv.ID])})
-			} else {
-				c.ir.emit(decInstr{op: dReqMultiMark, iv: int64(fv.ID)})
+			emitReqMark(fv.ID)
+		}
+		if ws, isEnum, ok := scalarInfo(fv.Type.T); ok {
+			c.ir.emit(decInstr{op: dScalarAt, uv: ws, aux: isEnum, iv: int64(fv.F)})
+		} else {
+			off := int64(fv.F)
+			if off != 0 {
+				c.ir.emit(decInstr{op: dSeek, iv: off})
 			}
-		}
-		off := int64(fv.F)
-		if off != 0 {
-			c.ir.emit(decInstr{op: dSeek, iv: off})
-		}
-		c.compileOne(sp+1, fv.Type, fv.Opts)
-		if off != 0 {
-			c.ir.emit(decInstr{op: dSeek, iv: -off})
+			c.compileOne(sp+1, fv.Type, fv.Opts)
+			if off != 0 {
+				c.ir.emit(decInstr{op: dSeek, iv: -off})
+			}
 		}
 		c.ir.emit(decInstr{op: dGoto, to: loopPC})
 	}
 	_ = swPC
 
 	c.ir.pin(jStop)
-	if len(reqIDs) > 0 {
-		if inlineReq {
-			c.ir.emit(decInstr{op: dReqInlineCheck, uv: int32(reqDescIdx)})
-		} else {
-			c.ir.emit(decInstr{op: dReqMultiCheck, iv: int64(reqDescIdx)})
-		}
-	}
+	emitReqCheck()
 	c.ir.emit(decInstr{op: dPop})
 }
 
