@@ -1,0 +1,17 @@
+name: Tero PR 3 head update
+
+on:
+  pull_request:
+    types: [synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  signal:
+    if: github.repository == 'totoleo/tero' && github.event.pull_request.number == 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      # The trusted workflow consumes only the completed run's head SHA from GitHub.
+      - name: Signal a new PR 3 head
+        run: printf '%s\n' 'PR 3 head updated.'
