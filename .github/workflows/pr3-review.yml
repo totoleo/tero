@@ -89,6 +89,9 @@ jobs:
 
   reply:
     needs: [select, verify]
+    concurrency:
+      group: pr3-review-publish
+      queue: max
     if: ${{ !cancelled() && needs.select.outputs.head != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3

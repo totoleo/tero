@@ -23,7 +23,10 @@ def model_reply(event, repository, head, verification):
     if not key or "comment" not in event:
         return ""
     comment = event["comment"]["body"]
-    files = github("api", f"repos/{repository}/pulls/3/files?per_page=25")
+    try:
+        files = github("api", f"repos/{repository}/pulls/3/files?per_page=25")
+    except subprocess.CalledProcessError:
+        return ""
     diff = "\n".join(
         f"{item['filename']}\n{item.get('patch', '')[:1400]}" for item in files
     )[:10000]
