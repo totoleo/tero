@@ -47,6 +47,7 @@ var (
 )
 
 type encProg struct {
+	scalarPC    uintptr
 	entryPC     uintptr
 	vt          reflect.Type
 	isPtr       bool
@@ -77,6 +78,39 @@ func isDirectIface(t reflect.Type) bool {
 	}
 }
 
+func loadEncoder(ir *encIR, vt reflect.Type, o opts.Options) (*encProg, error) {
+	code, err := emitEncoderNative(ir)
+	if err != nil {
+		return nil, err
+	}
+	mainSize := len(code)
+	if runtime.GOARCH == "amd64" && vt.Kind() == reflect.Struct {
+		code = append(code, emitScalarEncoderAMD64(ir)...)
+	}
+	pc, err := mem.Load(code)
+	if err != nil {
+		return nil, err
+	}
+	var scalarPC uintptr
+	if len(code) != mainSize {
+		scalarPC = pc + uintptr(mainSize)
+	}
+	atomic.AddUint64(&EncTypeCount, 1)
+	return &encProg{
+		entryPC:     pc,
+		scalarPC:    scalarPC,
+		vt:          vt,
+		directIface: isDirectIface(vt),
+		flatMeasure: ir.flatMeasure,
+		flatBase:    ir.flatBase,
+		flatTerms:   ir.flatTerms,
+		maps:        ir.maps,
+		defers:      ir.defers,
+		strLit:      ir.strLit,
+		opts:        o,
+	}, nil
+}
+
 func resolveEncoder(key uintptr, vt reflect.Type, o opts.Options) (*encProg, error) {
 	if p, ok := encCache.get(key); ok {
 		return p, nil
@@ -102,27 +136,7 @@ func resolveEncoder(key uintptr, vt reflect.Type, o opts.Options) (*encProg, err
 		if err != nil {
 			return nil, err
 		}
-		code, err := emitEncoderNative(ir)
-		if err != nil {
-			return nil, err
-		}
-		pc, err := mem.Load(code)
-		if err != nil {
-			return nil, err
-		}
-		atomic.AddUint64(&EncTypeCount, 1)
-		return &encProg{
-			entryPC:     pc,
-			vt:          vt,
-			directIface: isDirectIface(vt),
-			flatMeasure: ir.flatMeasure,
-			flatBase:    ir.flatBase,
-			flatTerms:   ir.flatTerms,
-			maps:        ir.maps,
-			defers:      ir.defers,
-			strLit:      ir.strLit,
-			opts:        o,
-		}, nil
+		return loadEncoder(ir, vt, o)
 	})
 	return p, err
 }
@@ -140,27 +154,7 @@ func PretouchEncoder(vt reflect.Type, o opts.Options) (map[reflect.Type]struct{}
 			return nil, err
 		}
 		defers = d
-		code, err := emitEncoderNative(ir)
-		if err != nil {
-			return nil, err
-		}
-		pc, err := mem.Load(code)
-		if err != nil {
-			return nil, err
-		}
-		atomic.AddUint64(&EncTypeCount, 1)
-		return &encProg{
-			entryPC:     pc,
-			vt:          vt,
-			directIface: isDirectIface(vt),
-			flatMeasure: ir.flatMeasure,
-			flatBase:    ir.flatBase,
-			flatTerms:   ir.flatTerms,
-			maps:        ir.maps,
-			defers:      ir.defers,
-			strLit:      ir.strLit,
-			opts:        o,
-		}, nil
+		return loadEncoder(ir, vt, o)
 	})
 	return defers, err
 }
@@ -259,6 +253,12 @@ func EncodeObject(buf []byte, w thrift.NocopyWriter, val interface{}) (int, erro
 		defer runtime.KeepAlive(slot)
 	} else {
 		wp = uintptr(data)
+	}
+
+	if prog.scalarPC != 0 && len(buf) >= prog.flatBase && !prog.directIface {
+		args := [2]unsafe.Pointer{unsafe.Pointer(unsafe.SliceData(buf)), data}
+		vm.Enter(prog.scalarPC, unsafe.Pointer(&args))
+		return prog.flatBase, nil
 	}
 
 	n, err := runEncode(prog, buf, w, wp)

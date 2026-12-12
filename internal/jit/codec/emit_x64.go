@@ -179,6 +179,50 @@ func (g *encGenX64) newLabel(prefix string) *x86_64.Label {
 	return x86_64.CreateLabel(fmt.Sprintf("%s_%d", prefix, g.seq))
 }
 
+// emitScalarEncoderAMD64 reuses the regular scalar emitter with a context
+// containing only [output, source]. Only accept unconditional scalar writes
+// followed by STOP. The Go caller checks flatBase before entering this code.
+func emitScalarEncoderAMD64(ir *encIR) []byte {
+	if !ir.flatMeasure || len(ir.flatTerms) != 0 {
+		return nil
+	}
+	body := ir.ins[ir.ins[0].to:]
+	// Up to 32 fields, two size checks (possibly NOP), STOP and HALT.
+	if len(body) < 3 || len(body) > 32+4 || body[len(body)-1].op != eHalt {
+		return nil
+	}
+	stop := body[len(body)-2]
+	if stop.op != eWriteByte || stop.iv != 0 {
+		return nil
+	}
+	fields := body[:len(body)-2]
+	for _, in := range fields {
+		switch in.op {
+		case eWriteFieldScalarAt, eNop, eSizeCheck:
+		default:
+			return nil
+		}
+	}
+	p := x86_64.DefaultArch.CreateProgram()
+	defer p.Free()
+	g := encGenX64{p: p}
+	p.MOVQ(xPtr(x86_64.RDI, 0), x86_64.R12)
+	p.MOVQ(xPtr(x86_64.RDI, 8), x86_64.R8)
+	p.XORL(x86_64.EBX, x86_64.EBX)
+	for _, in := range fields {
+		if in.op == eWriteFieldScalarAt {
+			g.emitInstr(in)
+		}
+	}
+	g.emitInstr(stop)
+	if g.bufOff != int64(ir.flatBase) {
+		return nil
+	}
+	p.XORL(x86_64.EAX, x86_64.EAX)
+	p.RET()
+	return p.Assemble(0)
+}
+
 func emitEncoderAMD64(ir *encIR) ([]byte, error) {
 	p := x86_64.DefaultArch.CreateProgram()
 	defer p.Free()

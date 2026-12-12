@@ -19,6 +19,7 @@
 package codec
 
 import (
+	"bytes"
 	"reflect"
 	"runtime"
 	"testing"
@@ -67,6 +68,28 @@ func TestScalarLeaf(t *testing.T) {
 		2, 4, 1, 1, 0,
 	}
 	expected := leafRecord{-2, -7, true}
+	_, err = PretouchEncoder(typ, o)
+	require.NoError(t, err)
+	enc, err := resolveEncoder(rtypeKey(typ), typ, o)
+	require.NoError(t, err)
+	if runtime.GOARCH == "amd64" {
+		require.NotZero(t, enc.scalarPC)
+	}
+	for _, src := range []interface{}{expected, &expected} {
+		require.Equal(t, len(wire), EncodedSize(src))
+		for size := 0; size <= len(wire); size++ {
+			buf := bytes.Repeat([]byte{0xfe}, len(wire)+1)
+			n, err := EncodeObject(buf[:size], nil, src)
+			if size < len(wire) {
+				require.ErrorIs(t, err, errNoMem)
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, len(wire), n)
+				require.Equal(t, wire, buf[:size])
+			}
+			require.Equal(t, byte(0xfe), buf[size])
+		}
+	}
 	if runtime.GOARCH == "amd64" {
 		require.NotZero(t, prog.scalarPC)
 		require.Equal(t, len(wire), prog.scalarSize)
