@@ -483,6 +483,21 @@ func runEncode(prog *encProg, buf []byte, w thrift.NocopyWriter, wp uintptr) (in
 			}
 			ctx.Pos += int64(n)
 			pc = prog.entryPC + uintptr(ctx.ResumeOff)
+		case vm.ExitMapList:
+			md := prog.maps[ctx.Arg0]
+			maps := *(*[]unsafe.Pointer)(jitPtr(ctx.WP))
+			var n int
+			var err error
+			if ctx.BufPtr == 0 {
+				n, err = measureMapList(md, maps)
+			} else {
+				n, err = encodeMapList(md, buf[ctx.Pos:], w, maps)
+			}
+			ctx.Pos += int64(n)
+			if err != nil {
+				return int(ctx.Pos), err
+			}
+			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 		case vm.ExitMeasureMap:
 			md := prog.maps[ctx.Arg0]
 			sz, err := measureMap(md, jitPtr(ctx.WP))
@@ -524,6 +539,32 @@ func runEncode(prog *encProg, buf []byte, w thrift.NocopyWriter, wp uintptr) (in
 var zeroByte byte
 
 // --- SwissMap-Native Map Measure & Encode (zero go:linkname) ---
+
+// A map occupies one GC-scanned word. Report only complete elements
+// on failure, matching the per-element VM exit's cursor.
+func measureMapList(md *mapDesc, maps []unsafe.Pointer) (int, error) {
+	size := 0
+	for _, m := range maps {
+		n, err := measureMapRaw(md, m)
+		if err != nil {
+			return size, err
+		}
+		size += n
+	}
+	return size, nil
+}
+
+func encodeMapList(md *mapDesc, buf []byte, w thrift.NocopyWriter, maps []unsafe.Pointer) (int, error) {
+	pos := 0
+	for _, m := range maps {
+		n, err := encodeMapRaw(md, buf[pos:], w, m)
+		if err != nil {
+			return pos, err
+		}
+		pos += n
+	}
+	return pos, nil
+}
 
 func measureMap(md *mapDesc, mapPtr unsafe.Pointer) (int, error) {
 	return measureMapRaw(md, *(*unsafe.Pointer)(mapPtr))
@@ -1094,6 +1135,10 @@ func measureElem(t *defs.Type, subMap *mapDesc, cached *encProg, p unsafe.Pointe
 		}
 		if elemSz := fixedWireSize[t.V.Tag()]; elemSz > 0 {
 			return 5 + sh.len*elemSz, nil
+		}
+		if t.V.T == defs.T_map && subMap != nil {
+			n, err := measureMapList(subMap, *(*[]unsafe.Pointer)(p))
+			return 5 + n, err
 		}
 		sz := 5
 		stride := t.V.S.Size()
@@ -2183,6 +2228,10 @@ func encodeElem(t *defs.Type, subMap *mapDesc, cached *encProg, buf []byte, w th
 			}
 		}
 		pos := 5
+		if t.V.T == defs.T_map && subMap != nil {
+			n, err := encodeMapList(subMap, buf[pos:], w, *(*[]unsafe.Pointer)(p))
+			return pos + n, err
+		}
 		stride := t.V.S.Size()
 		for i := 0; i < sh.len; i++ {
 			ep := unsafe.Add(sh.data, uintptr(i)*stride)

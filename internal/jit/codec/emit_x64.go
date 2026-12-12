@@ -820,18 +820,18 @@ func (g *encGenX64) emitInstr(in encInstr) {
 		g.emitLoadCtx()
 		p.JMP(g.lbl[in.to])
 		p.Link(lDone)
-	case eMeasureMap:
+	case eMeasureMap, eEncodeMap, eMapList:
+		exit := int64(vm.ExitMeasureMap)
+		switch in.op {
+		case eEncodeMap:
+			exit = vm.ExitEncodeMap
+		case eMapList:
+			exit = vm.ExitMapList
+		}
 		g.flushAll()
 		lRes := g.newLabel("mmres")
 		p.MOVQ(in.iv, xPtr(x86_64.R15, vm.EncOffArg0))
-		g.emitVMExit(vm.ExitMeasureMap, lRes)
-		p.Link(lRes)
-		g.emitLoadCtx()
-	case eEncodeMap:
-		g.flushAll()
-		lRes := g.newLabel("emres")
-		p.MOVQ(in.iv, xPtr(x86_64.R15, vm.EncOffArg0))
-		g.emitVMExit(vm.ExitEncodeMap, lRes)
+		g.emitVMExit(exit, lRes)
 		p.Link(lRes)
 		g.emitLoadCtx()
 	case eEncodeDefer:

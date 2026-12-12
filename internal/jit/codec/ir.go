@@ -351,9 +351,11 @@ const (
 	sliceAllocString
 	sliceAllocBinary
 	sliceAllocPtrStruct
+	sliceAllocMap
 )
 
 type sliceAllocDesc struct {
+	mapElem        *mapDesc
 	backing        *smallArrCache
 	elemSize       uintptr
 	elemKey        uintptr
@@ -490,6 +492,7 @@ const (
 	eListIfEmpty    // if (*int64)(WP+8) == 0 -> goto To
 	eListBegin      // push frame with WP=*WP, Ln=(*int64)(WP+8); WP = *(*uintptr)(WP)
 	eListNext       // top.Ln--; if top.Ln > 0 { WP += Iv; goto To }
+	eMapList        // measure/write all map elements with one VM exit
 	eMeasureMap     // VM-Exit ExitMeasureMap(descIdx=Iv)
 	eEncodeMap      // VM-Exit ExitEncodeMap(descIdx=Iv)
 	eEncodeDefer    // VM-Exit ExitEncodeDefer(descIdx=Iv)
@@ -665,6 +668,10 @@ func (c *encCompiler) measure(sp int, vt *defs.Type, startpc int) {
 func (c *encCompiler) measureSeq(sp int, vt *defs.Type, startpc int) {
 	et := vt.V
 	c.ir.emit(encInstr{op: eSizeConst, iv: 5})
+	if et.T == defs.T_map {
+		c.ir.emit(encInstr{op: eMapList, iv: c.ir.addMap(et, c.o)})
+		return
+	}
 	jNil := c.ir.emit(encInstr{op: eIfNil})
 	if nb := defs.GetSize(et.S); nb > 0 {
 		c.ir.emit(encInstr{op: eSizeDyn, iv: int64(nb)})
@@ -932,11 +939,15 @@ func (c *encCompiler) encodeSeq(sp int, vt *defs.Type, startpc int, isSet bool) 
 	c.ir.emit(encInstr{op: eSeek, iv: -8})
 
 	jEmpty := c.ir.emit(encInstr{op: eListIfEmpty})
-	c.ir.emit(encInstr{op: eListBegin})
-	loop := len(c.ir.ins)
-	c.encodeItem(sp, et, startpc)
-	c.ir.emit(encInstr{op: eListNext, iv: int64(et.S.Size()), to: loop})
-	c.ir.emit(encInstr{op: ePop})
+	if et.T == defs.T_map {
+		c.ir.emit(encInstr{op: eMapList, iv: c.ir.addMap(et, c.o)})
+	} else {
+		c.ir.emit(encInstr{op: eListBegin})
+		loop := len(c.ir.ins)
+		c.encodeItem(sp, et, startpc)
+		c.ir.emit(encInstr{op: eListNext, iv: int64(et.S.Size()), to: loop})
+		c.ir.emit(encInstr{op: ePop})
+	}
 	jDone := c.ir.emit(encInstr{op: eGoto})
 	c.ir.pin(jNil)
 	c.ir.emit(encInstr{op: eWriteZero32})
@@ -1539,7 +1550,11 @@ func (c *decCompiler) compileList(sp int, vt *defs.Type) {
 		kind:     sliceAllocGeneric,
 	}
 	loopElem := et
-	if et.T == defs.T_string && et.S.Kind() == reflect.String {
+	if et.T == defs.T_map {
+		desc.kind = sliceAllocMap
+		idx := c.ir.addMap(et, c.o)
+		desc.mapElem = c.ir.maps[idx]
+	} else if et.T == defs.T_string && et.S.Kind() == reflect.String {
 		desc.kind = sliceAllocString
 	} else if et.T == defs.T_binary && et.S.Kind() == reflect.Slice && et.S.Elem().Kind() == reflect.Uint8 {
 		desc.kind = sliceAllocBinary
@@ -1558,6 +1573,11 @@ func (c *decCompiler) compileList(sp int, vt *defs.Type) {
 
 	c.ir.emit(decInstr{op: dPush})
 	c.ir.emit(decInstr{op: dAllocSlice, uv: int32(et.Tag()), iv: idx})
+	if desc.kind == sliceAllocMap {
+		// The allocation exit also decodes the complete sequence.
+		c.ir.emit(decInstr{op: dPop})
+		return
+	}
 	jZero := c.ir.emit(decInstr{op: dListIfZero})
 	loop := len(c.ir.ins)
 	c.compileOne(sp, loopElem, 0)

@@ -19,6 +19,7 @@ package tests
 import (
 	"fmt"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/apache/thrift/lib/go/thrift"
@@ -229,4 +230,42 @@ func TestNestedMapHeaders(t *testing.T) {
 		_, err = frugal.DecodeObject(bad, new(nestedInt16))
 		require.Error(t, err, "offset %d", offset)
 	}
+}
+
+type mixedMapLists struct {
+	Labels []map[string]string         `frugal:"1,required,list<map<string:string>>"`
+	Items  [][]map[int32]*ContractItem `frugal:"2,default,list<list<map<i32:ContractItem>>>"`
+	Enums  []map[ArchEnum]ArchEnum     `frugal:"3,default,list<map<ArchEnum:ArchEnum>>"`
+	After  string                      `frugal:"4,required,string"`
+}
+
+func TestNestedMapListReuse(t *testing.T) {
+	v := mixedMapLists{
+		Labels: []map[string]string{{"key": strings.Repeat("a", 2048)}, {"key": strings.Repeat("b", 2048)}, {}, {"abc": "def"}},
+		Items:  [][]map[int32]*ContractItem{{{3: {ID: -2}}, {}, {4: {ID: 1}}}, {}},
+		Enums:  []map[ArchEnum]ArchEnum{{-3: -9}, {1: 2}},
+		After:  "must survive slab refill",
+	}
+	wire, err := frugal.AppendObject(nil, &v)
+	require.NoError(t, err)
+	require.Equal(t, len(wire), frugal.EncodedSize(&v))
+	d := frugal.NewReusableDecoder()
+	var out mixedMapLists
+	for i := 0; i < 4; i++ {
+		n, err := d.DecodeObject(append(wire, 0), &out)
+		require.NoError(t, err)
+		require.Equal(t, len(wire), n)
+		require.Equal(t, v, out)
+		_, err = d.DecodeObject(wire[:len(wire)-4], &out)
+		require.Error(t, err)
+	}
+	var owned mixedMapLists
+	n, err := frugal.DecodeObject(wire, &owned)
+	require.NoError(t, err)
+	require.Equal(t, len(wire), n)
+	for i := range wire {
+		wire[i] = 0
+	}
+	runtime.GC()
+	require.Equal(t, v, owned)
 }

@@ -884,6 +884,21 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 				var elemBase unsafe.Pointer
 				decodedInGo := false
 				switch sd.kind {
+				case sliceAllocMap:
+					end, err := decodeMapList(sd.mapElem, buf, int(ctx.IC), cnt, dst, slab, cur, depth, stash)
+					if err != nil {
+						if heapObjs != nil {
+							cur.releaseObjs(heapObjs)
+						}
+						return end, err
+					}
+					ctx.IC = int64(end)
+					slabBase = unsafe.Pointer(unsafe.SliceData(slab.buf))
+					ctx.SlabPtr = uintptr(slabBase)
+					ctx.SlabPos = int64(slab.pos)
+					ctx.SlabCap = int64(len(slab.buf))
+					syncStrSlabCtx(ctx, slab)
+					decodedInGo = true
 				case sliceAllocString:
 					var capN int
 					if stash != nil {
@@ -1345,11 +1360,48 @@ func (md *mapDesc) resolveDecProg(isKey bool) (*decProg, error) {
 	return p, nil
 }
 
+// The caller checks the element tag, length and remaining bytes. Publish
+// the slice before filling it, so truncated frames retain the decoded prefix.
+func decodeMapList(md *mapDesc, buf []byte, pos, count int, dst unsafe.Pointer, slab *noscanSlab, cur *decCtxBuf, depth int, stash *reuseStash) (int, error) {
+	if stash == nil {
+		switch md.fast {
+		case mapFastI16I16:
+			return decodeIntMaps[int16](md, buf, pos, count, dst)
+		case mapFastI32I32:
+			return decodeIntMaps[int32](md, buf, pos, count, dst)
+		case mapFastI64I64:
+			if !md.kIsEnum && !md.vIsEnum {
+				return decodeIntMaps[int64](md, buf, pos, count, dst)
+			}
+		}
+	}
+	var items []unsafe.Pointer
+	if stash != nil {
+		if base, capacity := stash.popSlice(md.rtKey, count); base != nil {
+			items = unsafe.Slice((*unsafe.Pointer)(base), capacity)[:count]
+		}
+	}
+	if items == nil {
+		items = make([]unsafe.Pointer, count)
+	}
+	*(*[]unsafe.Pointer)(dst) = items
+	for i := range items {
+		raw, end, err := decodeMap(md, buf, pos, slab, cur, depth, stash)
+		if err != nil {
+			return end, err
+		}
+		items[i] = raw
+		pos = end
+	}
+	return pos, nil
+}
+
 // Decode a sequence of fixed-width integer maps without dispatching through
 // decodeElem and decodeMap for every entry. Each map belongs to the caller.
 // ReusableDecoder goes through the normal stash-aware path.
 func decodeIntMaps[T int16 | int32 | int64](md *mapDesc, buf []byte, pos, count int, dst unsafe.Pointer) (int, error) {
 	items := make([]map[T]T, count)
+	*(*[]map[T]T)(dst) = items
 	for i := range items {
 		n, start, err := readMapHeader(md, buf, pos)
 		if err != nil {
@@ -1377,7 +1429,6 @@ func decodeIntMaps[T int16 | int32 | int64](md *mapDesc, buf []byte, pos, count 
 		}
 		items[i] = m
 	}
-	*(*[]map[T]T)(dst) = items
 	return pos, nil
 }
 
@@ -2474,17 +2525,8 @@ func decodeElem(t *defs.Type, subMap *mapDesc, cached *decProg, buf []byte, pos 
 		if cnt > (len(buf)-pos)/minWire {
 			return pos, fmt.Errorf("frugal: list/set length %d exceeds remaining wire bytes", cnt)
 		}
-		if stash == nil && t.V.T == defs.T_map && subMap != nil {
-			switch subMap.fast {
-			case mapFastI16I16:
-				return decodeIntMaps[int16](subMap, buf, pos, cnt, dst)
-			case mapFastI32I32:
-				return decodeIntMaps[int32](subMap, buf, pos, cnt, dst)
-			case mapFastI64I64:
-				if !subMap.kIsEnum && !subMap.vIsEnum {
-					return decodeIntMaps[int64](subMap, buf, pos, cnt, dst)
-				}
-			}
+		if t.V.T == defs.T_map && subMap != nil {
+			return decodeMapList(subMap, buf, pos, cnt, dst, slab, cur, depth, stash)
 		}
 		switch {
 		case t.V.T == defs.T_string && t.V.S.Kind() == reflect.String:

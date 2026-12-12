@@ -33,6 +33,7 @@ const (
 	ExitEncodeDefer = 12
 	ExitCheckUnique = 13
 	ExitWriteNoCopy = 14
+	ExitMapList     = 15
 
 	// Decoder VM-Exits
 	ExitFlushSlab     = 20
