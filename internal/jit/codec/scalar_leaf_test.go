@@ -51,7 +51,7 @@ func TestScalarLeafGuards(t *testing.T) {
 	} {
 		ir, _, err := compileDecoderIR(typ, o)
 		require.NoError(t, err)
-		require.Empty(t, ir.scalarBatch, "%v", typ)
+		require.Empty(t, ir.leafFields, "%v", typ)
 	}
 }
 
@@ -91,15 +91,15 @@ func TestScalarLeaf(t *testing.T) {
 		}
 	}
 	if runtime.GOARCH == "amd64" {
-		require.NotZero(t, prog.scalarPC)
-		require.Equal(t, len(wire), prog.scalarSize)
+		require.NotZero(t, prog.leaf.pc)
+		require.Equal(t, len(wire), prog.leaf.minSize)
 		for _, off := range []int{0, 1, 2, 5, 6, 7, 12, 13, 14, 16} {
 			bad := append([]byte(nil), wire...)
 			bad[off] ^= 1
 			before := leafRecord{77, 10, false}
 			dst := before
 			args := [2]unsafe.Pointer{unsafe.Pointer(&bad[0]), unsafe.Pointer(&dst)}
-			require.NotEqual(t, vm.ExitDone, vm.Enter(prog.scalarPC, unsafe.Pointer(&args)))
+			require.NotEqual(t, vm.ExitDone, vm.Enter(prog.leaf.pc, unsafe.Pointer(&args)))
 			require.Equal(t, before, dst, "offset %d", off)
 		}
 	}
@@ -118,4 +118,57 @@ func TestScalarLeaf(t *testing.T) {
 	missing[7]++ // unknown ID in place of required 258
 	_, err = DecodeObject(missing, &dst)
 	require.ErrorContains(t, err, "missing required field 258")
+}
+
+type stringLeafRecord struct {
+	ID    int16    `frugal:"1,required,i16"`
+	Label string   `frugal:"3,required,string"`
+	Kind  testEnum `frugal:"300,default,testEnum"`
+	Flag  bool     `frugal:"301,default,bool"`
+}
+
+func TestSingleStringLeaf(t *testing.T) {
+	typ := reflect.TypeOf(stringLeafRecord{})
+	p, err := resolveDecoder(rtypeKey(typ), typ, opts.GetDefaultOptions())
+	require.NoError(t, err)
+	if runtime.GOARCH == "amd64" {
+		require.NotZero(t, p.leaf.pc)
+		require.Equal(t, 8, p.leaf.lenOff)
+	}
+	for _, text := range []string{"", "abc\x00def", string(bytes.Repeat([]byte("abc"), 1500))} {
+		v := stringLeafRecord{-5, text, -7, true}
+		wire, err := AppendObject(nil, &v)
+		require.NoError(t, err)
+		var out stringLeafRecord
+		n, err := DecodeObject(append(wire, 0), &out)
+		require.NoError(t, err)
+		require.Equal(t, len(wire), n)
+		require.Equal(t, v, out)
+		if p.leaf.pc != 0 {
+			for _, off := range []int{0, 1, 2, 5, 6, 7, 8, len(wire) - 5, len(wire) - 1} {
+				bad := append([]byte(nil), wire...)
+				bad[off] ^= 0xff
+				before := stringLeafRecord{1, "old", 2, false}
+				dst := before
+				require.Zero(t, p.leaf.try(bad, unsafe.Pointer(&dst), new(noscanSlab)))
+				require.Equal(t, before, dst)
+			}
+		}
+		for i := range wire {
+			wire[i] = 0
+		}
+		require.Equal(t, v, out)
+	}
+	type alias struct {
+		ID    int16  `frugal:"1,required,i16"`
+		Label string `frugal:"3,required,string,nocopy"`
+	}
+	v := alias{1, "abc"}
+	wire, err := AppendObject(nil, &v)
+	require.NoError(t, err)
+	var out alias
+	_, err = DecodeObject(wire, &out)
+	require.NoError(t, err)
+	wire[len(wire)-2] = 'z'
+	require.Equal(t, "abz", out.Label)
 }

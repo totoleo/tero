@@ -23,6 +23,7 @@ import (
 	"math"
 	"unsafe"
 
+	"github.com/cloudwego/frugal/internal/defs"
 	"github.com/cloudwego/frugal/internal/jit/vm"
 	"github.com/cloudwego/iasm/expr"
 	"github.com/cloudwego/iasm/x86_64"
@@ -1072,52 +1073,62 @@ func (g *decGenX64) emitStoreScalarAt(goSize, off int64) {
 	}
 }
 
-// emitScalarLeafAMD64 uses a two-pointer context [input, destination].
-// The caller checks the total length. Compare every field header and STOP
-// before touching the destination so a miss can restart at byte zero.
-// Checking all fields also proves the required-field bitmap would be full.
-func emitScalarLeafAMD64(batch []decInstr) ([]byte, int) {
+// Go bounds-checks the frame, including the optional dynamic payload.
+// Check all headers and STOP before writing any scalars. R12 shifts by
+// the payload length once per pass, so the remaining offsets are static.
+func emitDecodeLeafAMD64(fields []defs.Field) ([]byte, decodeLeaf) {
 	p := x86_64.DefaultArch.CreateProgram()
 	defer p.Free()
 	g := decGenX64{p: p}
-	miss := x86_64.CreateLabel("_scalar_miss")
+	miss := x86_64.CreateLabel("_leaf_miss")
 	p.MOVQ(xPtr(x86_64.RDI, 0), x86_64.R12)
 	p.MOVQ(xPtr(x86_64.RDI, 8), x86_64.R8)
+	var leaf decodeLeaf
 	var off int32
-	for _, in := range batch {
-		if in.op == dReqInlineMark {
-			continue
-		}
-		if in.op != dExpectScalarAt {
-			return nil, 0
-		}
-		// Every scalar has at least one payload byte, so the 4-byte
-		// header load is in bounds even for a final bool or byte.
-		header := in.uv&0xff | (in.uv&0xff00)<<8 | (in.uv&0xff0000)>>8
+	for _, f := range fields {
+		// Even a final boolean has a payload byte after the 3-byte header.
+		id := int64(f.ID)
+		header := int64(f.Type.Tag()) | (id&255)<<16 | (id>>8)<<8
 		p.MOVL(xPtr(x86_64.R12, off), x86_64.EAX)
 		p.ANDL(0xffffff, x86_64.EAX)
-		p.CMPL(int64(header), x86_64.EAX)
+		p.CMPL(header, x86_64.EAX)
 		p.JNE(miss)
-		off += 3 + in.aux
-		if in.aux == 5 { // enum occupies four bytes on the wire
-			off--
+		off += 3
+		if f.Type.T == defs.T_string {
+			leaf.lenOff = int(off)
+			leaf.fieldOff = uintptr(f.F)
+			p.ADDQ(xPtr(x86_64.RDI, 16), x86_64.R12)
+			off += 4
+		} else {
+			off += int32(fixedWireSize[f.Type.Tag()])
 		}
 	}
 	p.CMPB(0, xPtr(x86_64.R12, off))
 	p.JNE(miss)
-	size := int(off) + 1
+	leaf.minSize = int(off) + 1
+	if leaf.lenOff != 0 {
+		p.MOVQ(xPtr(x86_64.RDI, 0), x86_64.R12)
+	}
 	off = 0
-	for _, in := range batch {
-		if in.op == dExpectScalarAt {
-			off += 3 + g.emitScalarLoadStore(in, xPtr(x86_64.R12, off+3))
+	for _, f := range fields {
+		off += 3
+		if f.Type.T == defs.T_string {
+			p.ADDQ(xPtr(x86_64.RDI, 16), x86_64.R12)
+			off += 4
+			continue
 		}
+		aux := int32(fixedWireSize[f.Type.Tag()])
+		if f.Type.T == defs.T_enum {
+			aux = 5
+		}
+		off += g.emitScalarLoadStore(decInstr{iv: int64(f.F), aux: aux}, xPtr(x86_64.R12, off))
 	}
 	p.XORL(x86_64.EAX, x86_64.EAX)
 	p.RET()
 	p.Link(miss)
 	p.MOVL(1, x86_64.EAX)
 	p.RET()
-	return p.Assemble(0), size
+	return p.Assemble(0), leaf
 }
 
 func (g *decGenX64) emitScalarLoadStore(in decInstr, src *x86_64.MemoryOperand) int32 {

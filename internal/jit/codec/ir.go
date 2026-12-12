@@ -1322,7 +1322,7 @@ func (i decInstr) isBranch() bool {
 }
 
 type decIR struct {
-	scalarBatch []decInstr // optional complete top-level scalar run
+	leafFields []defs.Field // scalar fields and at most one owned string
 	ins        []decInstr
 	maps       []*mapDesc
 	defers     []reflect.Type
@@ -1707,6 +1707,21 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 		}
 	}
 
+	// A full ordered frame proves presence of every required field. Keep
+	// defaults, nocopy, containers and multi-string layouts on the VM.
+	if rootStruct && c.ir.topInit == nil && len(fvs) >= 2 && len(fvs) <= 32 {
+		c.ir.leafFields = fvs
+		hasString := false
+		for _, fv := range fvs {
+			if fv.Type.T == defs.T_string && !hasString && fv.Opts&defs.NoCopy == 0 {
+				hasString = true
+			} else if _, _, ok := scalarInfo(fv.Type.T); !ok {
+				c.ir.leafFields = nil
+				break
+			}
+		}
+	}
+
 	// Keep the ordered fast path for wider schemas when at least half of
 	// the fields are in runs of non-optional direct scalars. These runs
 	// share bounds checks even if a few high field IDs make the overall
@@ -1749,7 +1764,6 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 				}
 				if runEnd-idx >= 2 {
 					slowBranches = append(slowBranches, c.ir.emit(decInstr{op: dBatchCheck, iv: totalBytes}))
-					batchStart := len(c.ir.ins)
 					for k := idx; k < runEnd; k++ {
 						fv := fvs[k]
 						ws, isEnum, _ := scalarInfo(fv.Type.T)
@@ -1767,11 +1781,6 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 							emitReqMark(fv.ID)
 						}
 						inBatch[k] = true
-					}
-					// Bound extra code size. A top-level initializer must run even on
-					// complete frames, so leave those programs on the regular path.
-					if rootStruct && idx == 0 && runEnd == len(fvs) && runEnd <= 32 && c.ir.topInit == nil {
-						c.ir.scalarBatch = c.ir.ins[batchStart:]
 					}
 					idx = runEnd
 					continue

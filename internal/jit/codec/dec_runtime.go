@@ -70,9 +70,44 @@ func (e DecodeError) Error() string {
 	return "frugal: unmarshal to non-pointer " + e.vt.String()
 }
 
+type decodeLeaf struct {
+	pc       uintptr
+	minSize  int
+	lenOff   int // wire offset of the string length, zero for scalar-only frames
+	fieldOff uintptr
+}
+
+// The JIT validates headers and stores only scalars. Go owns the string
+// allocation and its pointer write. Zero means retry with the normal decoder.
+func (l *decodeLeaf) try(buf []byte, dst unsafe.Pointer, slab *noscanSlab) int {
+	if len(buf) < l.minSize {
+		return 0
+	}
+	var size int
+	if l.lenOff != 0 {
+		size = int(int32(binary.BigEndian.Uint32(buf[l.lenOff:])))
+		if size < 0 || size > len(buf)-l.minSize {
+			return 0
+		}
+	}
+	args := struct {
+		buf, dst unsafe.Pointer
+		size     int
+	}{unsafe.Pointer(unsafe.SliceData(buf)), dst, size}
+	if vm.Enter(l.pc, unsafe.Pointer(&args)) != vm.ExitDone {
+		return 0
+	}
+	if l.lenOff != 0 {
+		start := l.lenOff + 4
+		payload := buf[start : start+size]
+		field := (*string)(unsafe.Add(dst, l.fieldOff))
+		*field = slab.allocString(payload)
+	}
+	return l.minSize + size
+}
+
 type decProg struct {
-	scalarPC   uintptr
-	scalarSize int
+	leaf       decodeLeaf
 	entryPC    uintptr
 	vt         reflect.Type   // element type T (caller passes *T)
 	arenaTypes []reflect.Type // lazily allocated groups of compatible struct pointers
@@ -174,26 +209,24 @@ func loadDecoder(ir *decIR, elemType reflect.Type, o opts.Options) (*decProg, er
 	}
 	// Use a single mapping for both entries. The main program's
 	// relative jumps and resume offsets are unchanged.
-	var scalarSize int
+	var leaf decodeLeaf
 	mainSize := len(code)
-	if runtime.GOARCH == "amd64" && len(ir.scalarBatch) != 0 {
-		var leaf []byte
-		leaf, scalarSize = emitScalarLeafAMD64(ir.scalarBatch)
-		code = append(code, leaf...)
+	if runtime.GOARCH == "amd64" && len(ir.leafFields) != 0 {
+		var extra []byte
+		extra, leaf = emitDecodeLeafAMD64(ir.leafFields)
+		code = append(code, extra...)
 	}
 	pc, err := mem.Load(code)
 	if err != nil {
 		return nil, err
 	}
-	var scalarPC uintptr
-	if scalarSize != 0 {
-		scalarPC = pc + uintptr(mainSize)
+	if leaf.minSize != 0 {
+		leaf.pc = pc + uintptr(mainSize)
 	}
 	atomic.AddUint64(&DecTypeCount, 1)
 	return &decProg{
 		entryPC:    pc,
-		scalarPC:   scalarPC,
-		scalarSize: scalarSize,
+		leaf:       leaf,
 		vt:         elemType,
 		arenaTypes: arenaTypes,
 		maps:       ir.maps,
@@ -445,16 +478,22 @@ func DecodeObject(buf []byte, val interface{}) (int, error) {
 		return 0, DecodeError{reflect.PointerTo(prog.vt)}
 	}
 
-	if prog.scalarPC != 0 && len(buf) >= prog.scalarSize {
+	if prog.leaf.pc != 0 && prog.leaf.lenOff == 0 && len(buf) >= prog.leaf.minSize {
 		args := [2]unsafe.Pointer{unsafe.Pointer(unsafe.SliceData(buf)), data}
-		if vm.Enter(prog.scalarPC, unsafe.Pointer(&args)) == vm.ExitDone {
-			return prog.scalarSize, nil
+		if vm.Enter(prog.leaf.pc, unsafe.Pointer(&args)) == vm.ExitDone {
+			return prog.leaf.minSize, nil
 		}
 	}
 
 	slab := slabPool.Get().(*noscanSlab)
+	if prog.leaf.lenOff != 0 {
+		if n := prog.leaf.try(buf, data, slab); n != 0 {
+			slabPool.Put(slab)
+			return n, nil
+		}
+	}
 	ctxBuf, ctxSlot := getDecCtx()
-	n, err := runDecode(prog, buf, data, slab, ctxBuf, 0, nil)
+	n, err := runDecodeVM(prog, buf, data, slab, ctxBuf, 0, nil)
 	putDecCtx(ctxBuf, ctxSlot)
 	slabPool.Put(slab)
 	runtime.KeepAlive(val)
@@ -539,6 +578,15 @@ type multiReqState struct {
 }
 
 func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab, cur *decCtxBuf, depth int, stash *reuseStash) (int, error) {
+	if prog.leaf.pc != 0 {
+		if n := prog.leaf.try(buf, root, slab); n > 0 {
+			return n, nil
+		}
+	}
+	return runDecodeVM(prog, buf, root, slab, cur, depth, stash)
+}
+
+func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab, cur *decCtxBuf, depth int, stash *reuseStash) (int, error) {
 	if prog.topInit != nil {
 		callInitDefault(prog.topInit, root)
 	}

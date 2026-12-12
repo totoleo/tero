@@ -529,6 +529,16 @@ func measureMap(md *mapDesc, mapPtr unsafe.Pointer) (int, error) {
 	return measureMapRaw(md, *(*unsafe.Pointer)(mapPtr))
 }
 
+// Scalar map children can use the same fixed-size writer as the root.
+func encodeMapStruct(prog *encProg, buf []byte, w thrift.NocopyWriter, p unsafe.Pointer) (int, error) {
+	if prog.scalarPC != 0 && len(buf) >= prog.flatBase {
+		args := [2]unsafe.Pointer{unsafe.Pointer(unsafe.SliceData(buf)), p}
+		vm.Enter(prog.scalarPC, unsafe.Pointer(&args))
+		return prog.flatBase, nil
+	}
+	return runEncode(prog, buf, w, uintptr(p))
+}
+
 // measureMapStruct receives a non-nil pointer to a map key, value, or
 // sequence element. Flat child programs can be measured without entering
 // the VM. The caller handles nil struct pointers as a single STOP byte.
@@ -1773,7 +1783,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 				pos++
 				continue
 			}
-			n, err := runEncode(vProg, buf[pos:], w, uintptr(v))
+			n, err := encodeMapStruct(vProg, buf[pos:], w, v)
 			if err != nil {
 				return pos + n, err
 			}
@@ -1820,7 +1830,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 				pos++
 				continue
 			}
-			n, err := runEncode(vProg, buf[pos:], w, uintptr(v))
+			n, err := encodeMapStruct(vProg, buf[pos:], w, v)
 			if err != nil {
 				return pos + n, err
 			}
@@ -1869,7 +1879,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 				pos++
 				continue
 			}
-			n, err := runEncode(vProg, buf[pos:], w, uintptr(v))
+			n, err := encodeMapStruct(vProg, buf[pos:], w, v)
 			if err != nil {
 				return pos + n, err
 			}
@@ -1913,7 +1923,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 					pos++
 					continue
 				}
-				n, err := runEncode(vProg, buf[pos:], w, uintptr(ep))
+				n, err := encodeMapStruct(vProg, buf[pos:], w, ep)
 				if err != nil {
 					return pos + n, err
 				}
@@ -1951,7 +1961,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 					pos++
 					continue
 				}
-				n, err := runEncode(vProg, buf[pos:], w, uintptr(ep))
+				n, err := encodeMapStruct(vProg, buf[pos:], w, ep)
 				if err != nil {
 					return pos + n, err
 				}
@@ -1979,7 +1989,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 					buf[pos] = 0
 					pos++
 				} else {
-					kn, err := runEncode(kProg, buf[pos:], w, uintptr(k))
+					kn, err := encodeMapStruct(kProg, buf[pos:], w, k)
 					if err != nil {
 						return pos + kn, err
 					}
@@ -2005,7 +2015,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 				buf[pos] = 0
 				pos++
 			} else {
-				kn, err := runEncode(kProg, buf[pos:], w, uintptr(k))
+				kn, err := encodeMapStruct(kProg, buf[pos:], w, k)
 				if err != nil {
 					return pos + kn, err
 				}
@@ -2018,7 +2028,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 				buf[pos] = 0
 				pos++
 			} else {
-				vn, err := runEncode(vProg, buf[pos:], w, uintptr(v))
+				vn, err := encodeMapStruct(vProg, buf[pos:], w, v)
 				if err != nil {
 					return pos + vn, err
 				}
@@ -2146,7 +2156,7 @@ func encodeElem(t *defs.Type, subMap *mapDesc, cached *encProg, buf []byte, w th
 				return 0, err
 			}
 		}
-		return runEncode(prog, buf, w, uintptr(ptr))
+		return encodeMapStruct(prog, buf, w, ptr)
 	case defs.T_map:
 		if subMap == nil {
 			subMap = newMapDesc(t, o)
@@ -2192,6 +2202,6 @@ func encodeElem(t *defs.Type, subMap *mapDesc, cached *encProg, buf []byte, w th
 				return 0, err
 			}
 		}
-		return runEncode(prog, buf, w, uintptr(p))
+		return encodeMapStruct(prog, buf, w, p)
 	}
 }
