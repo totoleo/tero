@@ -394,7 +394,9 @@ func (s *noscanSlab) allocString(src []byte) string {
 	if !s.reusable && n > defaultSlabSize/2 {
 		return string(src)
 	}
-	s.ensure(n, 1)
+	if n > len(s.buf)-s.pos {
+		s.ensure(n, 1)
+	}
 	dst := s.buf[s.pos : s.pos+n]
 	copy(dst, src)
 	s.pos += n
@@ -1165,6 +1167,11 @@ func reuseOrMakeMap[K comparable, V any](stash *reuseStash, rtKey uintptr, cnt i
 			return *(*map[K]V)(unsafe.Pointer(&raw))
 		}
 	}
+	// Small maps need no capacity hint. Let the compiler use the
+	// runtime's small-map constructor instead of the general allocator.
+	if cnt <= 8 {
+		return make(map[K]V)
+	}
 	return make(map[K]V, cnt)
 }
 
@@ -1282,7 +1289,32 @@ func readI32Slice(buf []byte, pos int, slab *noscanSlab) ([]int32, int, error) {
 	return s, pos, nil
 }
 
-func readPtrStructSlice(md *mapDesc, vProg *decProg, buf []byte, pos int, slab *noscanSlab, child *decCtxBuf, depth int, stash *reuseStash) ([]unsafe.Pointer, int, error) {
+// Each block is private to one map and contains at most four children.
+// Only the typed object backing is shared. Keep independently mutable
+// pointer slices separate, so storing a new pointer in one cannot pin
+// it through a different slice after that map entry is discarded.
+type mapChildBlock struct {
+	base unsafe.Pointer
+	used int
+}
+
+func (b *mapChildBlock) alloc(md *mapDesc, n, remaining int, stride uintptr) unsafe.Pointer {
+	if n > 2 || stride > 256 || stride == 0 {
+		return md.vBacking.alloc(n)
+	}
+	if b.base == nil || b.used+n > 4 {
+		if remaining == 1 {
+			return md.vBacking.alloc(n)
+		}
+		b.base = md.vBacking.alloc(4)
+		b.used = 0
+	}
+	ptr := unsafe.Add(b.base, uintptr(b.used)*stride)
+	b.used += n
+	return ptr
+}
+
+func readPtrStructSlice(md *mapDesc, vProg *decProg, block *mapChildBlock, remaining int, buf []byte, pos int, slab *noscanSlab, child *decCtxBuf, depth int, stash *reuseStash) ([]unsafe.Pointer, int, error) {
 	if pos+5 > len(buf) {
 		return nil, pos, fmt.Errorf("frugal: unexpected EOF decoding struct list header")
 	}
@@ -1317,7 +1349,11 @@ func readPtrStructSlice(md *mapDesc, vProg *decProg, buf []byte, pos int, slab *
 		}
 		if ep == nil {
 			if base == nil {
-				base = md.vBacking.alloc(cnt - i)
+				if stash == nil {
+					base = block.alloc(md, cnt, remaining, stride)
+				} else {
+					base = md.vBacking.alloc(cnt - i)
+				}
 				idx = 0
 			}
 			ep = unsafe.Add(base, uintptr(idx)*stride)
@@ -2161,6 +2197,7 @@ func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBu
 			return nil, pos, err
 		}
 		child := cur.getChild(depth)
+		var block mapChildBlock
 		if md.kIsEnum {
 			for i := 0; i < cnt; i++ {
 				if pos+4 > len(buf) {
@@ -2169,7 +2206,7 @@ func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBu
 				k := int64(int32(binary.BigEndian.Uint32(buf[pos:])))
 				pos += 4
 				var list []unsafe.Pointer
-				list, pos, err = readPtrStructSlice(md, vProg, buf, pos, slab, child, depth, stash)
+				list, pos, err = readPtrStructSlice(md, vProg, &block, cnt-i, buf, pos, slab, child, depth, stash)
 				if err != nil {
 					return nil, pos, err
 				}
@@ -2183,7 +2220,7 @@ func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBu
 				k := int64(binary.BigEndian.Uint64(buf[pos:]))
 				pos += 8
 				var list []unsafe.Pointer
-				list, pos, err = readPtrStructSlice(md, vProg, buf, pos, slab, child, depth, stash)
+				list, pos, err = readPtrStructSlice(md, vProg, &block, cnt-i, buf, pos, slab, child, depth, stash)
 				if err != nil {
 					return nil, pos, err
 				}
@@ -2201,6 +2238,7 @@ func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBu
 			return nil, pos, err
 		}
 		child := cur.getChild(depth)
+		var block mapChildBlock
 		for i := 0; i < cnt; i++ {
 			k, p2, err := readStr(buf, pos, slab)
 			if err != nil {
@@ -2208,7 +2246,7 @@ func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBu
 			}
 			pos = p2
 			var list []unsafe.Pointer
-			list, pos, err = readPtrStructSlice(md, vProg, buf, pos, slab, child, depth, stash)
+			list, pos, err = readPtrStructSlice(md, vProg, &block, cnt-i, buf, pos, slab, child, depth, stash)
 			if err != nil {
 				return nil, pos, err
 			}

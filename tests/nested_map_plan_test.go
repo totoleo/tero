@@ -269,3 +269,58 @@ func TestNestedMapListReuse(t *testing.T) {
 	runtime.GC()
 	require.Equal(t, v, owned)
 }
+
+type mapChildRecord struct {
+	ByID   map[int64][]*ArchMapVal    `frugal:"1,default,map<i64:list<ArchMapVal>>"`
+	ByName map[string][]*ArchMapVal   `frugal:"2,default,map<string:list<ArchMapVal>>"`
+	ByEnum map[ArchEnum][]*ArchMapVal `frugal:"3,default,map<ArchEnum:list<ArchMapVal>>"`
+}
+
+func TestMapChildBlock(t *testing.T) {
+	src := &mapChildRecord{
+		ByID:   make(map[int64][]*ArchMapVal),
+		ByName: make(map[string][]*ArchMapVal),
+		ByEnum: make(map[ArchEnum][]*ArchMapVal),
+	}
+	for i, n := range []int{0, 1, 2, 1, 2, 3, 1, 5, 2, 2, 0, 1} {
+		list := make([]*ArchMapVal, n)
+		for j := range list {
+			list[j] = &ArchMapVal{ID: int64(10*i + j), Name: fmt.Sprintf("child-%d-%d", i, j)}
+		}
+		src.ByID[int64(i)] = list
+		src.ByName[fmt.Sprint(i)] = list
+		src.ByEnum[ArchEnum(i)] = list
+	}
+	wire := make([]byte, frugal.EncodedSize(src))
+	n, err := frugal.EncodeObject(wire, nil, src)
+	require.NoError(t, err)
+	require.Equal(t, len(wire), n)
+	got := new(mapChildRecord)
+	n, err = frugal.DecodeObject(wire, got)
+	require.NoError(t, err)
+	require.Equal(t, len(wire), n)
+	require.Equal(t, src, got)
+	held := got.ByID[2][1]
+	got.ByID[2][0].Name = "changed"
+	got.ByID[2] = append(got.ByID[2], &ArchMapVal{})
+	got.ByID[2][1] = nil
+	delete(got.ByID, 2)
+	require.Equal(t, src.ByName, got.ByName)
+	require.Equal(t, src.ByEnum, got.ByEnum)
+	for k, v := range got.ByID {
+		require.Equal(t, src.ByID[k], v)
+	}
+	got = nil
+	runtime.GC()
+	require.Equal(t, src.ByID[2][1], held)
+
+	dec := frugal.NewReusableDecoder()
+	dst := new(mapChildRecord)
+	for pass := 0; pass < 3; pass++ {
+		n, err = dec.DecodeObject(wire, dst)
+		require.NoError(t, err)
+		require.Equal(t, len(wire), n)
+		require.Equal(t, src, dst)
+		dst.ByID[1][0].Name = "dirty"
+	}
+}
