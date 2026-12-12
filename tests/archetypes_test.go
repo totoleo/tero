@@ -870,6 +870,7 @@ func TestArchetypes_OutOfOrderAndUnknownFields(t *testing.T) {
 
 func TestArchetypes_TruncatedAtEveryOffset(t *testing.T) {
 	targets := []archetypeCase{
+		{"UltraWideSparse_136F", makeArchUltraWideSparse(), func() interface{} { return new(ArchUltraWideSparse) }},
 		{"SmallRPCEnvelope", makeArchSmallRPCEnvelope(), func() interface{} { return new(ArchSmallRPCEnvelope) }},
 		{"StringHeavyOptional_Dense", makeArchStringHeavyOptional(false), func() interface{} { return new(ArchStringHeavyOptional) }},
 		{"DeepStructTree", makeArchDeepStructTree(), func() interface{} { return new(ArchDeepStructTree) }},

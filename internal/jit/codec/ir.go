@@ -1688,10 +1688,28 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 		}
 	}
 
-	// Speculative zero-code-duplication in-order fallthrough for structs with <= 128 fields:
-	// Hot path executes straight-line with 0 taken branches when fields arrive in ascending ID order.
-	// Consecutive scalar runs (>=2 fields) are fused with a single dBatchCheck + dExpectScalarAt!
-	if len(fvs) <= 128 {
+	// Keep the ordered fast path for wider schemas when at least half of
+	// the fields are in runs of non-optional direct scalars. These runs
+	// share bounds checks even if a few high field IDs make the overall
+	// dispatch sparse. Cap the extra code at the inline bitmap limit.
+	ordered := len(fvs) <= 128
+	if !ordered && len(fvs) <= 256 {
+		batched, run := 0, 0
+		for _, fv := range fvs {
+			if _, _, ok := scalarInfo(fv.Type.T); !ok || fv.Spec == defs.Optional {
+				run = 0
+				continue
+			}
+			run++
+			if run == 2 {
+				batched += 2
+			} else if run > 2 {
+				batched++
+			}
+		}
+		ordered = batched*2 >= len(fvs)
+	}
+	if ordered {
 		var slowBranches []int
 		bodyPCs := make([]int, len(fvs))
 		inBatch := make([]bool, len(fvs))

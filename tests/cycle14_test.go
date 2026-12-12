@@ -192,6 +192,9 @@ func TestCycle14_WideRequiredBitmap(t *testing.T) {
 		missing  []int
 	}{
 		{"70_required_wide_2words", 70, []int{1, 64, 65, 70}},
+		{"128_required", 128, []int{1, 64, 128}},
+		{"129_required", 129, []int{1, 128, 129}},
+		{"257_required", 257, []int{1, 256, 257}},
 		{"130_required_wide_3words", 130, []int{1, 65, 128, 129, 130}},
 		{"256_required_wide_4words", 256, []int{1, 65, 193, 256}},
 		{"260_required_multi_fallback", 260, []int{1, 130, 257, 260}},
@@ -208,6 +211,21 @@ func TestCycle14_WideRequiredBitmap(t *testing.T) {
 			for i := 0; i < tc.numReq; i++ {
 				require.Equal(t, int64((i+1)*100), dst.Elem().Field(i).Int())
 			}
+
+			// Force a late mismatch, skip an unknown field, then read the
+			// two remaining required fields in reverse order.
+			const fieldBytes = 3 + 8
+			end := len(fullWire) - 1
+			late := append([]byte(nil), fullWire[:end-2*fieldBytes]...)
+			late = append(late, 3, 0x7f, 0xff, 42)
+			late = append(late, fullWire[end-fieldBytes:end]...)
+			late = append(late, fullWire[end-2*fieldBytes:end-fieldBytes]...)
+			late = append(late, 0)
+			other := reflect.New(st)
+			n, err = frugal.DecodeObject(late, other.Interface())
+			require.NoError(t, err)
+			require.Equal(t, len(late), n)
+			require.Equal(t, dst.Interface(), other.Interface())
 
 			// Missing each target required field should fail with the exact field ID.
 			for _, skip := range tc.missing {
