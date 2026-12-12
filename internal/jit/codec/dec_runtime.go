@@ -494,6 +494,28 @@ func syncStrSlabCtx(ctx *vm.DecodeCtx, slab *noscanSlab) {
 	}
 }
 
+// Batch repeated short string lists only within one decode. Use exactly
+// one allocation for the first list and cap the retained backing array at
+// four equal-sized lists. A full slice expression isolates append capacity.
+type stringListBlock struct {
+	rest []string
+	last int
+}
+
+func (b *stringListBlock) alloc(n int) []string {
+	if n > 8 || n != b.last {
+		b.last = n
+		b.rest = nil
+		return make([]string, n)
+	}
+	if len(b.rest) == 0 {
+		b.rest = make([]string, 4*n)
+	}
+	out := b.rest[:n:n]
+	b.rest = b.rest[n:]
+	return out
+}
+
 type multiReqState struct {
 	descIdx int
 	seen    map[uint16]bool
@@ -565,6 +587,7 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 	var reqStack []multiReqState
 	var arenaBase unsafe.Pointer
 	var arenaUsed uint64
+	var stringLists stringListBlock
 
 	getStackSlice := func() []vm.DecFrame {
 		if dynStack != nil {
@@ -761,9 +784,14 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 						elemBase, capN = stash.popSlice(stringElemKey, cnt)
 					}
 					if elemBase == nil {
-						s := make([]string, cnt)
+						var s []string
+						if stash == nil {
+							s = stringLists.alloc(cnt)
+						} else {
+							s = make([]string, cnt)
+						}
 						elemBase = unsafe.Pointer(unsafe.SliceData(s))
-						capN = cnt
+						capN = cap(s)
 					}
 					sh := (*sliceHeader)(dst)
 					sh.data = elemBase
