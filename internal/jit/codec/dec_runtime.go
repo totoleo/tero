@@ -71,6 +71,8 @@ func (e DecodeError) Error() string {
 }
 
 type decProg struct {
+	scalarPC   uintptr
+	scalarSize int
 	entryPC    uintptr
 	vt         reflect.Type // element type T (caller passes *T)
 	arenaType  reflect.Type // optional reflect.StructOf arena batching >=2 *SubStruct deref allocations
@@ -149,6 +151,47 @@ func callInitDefault(tmpl defs.DefaultInitializer, dst unsafe.Pointer) {
 	fn.InitDefault()
 }
 
+func loadDecoder(ir *decIR, elemType reflect.Type, o opts.Options) (*decProg, error) {
+	code, err := emitDecoderNative(ir)
+	if err != nil {
+		return nil, err
+	}
+	// Use a single mapping for both entries. The main program's
+	// relative jumps and resume offsets are unchanged.
+	var scalarSize int
+	mainSize := len(code)
+	if runtime.GOARCH == "amd64" && len(ir.scalarBatch) != 0 {
+		var leaf []byte
+		leaf, scalarSize = emitScalarLeafAMD64(ir.scalarBatch)
+		code = append(code, leaf...)
+	}
+	pc, err := mem.Load(code)
+	if err != nil {
+		return nil, err
+	}
+	var scalarPC uintptr
+	if scalarSize != 0 {
+		scalarPC = pc + uintptr(mainSize)
+	}
+	atomic.AddUint64(&DecTypeCount, 1)
+	arenaType := buildDerefArena(ir.derefTypes)
+	return &decProg{
+		entryPC:    pc,
+		scalarPC:   scalarPC,
+		scalarSize: scalarSize,
+		vt:         elemType,
+		arenaType:  arenaType,
+		maps:       ir.maps,
+		defers:     ir.defers,
+		derefTypes: ir.derefTypes,
+		slices:     ir.slices,
+		initFns:    ir.initFns,
+		reqs:       ir.reqs,
+		topInit:    ir.topInit,
+		opts:       o,
+	}, nil
+}
+
 func resolveDecoder(elemKey uintptr, elemType reflect.Type, o opts.Options) (*decProg, error) {
 	if p, ok := decCache.get(elemKey); ok {
 		return p, nil
@@ -159,29 +202,7 @@ func resolveDecoder(elemKey uintptr, elemType reflect.Type, o opts.Options) (*de
 		if err != nil {
 			return nil, err
 		}
-		code, err := emitDecoderNative(ir)
-		if err != nil {
-			return nil, err
-		}
-		pc, err := mem.Load(code)
-		if err != nil {
-			return nil, err
-		}
-		atomic.AddUint64(&DecTypeCount, 1)
-		arenaType := buildDerefArena(ir.derefTypes)
-		return &decProg{
-			entryPC:    pc,
-			vt:         elemType,
-			arenaType:  arenaType,
-			maps:       ir.maps,
-			defers:     ir.defers,
-			derefTypes: ir.derefTypes,
-			slices:     ir.slices,
-			initFns:    ir.initFns,
-			reqs:       ir.reqs,
-			topInit:    ir.topInit,
-			opts:       o,
-		}, nil
+		return loadDecoder(ir, elemType, o)
 	})
 	return p, err
 }
@@ -199,29 +220,7 @@ func PretouchDecoder(elemType reflect.Type, o opts.Options) (map[reflect.Type]st
 			return nil, err
 		}
 		defers = d
-		code, err := emitDecoderNative(ir)
-		if err != nil {
-			return nil, err
-		}
-		pc, err := mem.Load(code)
-		if err != nil {
-			return nil, err
-		}
-		atomic.AddUint64(&DecTypeCount, 1)
-		arenaType := buildDerefArena(ir.derefTypes)
-		return &decProg{
-			entryPC:    pc,
-			vt:         elemType,
-			arenaType:  arenaType,
-			maps:       ir.maps,
-			defers:     ir.defers,
-			derefTypes: ir.derefTypes,
-			slices:     ir.slices,
-			initFns:    ir.initFns,
-			reqs:       ir.reqs,
-			topInit:    ir.topInit,
-			opts:       o,
-		}, nil
+		return loadDecoder(ir, elemType, o)
 	})
 	return defers, err
 }
@@ -429,6 +428,13 @@ func DecodeObject(buf []byte, val interface{}) (int, error) {
 		prog, _ = ptrDecCache.getOrCompute(ptrKey, func() (*decProg, error) { return prog, nil })
 	} else if data == nil {
 		return 0, DecodeError{reflect.PointerTo(prog.vt)}
+	}
+
+	if prog.scalarPC != 0 && len(buf) >= prog.scalarSize {
+		args := [2]unsafe.Pointer{unsafe.Pointer(unsafe.SliceData(buf)), data}
+		if vm.Enter(prog.scalarPC, unsafe.Pointer(&args)) == vm.ExitDone {
+			return prog.scalarSize, nil
+		}
 	}
 
 	slab := slabPool.Get().(*noscanSlab)

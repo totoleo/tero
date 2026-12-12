@@ -1320,6 +1320,7 @@ func (i decInstr) isBranch() bool {
 }
 
 type decIR struct {
+	scalarBatch []decInstr // optional complete top-level scalar run
 	ins        []decInstr
 	maps       []*mapDesc
 	defers     []reflect.Type
@@ -1556,6 +1557,7 @@ func (c *decCompiler) compileList(sp int, vt *defs.Type) {
 }
 
 func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
+	rootStruct := len(c.ir.ins) == 0
 	fvs, err := defs.ResolveFields(vt.S)
 	if err != nil {
 		panic(err)
@@ -1730,6 +1732,7 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 				}
 				if runEnd-idx >= 2 {
 					slowBranches = append(slowBranches, c.ir.emit(decInstr{op: dBatchCheck, iv: totalBytes}))
+					batchStart := len(c.ir.ins)
 					for k := idx; k < runEnd; k++ {
 						fv := fvs[k]
 						ws, isEnum, _ := scalarInfo(fv.Type.T)
@@ -1747,6 +1750,11 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 							emitReqMark(fv.ID)
 						}
 						inBatch[k] = true
+					}
+					// Bound extra code size. A top-level initializer must run even on
+					// complete frames, so leave those programs on the regular path.
+					if rootStruct && idx == 0 && runEnd == len(fvs) && runEnd <= 32 && c.ir.topInit == nil {
+						c.ir.scalarBatch = c.ir.ins[batchStart:]
 					}
 					idx = runEnd
 					continue

@@ -1028,6 +1028,87 @@ func (g *decGenX64) emitStoreScalarAt(goSize, off int64) {
 	}
 }
 
+// emitScalarLeafAMD64 uses a two-pointer context [input, destination].
+// The caller checks the total length. Compare every field header and STOP
+// before touching the destination so a miss can restart at byte zero.
+// Checking all fields also proves the required-field bitmap would be full.
+func emitScalarLeafAMD64(batch []decInstr) ([]byte, int) {
+	p := x86_64.DefaultArch.CreateProgram()
+	defer p.Free()
+	g := decGenX64{p: p}
+	miss := x86_64.CreateLabel("_scalar_miss")
+	p.MOVQ(xPtr(x86_64.RDI, 0), x86_64.R12)
+	p.MOVQ(xPtr(x86_64.RDI, 8), x86_64.R8)
+	var off int32
+	for _, in := range batch {
+		if in.op == dReqInlineMark {
+			continue
+		}
+		if in.op != dExpectScalarAt {
+			return nil, 0
+		}
+		// Every scalar has at least one payload byte, so the 4-byte
+		// header load is in bounds even for a final bool or byte.
+		header := in.uv&0xff | (in.uv&0xff00)<<8 | (in.uv&0xff0000)>>8
+		p.MOVL(xPtr(x86_64.R12, off), x86_64.EAX)
+		p.ANDL(0xffffff, x86_64.EAX)
+		p.CMPL(int64(header), x86_64.EAX)
+		p.JNE(miss)
+		off += 3 + in.aux
+		if in.aux == 5 { // enum occupies four bytes on the wire
+			off--
+		}
+	}
+	p.CMPB(0, xPtr(x86_64.R12, off))
+	p.JNE(miss)
+	size := int(off) + 1
+	off = 0
+	for _, in := range batch {
+		if in.op == dExpectScalarAt {
+			off += 3 + g.emitScalarLoadStore(in, xPtr(x86_64.R12, off+3))
+		}
+	}
+	p.XORL(x86_64.EAX, x86_64.EAX)
+	p.RET()
+	p.Link(miss)
+	p.MOVL(1, x86_64.EAX)
+	p.RET()
+	return p.Assemble(0), size
+}
+
+func (g *decGenX64) emitScalarLoadStore(in decInstr, src *x86_64.MemoryOperand) int32 {
+	p := g.p
+	wireSize := int64(in.aux)
+	isEnum := false
+	if in.aux == 5 {
+		wireSize = 4
+		isEnum = true
+	}
+	goSize := wireSize
+	if isEnum {
+		goSize = 8
+	}
+	switch {
+	case wireSize == 1:
+		p.MOVB(src, x86_64.AL)
+	case wireSize == 2:
+		p.MOVW(src, x86_64.AX)
+		p.ROLW(8, x86_64.AX)
+	case wireSize == 4 && !isEnum:
+		p.MOVL(src, x86_64.EAX)
+		p.BSWAPL(x86_64.EAX)
+	case wireSize == 4 && isEnum:
+		p.MOVL(src, x86_64.EAX)
+		p.BSWAPL(x86_64.EAX)
+		p.MOVSLQ(x86_64.EAX, x86_64.RAX)
+	case wireSize == 8:
+		p.MOVQ(src, x86_64.RAX)
+		p.BSWAPQ(x86_64.RAX)
+	}
+	g.emitStoreScalarAt(goSize, in.iv)
+	return int32(wireSize)
+}
+
 func (g *decGenX64) emitInlineCopy(dst, src, length x86_64.Register64) {
 	if dst != x86_64.RDI {
 		g.p.MOVQ(dst, x86_64.RDI)
@@ -1590,41 +1671,14 @@ func (g *decGenX64) emitInstr(in decInstr) {
 		tag := int64(in.uv) & 0xff
 		fid := uint64(uint32(in.uv) >> 8)
 		idBE := int64(((fid & 0xff) << 8) | ((fid >> 8) & 0xff))
-		wireSize := int64(in.aux)
-		isEnum := false
-		if in.aux == 5 {
-			wireSize = 4
-			isEnum = true
-		}
-		goSize := wireSize
-		if isEnum {
-			goSize = 8
-		}
 		p.MOVZBQ(xSib(x86_64.R12, x86_64.RBX, 1, 0), x86_64.RCX)
 		p.CMPQ(tag, x86_64.RCX)
 		p.JNE(g.lbl[in.to])
 		p.MOVZWQ(xSib(x86_64.R12, x86_64.RBX, 1, 1), x86_64.RCX)
 		p.CMPQ(idBE, x86_64.RCX)
 		p.JNE(g.lbl[in.to])
-		switch {
-		case wireSize == 1:
-			p.MOVB(xSib(x86_64.R12, x86_64.RBX, 1, 3), x86_64.AL)
-		case wireSize == 2:
-			p.MOVW(xSib(x86_64.R12, x86_64.RBX, 1, 3), x86_64.AX)
-			p.ROLW(8, x86_64.AX)
-		case wireSize == 4 && !isEnum:
-			p.MOVL(xSib(x86_64.R12, x86_64.RBX, 1, 3), x86_64.EAX)
-			p.BSWAPL(x86_64.EAX)
-		case wireSize == 4 && isEnum:
-			p.MOVL(xSib(x86_64.R12, x86_64.RBX, 1, 3), x86_64.EAX)
-			p.BSWAPL(x86_64.EAX)
-			p.MOVSLQ(x86_64.EAX, x86_64.RAX)
-		case wireSize == 8:
-			p.MOVQ(xSib(x86_64.R12, x86_64.RBX, 1, 3), x86_64.RAX)
-			p.BSWAPQ(x86_64.RAX)
-		}
-		g.emitStoreScalarAt(goSize, in.iv)
-		p.ADDQ(3+wireSize, x86_64.RBX)
+		wireSize := g.emitScalarLoadStore(in, xSib(x86_64.R12, x86_64.RBX, 1, 3))
+		p.ADDQ(3+int64(wireSize), x86_64.RBX)
 	case dExpectStop:
 		// Speculative 1B tSTOP (0x00) check.
 		p.LEAQ(xPtr(x86_64.RBX, 1), x86_64.RAX)

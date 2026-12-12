@@ -1,0 +1,98 @@
+//go:build (arm64 || amd64) && !race
+
+/*
+ * Copyright 2026 CloudWeGo Authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package codec
+
+import (
+	"reflect"
+	"runtime"
+	"testing"
+	"unsafe"
+
+	"github.com/cloudwego/frugal/internal/jit/vm"
+	"github.com/cloudwego/frugal/internal/opts"
+	"github.com/stretchr/testify/require"
+)
+
+type leafRecord struct {
+	Count  int16    `frugal:"1,required,i16"`
+	Status testEnum `frugal:"258,required,testEnum"`
+	Active bool     `frugal:"1025,default,bool"`
+}
+
+type leafDefaults struct {
+	ID   int64 `frugal:"1,default,i64"`
+	Code int32 `frugal:"2,default,i32"`
+}
+
+func (d *leafDefaults) InitDefault() { d.Code = 42 }
+
+func TestScalarLeafGuards(t *testing.T) {
+	o := opts.GetDefaultOptions()
+	for _, typ := range []reflect.Type{
+		reflect.TypeOf(leafDefaults{}),
+		reflect.TypeOf((*leafRecord)(nil)),
+	} {
+		ir, _, err := compileDecoderIR(typ, o)
+		require.NoError(t, err)
+		require.Empty(t, ir.scalarBatch, "%v", typ)
+	}
+}
+
+func TestScalarLeaf(t *testing.T) {
+	typ := reflect.TypeOf(leafRecord{})
+	o := opts.GetDefaultOptions()
+	_, err := PretouchDecoder(typ, o)
+	require.NoError(t, err)
+	prog, err := resolveDecoder(rtypeKey(typ), typ, o)
+	require.NoError(t, err)
+	wire := []byte{
+		6, 0, 1, 0xff, 0xfe,
+		8, 1, 2, 0xff, 0xff, 0xff, 0xf9,
+		2, 4, 1, 1, 0,
+	}
+	expected := leafRecord{-2, -7, true}
+	if runtime.GOARCH == "amd64" {
+		require.NotZero(t, prog.scalarPC)
+		require.Equal(t, len(wire), prog.scalarSize)
+		for _, off := range []int{0, 1, 2, 5, 6, 7, 12, 13, 14, 16} {
+			bad := append([]byte(nil), wire...)
+			bad[off] ^= 1
+			before := leafRecord{77, 10, false}
+			dst := before
+			args := [2]unsafe.Pointer{unsafe.Pointer(&bad[0]), unsafe.Pointer(&dst)}
+			require.NotEqual(t, vm.ExitDone, vm.Enter(prog.scalarPC, unsafe.Pointer(&args)))
+			require.Equal(t, before, dst, "offset %d", off)
+		}
+	}
+	var dst leafRecord
+	n, err := DecodeObject(append(wire, wire...), &dst)
+	require.NoError(t, err)
+	require.Equal(t, len(wire), n)
+	require.Equal(t, expected, dst)
+	// Duplicated field after the canonical prefix invalidates STOP.
+	duplicate := append(wire[:len(wire)-1:len(wire)-1], 6, 0, 1, 0, 42, 0)
+	n, err = DecodeObject(duplicate, &dst)
+	require.NoError(t, err)
+	require.Equal(t, len(duplicate), n)
+	require.Equal(t, int16(42), dst.Count)
+	missing := append([]byte(nil), wire...)
+	missing[7]++ // unknown ID in place of required 258
+	_, err = DecodeObject(missing, &dst)
+	require.ErrorContains(t, err, "missing required field 258")
+}
