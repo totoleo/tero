@@ -1631,10 +1631,40 @@ func (g *decGenX64) emitInstr(in decInstr) {
 		p.MOVQ(xPtr(x86_64.RCX, vm.DecFrameObjIdx), x86_64.R9)
 	case dDerefAlloc:
 		lRes := g.newLabel("dares")
+		dd := &g.ir.derefTypes[in.iv]
+		var done *x86_64.Label
+		if dd.inArena && !dd.deferred {
+			// Once Go allocates a typed group, subsequent slots need only
+			// a queued pointer write. Existing pointers, repeated fields,
+			// stash reuse and a full write queue take the normal exit.
+			fallback := g.newLabel("arenaexit")
+			done = g.newLabel("arenadone")
+			p.MOVQ(xPtr(x86_64.R15, vm.DecOffArenaBase+8*int32(dd.arenaID)), x86_64.RSI)
+			p.TESTQ(x86_64.RSI, x86_64.RSI)
+			p.JZ(fallback)
+			p.TESTL(int64(dd.arenaBit), xPtr(x86_64.R15, vm.DecOffArenaUsed))
+			p.JNZ(fallback)
+			p.CMPQ(int64(0), xPtr(x86_64.R8, 0))
+			p.JNE(fallback)
+			p.MOVQ(xPtr(x86_64.R15, vm.DecOffWriteLen), x86_64.RAX)
+			p.CMPQ(xPtr(x86_64.R15, vm.DecOffWriteCap), x86_64.RAX)
+			p.JAE(fallback)
+			p.ORL(int64(dd.arenaBit), xPtr(x86_64.R15, vm.DecOffArenaUsed))
+			obj := uint32(dd.arenaID) + 1
+			p.MOVL(int64(dd.arenaOff), x86_64.ECX)
+			g.emitAppendPtrWrite(vm.SrcArena|obj<<8, x86_64.ECX)
+			p.LEAQ(xPtr(x86_64.RSI, int32(dd.arenaOff)), x86_64.R8)
+			p.MOVQ(uint64(obj)|uint64(dd.arenaOff)<<32, x86_64.R9)
+			p.JMP(done)
+			p.Link(fallback)
+		}
 		p.MOVQ(in.iv, xPtr(x86_64.R15, vm.DecOffArg0))
 		g.emitVMExit(vm.ExitDerefAlloc, lRes)
 		p.Link(lRes)
 		g.emitLoadCtx()
+		if done != nil {
+			p.Link(done)
+		}
 	case dAllocSlice:
 		lTagOk := g.newLabel("astagok")
 		lRes := g.newLabel("asres")

@@ -110,3 +110,30 @@ func TestDerefSlotUsedOncePerList(t *testing.T) {
 		require.LessOrEqual(t, n, cut)
 	}
 }
+
+// A full write queue forces the normal allocation exit. Both paths must
+// publish previously decoded fields even when the next child is malformed.
+func TestDerefPendingWritesOnError(t *testing.T) {
+	bp := thrift.BinaryProtocol{}
+	for _, count := range []int{1, 31, 32, 33, 96} {
+		wire := bp.AppendFieldBegin(nil, thrift.STRUCT, 1)
+		wire = bp.AppendFieldBegin(wire, thrift.I64, 1)
+		wire = bp.AppendI64(wire, 99)
+		for i := 0; i < count; i++ {
+			wire = bp.AppendFieldBegin(wire, thrift.STRING, 2)
+			wire = bp.AppendString(wire, "label")
+		}
+		wire = bp.AppendFieldStop(wire)
+		wire = bp.AppendFieldBegin(wire, thrift.STRUCT, 2)
+		wire = bp.AppendFieldBegin(wire, thrift.STRING, 2)
+		wire = bp.AppendString(wire, "partial")
+		wire = bp.AppendFieldStop(wire)
+		wire = bp.AppendFieldStop(wire)
+		var out arenaRow
+		n, err := DecodeObject(wire, &out)
+		require.ErrorContains(t, err, "missing required field 1")
+		require.Equal(t, len(wire)-1, n)
+		require.Equal(t, &arenaLeaf{99, "label"}, out.A)
+		require.Equal(t, &arenaLeaf{0, "partial"}, out.B)
+	}
+}

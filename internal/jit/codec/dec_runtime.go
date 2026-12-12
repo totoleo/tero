@@ -89,11 +89,9 @@ type decProg struct {
 
 // Each group has at most four slots and retains at most four times
 // the smallest selected struct. Allocate each group only on first use.
-const maxDerefArenas = 4
-
 func buildDerefArenas(derefs []derefDesc) []reflect.Type {
 	var groups []reflect.Type
-	for id := 0; id < maxDerefArenas; id++ {
+	for id := 0; id < vm.DecArenaCap; id++ {
 		at := buildDerefArena(derefs, uint8(id))
 		if at == nil {
 			break
@@ -169,6 +167,7 @@ func callInitDefault(tmpl defs.DefaultInitializer, dst unsafe.Pointer) {
 }
 
 func loadDecoder(ir *decIR, elemType reflect.Type, o opts.Options) (*decProg, error) {
+	arenaTypes := buildDerefArenas(ir.derefTypes)
 	code, err := emitDecoderNative(ir)
 	if err != nil {
 		return nil, err
@@ -191,7 +190,6 @@ func loadDecoder(ir *decIR, elemType reflect.Type, o opts.Options) (*decProg, er
 		scalarPC = pc + uintptr(mainSize)
 	}
 	atomic.AddUint64(&DecTypeCount, 1)
-	arenaTypes := buildDerefArenas(ir.derefTypes)
 	return &decProg{
 		entryPC:    pc,
 		scalarPC:   scalarPC,
@@ -476,6 +474,8 @@ func commitPtrWrites(ctx *vm.DecodeCtx, objs []unsafe.Pointer, slab *noscanSlab,
 		w := writes[i]
 		dst := (*unsafe.Pointer)(unsafe.Add(objs[w.ObjIdx], uintptr(w.FieldOff)))
 		switch w.SrcFlag & 0xff {
+		case vm.SrcArena:
+			*dst = unsafe.Add(objs[w.SrcFlag>>8], uintptr(w.SrcOff))
 		case vm.SrcSlab:
 			*dst = unsafe.Add(slabBase, uintptr(w.SrcOff))
 		case vm.SrcBuf:
@@ -555,7 +555,13 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 
 	var inlineObjs [inlineObjsCap]unsafe.Pointer
 	inlineObjs[0] = root
-	objs := inlineObjs[:1]
+	// Reserve stable indices for lazily allocated groups. Keep the Go
+	// pointers here, never in the JIT's integer-only context.
+	objs := inlineObjs[:1+len(prog.arenaTypes)]
+	ctx.ArenaUsed = 0
+	for i := range prog.arenaTypes {
+		ctx.ArenaBase[i] = 0
+	}
 	var heapObjs []unsafe.Pointer
 	appendObj := func(p unsafe.Pointer) uint32 {
 		idx := uint32(len(objs))
@@ -602,8 +608,6 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 
 	var dynStack []vm.DecFrame
 	var reqStack []multiReqState
-	var arenas [maxDerefArenas]unsafe.Pointer
-	var arenaUsed uint32
 	var stringLists stringListBlock
 
 	getStackSlice := func() []vm.DecFrame {
@@ -750,12 +754,15 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 					if p == nil {
 						if dd.inArena {
 							id, bit := dd.arenaID, dd.arenaBit
-							if arenaUsed&bit == 0 {
-								if arenas[id] == nil {
-									arenas[id] = reflect.New(prog.arenaTypes[id]).UnsafePointer()
+							if ctx.ArenaUsed&bit == 0 {
+								if objs[id+1] == nil {
+									objs[id+1] = reflect.New(prog.arenaTypes[id]).UnsafePointer()
+									if stash == nil {
+										ctx.ArenaBase[id] = uintptr(objs[id+1])
+									}
 								}
-								arenaUsed |= bit
-								p = unsafe.Add(arenas[id], dd.arenaOff)
+								ctx.ArenaUsed |= bit
+								p = unsafe.Add(objs[id+1], dd.arenaOff)
 							} else {
 								p = reflect.New(dd.rt).UnsafePointer()
 							}
