@@ -74,8 +74,8 @@ type decProg struct {
 	scalarPC   uintptr
 	scalarSize int
 	entryPC    uintptr
-	vt         reflect.Type // element type T (caller passes *T)
-	arenaType  reflect.Type // optional reflect.StructOf arena batching >=2 *SubStruct deref allocations
+	vt         reflect.Type   // element type T (caller passes *T)
+	arenaTypes []reflect.Type // lazily allocated groups of compatible struct pointers
 	maps       []*mapDesc
 	defers     []reflect.Type
 	derefTypes []derefDesc
@@ -87,10 +87,26 @@ type decProg struct {
 	reusePlan  atomic.Pointer[reusePlan]
 }
 
+// Each group has at most four slots and retains at most four times
+// the smallest selected struct. Allocate each group only on first use.
+const maxDerefArenas = 4
+
+func buildDerefArenas(derefs []derefDesc) []reflect.Type {
+	var groups []reflect.Type
+	for id := 0; id < maxDerefArenas; id++ {
+		at := buildDerefArena(derefs, uint8(id))
+		if at == nil {
+			break
+		}
+		groups = append(groups, at)
+	}
+	return groups
+}
+
 // buildDerefArena synthesizes a single GC-exact Go struct type via reflect.StructOf
 // for compatible pointer-to-struct slots. An interior pointer keeps the
 // entire arena alive, so bound the allocation by the smallest selected slot.
-func buildDerefArena(derefs []derefDesc) reflect.Type {
+func buildDerefArena(derefs []derefDesc, id uint8) reflect.Type {
 	const (
 		maxSlotSize        = 2048
 		maxArenaSizeFactor = 4
@@ -100,7 +116,7 @@ func buildDerefArena(derefs []derefDesc) reflect.Type {
 	smallest := uintptr(maxSlotSize)
 	for i := range derefs {
 		dd := &derefs[i]
-		if dd.kind != derefGeneric || dd.rt.Kind() != reflect.Struct {
+		if dd.inArena || dd.kind != derefGeneric || dd.rt.Kind() != reflect.Struct {
 			continue
 		}
 		sz := dd.rt.Size()
@@ -134,7 +150,8 @@ func buildDerefArena(derefs []derefDesc) reflect.Type {
 	}
 	for k, idx := range idxs {
 		derefs[idx].inArena = true
-		derefs[idx].arenaSlot = uint8(k)
+		derefs[idx].arenaID = id
+		derefs[idx].arenaBit = 1 << (int(id)*4 + k)
 		derefs[idx].arenaOff = at.Field(k).Offset
 	}
 	return at
@@ -174,13 +191,13 @@ func loadDecoder(ir *decIR, elemType reflect.Type, o opts.Options) (*decProg, er
 		scalarPC = pc + uintptr(mainSize)
 	}
 	atomic.AddUint64(&DecTypeCount, 1)
-	arenaType := buildDerefArena(ir.derefTypes)
+	arenaTypes := buildDerefArenas(ir.derefTypes)
 	return &decProg{
 		entryPC:    pc,
 		scalarPC:   scalarPC,
 		scalarSize: scalarSize,
 		vt:         elemType,
-		arenaType:  arenaType,
+		arenaTypes: arenaTypes,
 		maps:       ir.maps,
 		defers:     ir.defers,
 		derefTypes: ir.derefTypes,
@@ -585,8 +602,8 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 
 	var dynStack []vm.DecFrame
 	var reqStack []multiReqState
-	var arenaBase unsafe.Pointer
-	var arenaUsed uint64
+	var arenas [maxDerefArenas]unsafe.Pointer
+	var arenaUsed uint32
 	var stringLists stringListBlock
 
 	getStackSlice := func() []vm.DecFrame {
@@ -606,6 +623,8 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 		slab.pos = int(ctx.SlabPos)
 		slab.strPos = int(ctx.StrSlabPos >> 4)
 
+		var childDst unsafe.Pointer
+		var childType reflect.Type
 		switch exit {
 		case vm.ExitDone:
 			ic := int(ctx.IC)
@@ -730,13 +749,13 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 					}
 					if p == nil {
 						if dd.inArena {
-							bit := uint64(1) << dd.arenaSlot
+							id, bit := dd.arenaID, dd.arenaBit
 							if arenaUsed&bit == 0 {
-								if arenaBase == nil {
-									arenaBase = reflect.New(prog.arenaType).UnsafePointer()
+								if arenas[id] == nil {
+									arenas[id] = reflect.New(prog.arenaTypes[id]).UnsafePointer()
 								}
 								arenaUsed |= bit
-								p = unsafe.Add(arenaBase, dd.arenaOff)
+								p = unsafe.Add(arenas[id], dd.arenaOff)
 							} else {
 								p = reflect.New(dd.rt).UnsafePointer()
 							}
@@ -747,10 +766,42 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 				}
 				*dst = p // Go compiler emits exact GC write barrier!
 			}
-			idx := appendObj(p)
-			ctx.WP = uintptr(p)
-			ctx.ObjIdx = idx
-			ctx.ObjOff = 0
+			if !dd.deferred {
+				ctx.ObjIdx = appendObj(p)
+				ctx.WP = uintptr(p)
+				ctx.ObjOff = 0
+				pc = prog.entryPC + uintptr(ctx.ResumeOff)
+				continue
+			}
+			childDst, childType = p, dd.rt
+			fallthrough
+		case vm.ExitDecodeDefer:
+			if exit == vm.ExitDecodeDefer {
+				childDst = unsafe.Add(objs[ctx.ObjIdx], uintptr(ctx.ObjOff))
+				childType = prog.defers[ctx.Arg0]
+			}
+			child, err := resolveDecoder(rtypeKey(childType), childType, prog.opts)
+			if err != nil {
+				ic := int(ctx.IC)
+				if heapObjs != nil {
+					cur.releaseObjs(heapObjs)
+				}
+				return ic, err
+			}
+			consumed, err := runDecode(child, buf[ctx.IC:], childDst, slab, cur.getChild(depth), depth+1, stash)
+			if err != nil {
+				ic := int(ctx.IC)
+				if heapObjs != nil {
+					cur.releaseObjs(heapObjs)
+				}
+				return ic + consumed, err
+			}
+			ctx.IC += int64(consumed)
+			slabBase = unsafe.Pointer(unsafe.SliceData(slab.buf))
+			ctx.SlabPtr = uintptr(slabBase)
+			ctx.SlabPos = int64(slab.pos)
+			ctx.SlabCap = int64(len(slab.buf))
+			syncStrSlabCtx(ctx, slab)
 			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		case vm.ExitAllocSlice:
@@ -924,33 +975,6 @@ func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab,
 			*(*unsafe.Pointer)(dst) = raw
 			ctx.IC = int64(newIC)
 			// Sync slab in case decodeMap advanced/refilled it.
-			slabBase = unsafe.Pointer(unsafe.SliceData(slab.buf))
-			ctx.SlabPtr = uintptr(slabBase)
-			ctx.SlabPos = int64(slab.pos)
-			ctx.SlabCap = int64(len(slab.buf))
-			syncStrSlabCtx(ctx, slab)
-			pc = prog.entryPC + uintptr(ctx.ResumeOff)
-
-		case vm.ExitDecodeDefer:
-			dt := prog.defers[ctx.Arg0]
-			child, err := resolveDecoder(rtypeKey(dt), dt, prog.opts)
-			if err != nil {
-				ic := int(ctx.IC)
-				if heapObjs != nil {
-					cur.releaseObjs(heapObjs)
-				}
-				return ic, err
-			}
-			dst := unsafe.Add(objs[ctx.ObjIdx], uintptr(ctx.ObjOff))
-			consumed, err := runDecode(child, buf[ctx.IC:], dst, slab, cur.getChild(depth), depth+1, stash)
-			if err != nil {
-				ic := int(ctx.IC)
-				if heapObjs != nil {
-					cur.releaseObjs(heapObjs)
-				}
-				return ic + consumed, err
-			}
-			ctx.IC += int64(consumed)
 			slabBase = unsafe.Pointer(unsafe.SliceData(slab.buf))
 			ctx.SlabPtr = uintptr(slabBase)
 			ctx.SlabPos = int64(slab.pos)

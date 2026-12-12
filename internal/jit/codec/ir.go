@@ -386,8 +386,10 @@ type derefDesc struct {
 	rtKey     uintptr
 	kind      derefKind
 	arenaOff  uintptr
-	arenaSlot uint8
+	arenaBit  uint32
 	inArena   bool
+	arenaID   uint8
+	deferred  bool // allocate and decode an out-of-line child in one exit
 }
 
 const (
@@ -1487,7 +1489,7 @@ func (c *decCompiler) compilePtr(sp int, vt *defs.Type, fopts defs.Options) {
 	}
 
 	// Pointer to struct, string, binary, slice, map: allocate/reuse via VM-Exit.
-	c.ir.emit(decInstr{op: dPush})
+	push := c.ir.emit(decInstr{op: dPush})
 	idx := int64(len(c.ir.derefTypes))
 	dd := derefDesc{rt: ev.S, rtKey: rtypeKey(ev.S), kind: derefGeneric}
 	if ev.T == defs.T_string && ev.S.Kind() == reflect.String {
@@ -1498,7 +1500,15 @@ func (c *decCompiler) compilePtr(sp int, vt *defs.Type, fopts defs.Options) {
 	c.ir.derefTypes = append(c.ir.derefTypes, dd)
 	c.ir.emit(decInstr{op: dDerefAlloc, iv: idx})
 	c.compileOne(sp, ev, fopts)
-	c.ir.emit(decInstr{op: dPop})
+	pop := c.ir.emit(decInstr{op: dPop})
+	// A deferred child already has a separate context. Decode it while
+	// handling the allocation so the parent cursor never has to move.
+	if pop == push+3 && c.ir.ins[pop-1].op == dDecodeDefer {
+		c.ir.derefTypes[idx].deferred = true
+		c.ir.ins[push].op = dNop
+		c.ir.ins[pop-1].op = dNop
+		c.ir.ins[pop].op = dNop
+	}
 }
 
 func (c *decCompiler) compileList(sp int, vt *defs.Type) {
@@ -1596,7 +1606,14 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 	}
 	sort.Slice(reqIDs, func(i, j int) bool { return reqIDs[i] < reqIDs[j] })
 
-	c.ir.emit(decInstr{op: dPush})
+	// Field seeks are balanced, and pointers/lists save their own
+	// cursors. Only the inline required mask uses a struct frame.
+	// Keep the instruction count stable for the inlining budget.
+	push, pop := dNop, dNop
+	if len(reqIDs) > 0 && len(reqIDs) <= 64 {
+		push, pop = dPush, dPop
+	}
+	c.ir.emit(decInstr{op: push})
 
 	// Dense single-word inline required bitmap (<=64 required fields) or
 	// top-level multi-word inline required bitmap (65..256 required fields, zero VM-Exits!).
@@ -1785,7 +1802,7 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 
 		stopPC := len(c.ir.ins)
 		emitReqCheck()
-		c.ir.emit(decInstr{op: dPop})
+		c.ir.emit(decInstr{op: pop})
 		jEnd := c.ir.emit(decInstr{op: dGoto})
 
 		// Out-of-line slow dispatch switch.
@@ -1867,7 +1884,7 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 
 	c.ir.pin(jStop)
 	emitReqCheck()
-	c.ir.emit(decInstr{op: dPop})
+	c.ir.emit(decInstr{op: pop})
 }
 
 func optimizeDecIR(ir *decIR) {

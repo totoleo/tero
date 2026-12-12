@@ -233,10 +233,10 @@ func TestDerefArenaBoundsRetainedSize(t *testing.T) {
 	largeType := reflect.TypeOf(large{})
 
 	sparse := []derefDesc{{rt: smallType}, {rt: largeType}}
-	require.Nil(t, buildDerefArena(sparse))
+	require.Nil(t, buildDerefArena(sparse, 0))
 
 	dense := []derefDesc{{rt: smallType}, {rt: largeType}, {rt: smallType}, {rt: smallType}}
-	arena := buildDerefArena(dense)
+	arena := buildDerefArena(dense, 0)
 	require.NotNil(t, arena)
 	require.Equal(t, 3*smallType.Size(), arena.Size())
 	require.True(t, dense[0].inArena)
