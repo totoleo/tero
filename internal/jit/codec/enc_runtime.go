@@ -47,7 +47,7 @@ var (
 )
 
 type encProg struct {
-	scalarPC    uintptr
+	leafPC      uintptr
 	entryPC     uintptr
 	vt          reflect.Type
 	isPtr       bool
@@ -85,20 +85,20 @@ func loadEncoder(ir *encIR, vt reflect.Type, o opts.Options) (*encProg, error) {
 	}
 	mainSize := len(code)
 	if runtime.GOARCH == "amd64" && vt.Kind() == reflect.Struct {
-		code = append(code, emitScalarEncoderAMD64(ir)...)
+		code = append(code, emitLeafEncoderAMD64(ir)...)
 	}
 	pc, err := mem.Load(code)
 	if err != nil {
 		return nil, err
 	}
-	var scalarPC uintptr
+	var leafPC uintptr
 	if len(code) != mainSize {
-		scalarPC = pc + uintptr(mainSize)
+		leafPC = pc + uintptr(mainSize)
 	}
 	atomic.AddUint64(&EncTypeCount, 1)
 	return &encProg{
 		entryPC:     pc,
-		scalarPC:    scalarPC,
+		leafPC:      leafPC,
 		vt:          vt,
 		directIface: isDirectIface(vt),
 		flatMeasure: ir.flatMeasure,
@@ -255,10 +255,15 @@ func EncodeObject(buf []byte, w thrift.NocopyWriter, val interface{}) (int, erro
 		wp = uintptr(data)
 	}
 
-	if prog.scalarPC != 0 && len(buf) >= prog.flatBase && !prog.directIface {
-		args := [2]unsafe.Pointer{unsafe.Pointer(unsafe.SliceData(buf)), data}
-		vm.Enter(prog.scalarPC, unsafe.Pointer(&args))
-		return prog.flatBase, nil
+	if prog.leafPC != 0 && len(buf) >= prog.flatBase && !prog.directIface {
+		if len(prog.flatTerms) == 0 {
+			return prog.writeScalars(buf, data), nil
+		}
+		if w == nil {
+			if n := prog.writePayload(buf, data); n != 0 {
+				return n, nil
+			}
+		}
 	}
 
 	n, err := runEncode(prog, buf, w, wp)
@@ -570,12 +575,38 @@ func measureMap(md *mapDesc, mapPtr unsafe.Pointer) (int, error) {
 	return measureMapRaw(md, *(*unsafe.Pointer)(mapPtr))
 }
 
-// Scalar map children can use the same fixed-size writer as the root.
+// Fixed frames only need two pointers and no dynamic length check.
+func (prog *encProg) writeScalars(buf []byte, p unsafe.Pointer) int {
+	args := [2]unsafe.Pointer{unsafe.Pointer(unsafe.SliceData(buf)), p}
+	vm.Enter(prog.leafPC, unsafe.Pointer(&args))
+	return prog.flatBase
+}
+
+// Caller checks flatBase. Return zero to retry the VM when the payload
+// exceeds the remaining space. A complete frame always includes STOP.
+func (prog *encProg) writePayload(buf []byte, p unsafe.Pointer) int {
+	size := *(*int)(unsafe.Add(p, prog.flatTerms[0].lenOff))
+	if uint(size) > uint(len(buf)-prog.flatBase) {
+		return 0
+	}
+	args := struct {
+		out, src unsafe.Pointer
+		size     int
+	}{unsafe.Pointer(unsafe.SliceData(buf)), p, size}
+	vm.Enter(prog.leafPC, unsafe.Pointer(&args))
+	return prog.flatBase + size
+}
+
 func encodeMapStruct(prog *encProg, buf []byte, w thrift.NocopyWriter, p unsafe.Pointer) (int, error) {
-	if prog.scalarPC != 0 && len(buf) >= prog.flatBase {
-		args := [2]unsafe.Pointer{unsafe.Pointer(unsafe.SliceData(buf)), p}
-		vm.Enter(prog.scalarPC, unsafe.Pointer(&args))
-		return prog.flatBase, nil
+	if prog.leafPC != 0 && len(buf) >= prog.flatBase {
+		if len(prog.flatTerms) == 0 {
+			return prog.writeScalars(buf, p), nil
+		}
+		if w == nil {
+			if n := prog.writePayload(buf, p); n != 0 {
+				return n, nil
+			}
+		}
 	}
 	return runEncode(prog, buf, w, uintptr(p))
 }

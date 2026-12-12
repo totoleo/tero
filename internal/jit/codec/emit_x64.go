@@ -180,16 +180,16 @@ func (g *encGenX64) newLabel(prefix string) *x86_64.Label {
 	return x86_64.CreateLabel(fmt.Sprintf("%s_%d", prefix, g.seq))
 }
 
-// emitScalarEncoderAMD64 reuses the regular scalar emitter with a context
-// containing only [output, source]. Only accept unconditional scalar writes
-// followed by STOP. The Go caller checks flatBase before entering this code.
-func emitScalarEncoderAMD64(ir *encIR) []byte {
-	if !ir.flatMeasure || len(ir.flatTerms) != 0 {
+// emitLeafEncoderAMD64 accepts unconditional scalars and at most one
+// string/binary payload. Go checks the complete output size before entry.
+// RBX holds the dynamic displacement and bufOff tracks the fixed bytes.
+func emitLeafEncoderAMD64(ir *encIR) []byte {
+	if !ir.flatMeasure || len(ir.flatTerms) > 1 {
 		return nil
 	}
 	body := ir.ins[ir.ins[0].to:]
-	// Up to 32 fields, two size checks (possibly NOP), STOP and HALT.
-	if len(body) < 3 || len(body) > 32+4 || body[len(body)-1].op != eHalt {
+	// Allow 32 scalar fields and up to ten checks, seeks and other instructions.
+	if len(body) < 3 || len(body) > 32+10 || body[len(body)-1].op != eHalt {
 		return nil
 	}
 	stop := body[len(body)-2]
@@ -197,12 +197,32 @@ func emitScalarEncoderAMD64(ir *encIR) []byte {
 		return nil
 	}
 	fields := body[:len(body)-2]
+	var wp int64
+	payload := false
 	for _, in := range fields {
 		switch in.op {
-		case eWriteFieldScalarAt, eNop, eSizeCheck:
+		case eWriteFieldScalarAt:
+			if !fitsInt32(wp + in.iv) {
+				return nil
+			}
+		case eNop, eSizeCheck, eWriteHdr:
+		case eSeek:
+			wp += in.iv
+			if wp < 0 || !fitsInt32(wp) {
+				return nil
+			}
+		case eWriteStr:
+			if payload || len(ir.flatTerms) != 1 || ir.flatTerms[0].mult != 1 ||
+				ir.flatTerms[0].lenOff != uintptr(wp+8) {
+				return nil
+			}
+			payload = true
 		default:
 			return nil
 		}
+	}
+	if payload != (len(ir.flatTerms) == 1) {
+		return nil
 	}
 	p := x86_64.DefaultArch.CreateProgram()
 	defer p.Free()
@@ -211,8 +231,20 @@ func emitScalarEncoderAMD64(ir *encIR) []byte {
 	p.MOVQ(xPtr(x86_64.RDI, 8), x86_64.R8)
 	p.XORL(x86_64.EBX, x86_64.EBX)
 	for _, in := range fields {
-		if in.op == eWriteFieldScalarAt {
+		switch in.op {
+		case eWriteFieldScalarAt, eSeek, eWriteHdr:
 			g.emitInstr(in)
+		case eWriteStr:
+			// Use the length checked by Go. The copy handles empty strings.
+			p.MOVQ(xPtr(x86_64.R8, int32(g.wpOff)), x86_64.RSI)
+			p.MOVQ(xPtr(x86_64.RDI, 16), x86_64.RCX)
+			p.MOVL(x86_64.ECX, x86_64.EAX)
+			p.BSWAPL(x86_64.EAX)
+			p.MOVL(x86_64.EAX, xPtr(x86_64.R12, int32(g.bufOff)))
+			g.bufOff += 4
+			p.LEAQ(xPtr(x86_64.R12, int32(g.bufOff)), x86_64.RDI)
+			p.MOVQ(x86_64.RCX, x86_64.RBX)
+			emitFastCopyX64(p, g.newLabel)
 		}
 	}
 	g.emitInstr(stop)

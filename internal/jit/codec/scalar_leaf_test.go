@@ -73,7 +73,7 @@ func TestScalarLeaf(t *testing.T) {
 	enc, err := resolveEncoder(rtypeKey(typ), typ, o)
 	require.NoError(t, err)
 	if runtime.GOARCH == "amd64" {
-		require.NotZero(t, enc.scalarPC)
+		require.NotZero(t, enc.leafPC)
 	}
 	for _, src := range []interface{}{expected, &expected} {
 		require.Equal(t, len(wire), EncodedSize(src))
@@ -171,4 +171,66 @@ func TestSingleStringLeaf(t *testing.T) {
 	require.NoError(t, err)
 	wire[len(wire)-2] = 'z'
 	require.Equal(t, "abz", out.Label)
+}
+
+type leafWriter struct {
+	calls int
+	data  []byte
+}
+
+func (w *leafWriter) WriteDirect(b []byte, _ int) error {
+	w.calls++
+	w.data = b
+	return nil
+}
+
+func TestWriteLeaf(t *testing.T) {
+	type binaryFirst struct {
+		Data []byte `frugal:"1,required,binary"`
+		Num  int64  `frugal:"2,default,i64"`
+	}
+	type textLast struct {
+		Text string `frugal:"3,default,string"`
+		Num  int32  `frugal:"1,required,i32"`
+	}
+	for _, length := range []int{0, 1, 3, 8, 13, 16, 31, 32, 33, 255, 256, 4095, 4096, 8201} {
+		data := bytes.Repeat([]byte{0xb5}, length)
+		for _, src := range []interface{}{
+			&stringLeafRecord{-2, string(data), -7, true},
+			&binaryFirst{data, -8},
+			&textLast{string(data), -1},
+		} {
+			typ := reflect.TypeOf(src).Elem()
+			prog, err := resolveEncoder(rtypeKey(typ), typ, opts.GetDefaultOptions())
+			require.NoError(t, err)
+			if runtime.GOARCH == "amd64" {
+				require.NotZero(t, prog.leafPC, "%v", typ)
+			}
+			// AppendObject uses the regular VM. Compare every output byte.
+			wire, err := AppendObject(nil, src)
+			require.NoError(t, err)
+			require.Equal(t, EncodedSize(src), len(wire))
+			for _, size := range []int{0, prog.flatBase - 1, len(wire) - 1, len(wire)} {
+				buf := bytes.Repeat([]byte{0xcc}, len(wire)+1)
+				n, err := EncodeObject(buf[:size], nil, src)
+				if size < len(wire) {
+					require.ErrorIs(t, err, errNoMem)
+				} else {
+					require.NoError(t, err)
+					require.Equal(t, len(wire), n)
+					require.Equal(t, wire, buf[:size])
+				}
+				require.Equal(t, byte(0xcc), buf[size])
+			}
+			w := new(leafWriter)
+			_, err = EncodeObject(make([]byte, len(wire)), w, src)
+			require.NoError(t, err)
+			if length >= 4096 {
+				require.Equal(t, 1, w.calls)
+				require.Equal(t, data, w.data)
+			} else {
+				require.Zero(t, w.calls)
+			}
+		}
+	}
 }
