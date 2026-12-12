@@ -70,6 +70,7 @@ const (
 	mapFastI64ListPtr
 	mapFastStrListPtr
 	mapFastPtrPtr
+	mapFastI16I16
 )
 
 type mapScratch struct {
@@ -153,23 +154,17 @@ func (md *mapDesc) getScratch() *mapScratch {
 func (md *mapDesc) putScratch(s *mapScratch) {
 	// Clear references before pooling so GC doesn't retain user objects or maps.
 	s.iter.Reset(reflect.Value{})
-	*(*unsafe.Pointer)(s.mp) = nil
-	if !md.k.IsSimpleType() {
-		s.kv.SetZero()
-	}
-	if !md.v.IsSimpleType() {
-		s.vv.SetZero()
-	}
-	md.scratchPool.Put(s)
+	md.putDecScratch(s)
 }
 
 func (md *mapDesc) putDecScratch(s *mapScratch) {
-	// Decode never uses s.iter; skip s.iter.Reset(reflect.Value{}) overhead.
+	// Fixed-width scalars are pointer-free. Strings are simple types too,
+	// but keeping one in a cached scratch slot can retain a whole slab.
 	*(*unsafe.Pointer)(s.mp) = nil
-	if !md.k.IsSimpleType() {
+	if md.kFixed == 0 {
 		s.kv.SetZero()
 	}
-	if !md.v.IsSimpleType() {
+	if md.vFixed == 0 {
 		s.vv.SetZero()
 	}
 	md.scratchPool.Put(s)
@@ -200,11 +195,17 @@ func defsTypeEqual(a, b *defs.Type) bool {
 }
 
 func newMapDesc(vt *defs.Type, o opts.Options) *mapDesc {
+	// The parser frees its type tree after compilation. Own one immutable
+	// copy per plan and let nested descriptors reference its subtrees.
+	return buildMapDesc(cloneDefsType(vt), o)
+}
+
+func buildMapDesc(vt *defs.Type, o opts.Options) *mapDesc {
 	md := &mapDesc{
 		rt:     vt.S,
 		rtKey:  rtypeKey(vt.S),
-		k:      cloneDefsType(vt.K),
-		v:      cloneDefsType(vt.V),
+		k:      vt.K,
+		v:      vt.V,
 		kTag:   vt.K.Tag(),
 		vTag:   vt.V.Tag(),
 		kFixed: fixedWireSize[vt.K.Tag()],
@@ -307,6 +308,8 @@ func newMapDesc(vt *defs.Type, o opts.Options) *mapDesc {
 			md.fast = mapFastI32Bin
 		case kIsI32 && vElemUnnamed && v.V.T == defs.T_string:
 			md.fast = mapFastI32ListStr
+		case !kNamed && k.T == defs.T_i16 && k.S.Kind() == reflect.Int16 && vIsI16:
+			md.fast = mapFastI16I16
 		case !kNamed && k.T == defs.T_i16 && vIsStr:
 			md.fast = mapFastI16Str
 		case !kNamed && k.T == defs.T_i8 && vIsStr:
@@ -316,13 +319,20 @@ func newMapDesc(vt *defs.Type, o opts.Options) *mapDesc {
 		}
 	}
 	if md.k.T == defs.T_map {
-		md.kMapDesc = newMapDesc(md.k, o)
+		md.kMapDesc = buildMapDesc(md.k, o)
 	} else if md.k.T == defs.T_pointer && md.k.V.T == defs.T_struct {
 		md.kBacking = &smallArrCache{elem: md.k.V.S, slice: reflect.SliceOf(md.k.V.S)}
 		md.kStructKey = rtypeKey(md.k.V.S)
 	}
-	if md.v.T == defs.T_map {
-		md.vMapDesc = newMapDesc(md.v, o)
+	// Lists and sets have a single element type. Keep the first nested map
+	// descriptor on this edge, even when sequences separate the two maps.
+	// The descriptor retains the full Thrift type, including set vs list.
+	value := md.v
+	for value.T == defs.T_list || value.T == defs.T_set {
+		value = value.V
+	}
+	if value.T == defs.T_map {
+		md.vMapDesc = buildMapDesc(value, o)
 	} else if md.v.T == defs.T_pointer && md.v.V.T == defs.T_struct {
 		md.vBacking = &smallArrCache{elem: md.v.V.S, slice: reflect.SliceOf(md.v.V.S)}
 		md.vStructKey = rtypeKey(md.v.V.S)

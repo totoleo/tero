@@ -1232,29 +1232,73 @@ func (md *mapDesc) resolveDecProg(isKey bool) (*decProg, error) {
 	return p, nil
 }
 
-func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBuf, depth int, stash *reuseStash) (unsafe.Pointer, int, error) {
+// Decode a sequence of fixed-width integer maps without dispatching through
+// decodeElem and decodeMap for every entry. Each map belongs to the caller.
+// ReusableDecoder goes through the normal stash-aware path.
+func decodeIntMaps[T int16 | int32 | int64](md *mapDesc, buf []byte, pos, count int, dst unsafe.Pointer) (int, error) {
+	items := make([]map[T]T, count)
+	for i := range items {
+		n, start, err := readMapHeader(md, buf, pos)
+		if err != nil {
+			return start, err
+		}
+		pos = start
+		var m map[T]T
+		if n <= 8 {
+			m = make(map[T]T)
+		} else {
+			m = make(map[T]T, n)
+		}
+		for j := 0; j < n; j++ {
+			switch unsafe.Sizeof(T(0)) {
+			case 2:
+				m[T(binary.BigEndian.Uint16(buf[pos:]))] = T(binary.BigEndian.Uint16(buf[pos+2:]))
+				pos += 4
+			case 4:
+				m[T(binary.BigEndian.Uint32(buf[pos:]))] = T(binary.BigEndian.Uint32(buf[pos+4:]))
+				pos += 8
+			case 8:
+				m[T(binary.BigEndian.Uint64(buf[pos:]))] = T(binary.BigEndian.Uint64(buf[pos+8:]))
+				pos += 16
+			}
+		}
+		items[i] = m
+	}
+	*(*[]map[T]T)(dst) = items
+	return pos, nil
+}
+
+func readMapHeader(md *mapDesc, buf []byte, pos int) (int, int, error) {
 	if pos+6 > len(buf) {
-		return nil, pos, fmt.Errorf("frugal: unexpected EOF reading map header")
+		return 0, pos, fmt.Errorf("frugal: unexpected EOF reading map header")
 	}
 	kt := defs.Tag(buf[pos])
 	vt := defs.Tag(buf[pos+1])
 	if kt != md.kTag {
-		return nil, pos, fmt.Errorf("frugal: map key type mismatch, expected %d got %d", md.kTag, kt)
+		return 0, pos, fmt.Errorf("frugal: map key type mismatch, expected %d got %d", md.kTag, kt)
 	}
 	if vt != md.vTag {
-		return nil, pos, fmt.Errorf("frugal: map value type mismatch, expected %d got %d", md.vTag, vt)
+		return 0, pos, fmt.Errorf("frugal: map value type mismatch, expected %d got %d", md.vTag, vt)
 	}
 	cnt := int(int32(binary.BigEndian.Uint32(buf[pos+2:])))
 	pos += 6
 	if cnt < 0 {
-		return nil, pos, fmt.Errorf("frugal: negative map length %d", cnt)
+		return 0, pos, fmt.Errorf("frugal: negative map length %d", cnt)
 	}
 	minPair := 2
 	if md.kFixed > 0 && md.vFixed > 0 {
 		minPair = md.kFixed + md.vFixed
 	}
 	if cnt > (len(buf)-pos)/minPair {
-		return nil, pos, fmt.Errorf("frugal: declared map size %d exceeds remaining buffer %d", cnt, len(buf)-pos)
+		return 0, pos, fmt.Errorf("frugal: declared map size %d exceeds remaining buffer %d", cnt, len(buf)-pos)
+	}
+	return cnt, pos, nil
+}
+
+func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBuf, depth int, stash *reuseStash) (unsafe.Pointer, int, error) {
+	cnt, pos, headerErr := readMapHeader(md, buf, pos)
+	if headerErr != nil {
+		return nil, pos, headerErr
 	}
 
 	// Fast monomorphic SwissMap-native paths!
@@ -1471,6 +1515,15 @@ func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBu
 			}
 			m[k] = v
 			pos = p2
+		}
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
+	case mapFastI16I16:
+		m := reuseOrMakeMap[int16, int16](stash, md.rtKey, cnt)
+		for i := 0; i < cnt; i++ {
+			k := int16(binary.BigEndian.Uint16(buf[pos:]))
+			v := int16(binary.BigEndian.Uint16(buf[pos+2:]))
+			m[k] = v
+			pos += 4
 		}
 		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI32I32:
@@ -2308,6 +2361,18 @@ func decodeElem(t *defs.Type, subMap *mapDesc, cached *decProg, buf []byte, pos 
 		if cnt > (len(buf)-pos)/minWire {
 			return pos, fmt.Errorf("frugal: list/set length %d exceeds remaining wire bytes", cnt)
 		}
+		if stash == nil && t.V.T == defs.T_map && subMap != nil {
+			switch subMap.fast {
+			case mapFastI16I16:
+				return decodeIntMaps[int16](subMap, buf, pos, cnt, dst)
+			case mapFastI32I32:
+				return decodeIntMaps[int32](subMap, buf, pos, cnt, dst)
+			case mapFastI64I64:
+				if !subMap.kIsEnum && !subMap.vIsEnum {
+					return decodeIntMaps[int64](subMap, buf, pos, cnt, dst)
+				}
+			}
+		}
 		switch {
 		case t.V.T == defs.T_string && t.V.S.Kind() == reflect.String:
 			var data unsafe.Pointer
@@ -2460,7 +2525,7 @@ func decodeElem(t *defs.Type, subMap *mapDesc, cached *decProg, buf []byte, pos 
 		}
 		for i := 0; i < cnt; i++ {
 			var err error
-			pos, err = decodeElem(t.V, nil, elemProg, buf, pos, unsafe.Add(base, uintptr(i)*stride), slab, o, cur, depth, stash)
+			pos, err = decodeElem(t.V, subMap, elemProg, buf, pos, unsafe.Add(base, uintptr(i)*stride), slab, o, cur, depth, stash)
 			if err != nil {
 				return pos, err
 			}
