@@ -68,6 +68,7 @@ const (
 	mapFastI32Ptr
 	mapFastStrPtr
 	mapFastI64ListPtr
+	mapFastI32ListRef
 	mapFastStrListPtr
 	mapFastPtrPtr
 	mapFastI16I16
@@ -299,6 +300,10 @@ func buildMapDesc(vt *defs.Type, o opts.Options) *mapDesc {
 			md.fast = mapFastI32I32
 		case kIsI32 && vIsI64:
 			md.fast = mapFastI32I64
+		case kIsI32 && v.T == defs.T_list && (vIsListPtrStruct ||
+			(vElemUnnamed && v.V.T == defs.T_map && v.S.Kind() == reflect.Slice && v.S.Elem().Kind() == reflect.Map)):
+			// Both *T and map[K]V occupy a single GC-scanned word.
+			md.fast = mapFastI32ListRef
 		case kIsI32 && vIsPtrOrMap:
 			md.fast = mapFastI32Ptr
 		case kIsI32 && !vNamed && v.T == defs.T_bool:

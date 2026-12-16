@@ -1029,6 +1029,38 @@ func measureMapWithPair(md *mapDesc, rawMap unsafe.Pointer, pair *stringMapPair)
 			sz += n
 		}
 		return sz, nil
+	case mapFastI32ListRef:
+		m := *(*map[int32][]unsafe.Pointer)(mapPtr)
+		size := 6 + 9*len(m)
+		var child *encProg
+		for _, row := range m {
+			if md.vMapDesc != nil {
+				n, err := measureMapList(md.vMapDesc, row)
+				if err != nil {
+					return size, err
+				}
+				size += n
+				continue
+			}
+			for _, el := range row {
+				if el == nil {
+					size++
+					continue
+				}
+				if child == nil {
+					var err error
+					if child, err = md.resolveEncProg(false); err != nil {
+						return size, err
+					}
+				}
+				n, err := measureMapStruct(child, el)
+				if err != nil {
+					return size, err
+				}
+				size += n
+			}
+		}
+		return size, nil
 	case mapFastI64ListPtr:
 		m := *(*map[int64][]unsafe.Pointer)(mapPtr)
 		if len(m) == 0 {
@@ -2070,6 +2102,55 @@ func encodeMapWithPair(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap un
 				return pos + n, err
 			}
 			pos += n
+		}
+		return pos, nil
+	case mapFastI32ListRef:
+		m := *(*map[int32][]unsafe.Pointer)(mapPtr)
+		binary.BigEndian.PutUint32(buf[2:], uint32(len(m)))
+		pos := 6
+		var child *encProg
+		for k, row := range m {
+			if len(buf)-pos < 4 {
+				return pos, errNoMem
+			}
+			binary.BigEndian.PutUint32(buf[pos:], uint32(k))
+			pos += 4
+			start := pos
+			if len(buf)-pos < 5 {
+				return start, errNoMem
+			}
+			buf[pos] = byte(md.v.V.Tag())
+			binary.BigEndian.PutUint32(buf[pos+1:], uint32(len(row)))
+			pos += 5
+			if md.vMapDesc != nil {
+				n, err := encodeMapList(md.vMapDesc, buf[pos:], w, row)
+				if err != nil {
+					return start, err
+				}
+				pos += n
+				continue
+			}
+			for _, el := range row {
+				if el == nil {
+					if pos == len(buf) {
+						return start, errNoMem
+					}
+					buf[pos] = 0
+					pos++
+					continue
+				}
+				if child == nil {
+					var err error
+					if child, err = md.resolveEncProg(false); err != nil {
+						return start, err
+					}
+				}
+				n, err := encodeMapStruct(child, buf[pos:], w, el)
+				if err != nil {
+					return start, err
+				}
+				pos += n
+			}
 		}
 		return pos, nil
 	case mapFastI64ListPtr:

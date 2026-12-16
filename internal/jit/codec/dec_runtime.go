@@ -1443,7 +1443,7 @@ func readPtrStructSlice(md *mapDesc, vProg *decProg, block *mapChildBlock, remai
 		}
 		if ep == nil {
 			if base == nil {
-				if stash == nil {
+				if stash == nil && block != nil {
 					base = block.alloc(md, cnt, remaining, stride)
 				} else {
 					base = md.vBacking.alloc(cnt - i)
@@ -2284,6 +2284,54 @@ func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBu
 				return nil, pos, err
 			}
 			m[k] = vp
+		}
+		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
+	case mapFastI32ListRef:
+		m := reuseOrMakeMap[int32, []unsafe.Pointer](stash, md.rtKey, cnt)
+		var prog *decProg
+		var child *decCtxBuf
+		for i := 0; i < cnt; i++ {
+			if len(buf)-pos < 4 {
+				return nil, pos, fmt.Errorf("frugal: unexpected EOF decoding i32")
+			}
+			k := int32(binary.BigEndian.Uint32(buf[pos:]))
+			pos += 4
+			var row []unsafe.Pointer
+			var err error
+			// Resolve the child lazily. Preserve the original handling of
+			// unexpected element tags and malformed list lengths.
+			count := -1
+			if len(buf)-pos >= 5 && buf[pos] == byte(md.v.V.Tag()) {
+				count = int(int32(binary.BigEndian.Uint32(buf[pos+1:])))
+			}
+			switch {
+			case count == 0:
+				row = emptyPtrSlice
+				pos += 5
+			case count > 0 && count <= len(buf)-pos-5:
+				if md.vMapDesc != nil {
+					pos, err = decodeMapList(md.vMapDesc, buf, pos+5, count, unsafe.Pointer(&row), slab, cur, depth, stash)
+					break
+				}
+				if prog == nil {
+					prog, err = md.resolveDecProg(false)
+					if err != nil {
+						return nil, pos + 5, err
+					}
+					child = cur.getChild(depth)
+				}
+				// Keep a separate backing allocation for each key so that a
+				// retained child cannot pin objects from discarded lists.
+				row, pos, err = readPtrStructSlice(md, prog, nil, 0, buf, pos, slab, child, depth, stash)
+			default:
+				var other []unsafe.Pointer
+				pos, err = decodeElem(md.v, md.vMapDesc, nil, buf, pos, unsafe.Pointer(&other), slab, md.opts, cur, depth, stash)
+				row = other
+			}
+			if err != nil {
+				return nil, pos, err
+			}
+			m[k] = row
 		}
 		return *(*unsafe.Pointer)(unsafe.Pointer(&m)), pos, nil
 	case mapFastI64ListPtr:
