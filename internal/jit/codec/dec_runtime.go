@@ -73,12 +73,13 @@ func (e DecodeError) Error() string {
 type decodeLeaf struct {
 	pc       uintptr
 	minSize  int
-	lenOff   int // wire offset of the string length, zero for scalar-only frames
+	lenOff   int // wire offset of the payload length, zero for scalar-only frames
 	fieldOff uintptr
+	binary   bool
 }
 
-// The JIT validates headers and stores only scalars. Go owns the string
-// allocation and its pointer write. Zero means retry with the normal decoder.
+// The JIT validates headers and stores only scalars. Go owns the single
+// payload allocation and its pointer write. Zero means retry with the normal decoder.
 func (l *decodeLeaf) try(buf []byte, dst unsafe.Pointer, slab *noscanSlab) int {
 	if len(buf) < l.minSize {
 		return 0
@@ -100,13 +101,17 @@ func (l *decodeLeaf) try(buf []byte, dst unsafe.Pointer, slab *noscanSlab) int {
 	if l.lenOff != 0 {
 		start := l.lenOff + 4
 		payload := buf[start : start+size]
-		field := (*string)(unsafe.Add(dst, l.fieldOff))
-		*field = slab.allocString(payload)
+		if l.binary {
+			*(*[]byte)(unsafe.Add(dst, l.fieldOff)) = slab.allocBytes(payload)
+		} else {
+			*(*string)(unsafe.Add(dst, l.fieldOff)) = slab.allocString(payload)
+		}
 	}
 	return l.minSize + size
 }
 
 type decProg struct {
+	canStop    bool // a leading STOP needs no initialization or required checks
 	leaf       decodeLeaf
 	entryPC    uintptr
 	vt         reflect.Type   // element type T (caller passes *T)
@@ -225,6 +230,7 @@ func loadDecoder(ir *decIR, elemType reflect.Type, o opts.Options) (*decProg, er
 	}
 	atomic.AddUint64(&DecTypeCount, 1)
 	return &decProg{
+		canStop:    elemType.Kind() == reflect.Struct && ir.topInit == nil && len(ir.reqs) == 0,
 		entryPC:    pc,
 		leaf:       leaf,
 		vt:         elemType,
@@ -306,9 +312,10 @@ func (s *noscanSlab) allocStrSlot() unsafe.Pointer {
 }
 
 type decCtxBuf struct {
-	ctx  vm.DecodeCtx
-	objs []unsafe.Pointer
-	next *decCtxBuf
+	ctx      vm.DecodeCtx
+	objs     []unsafe.Pointer
+	next     *decCtxBuf
+	reqMasks [][]uint64
 }
 
 func (b *decCtxBuf) getChild(depth int) *decCtxBuf {
@@ -332,38 +339,18 @@ func (b *decCtxBuf) releaseObjs(objs []unsafe.Pointer) {
 	}
 }
 
-var (
-	slabPool = sync.Pool{
-		New: func() interface{} {
-			return &noscanSlab{buf: make([]byte, defaultSlabSize)}
-		},
-	}
-	decCtxPool = sync.Pool{
-		New: func() interface{} {
-			return &decCtxBuf{}
-		},
-	}
-	decCtxRing   [32]atomic.Pointer[decCtxBuf]
-	decCtxCursor atomic.Uint64
-)
-
-func getDecCtx() (*decCtxBuf, uint64) {
-	slot := decCtxCursor.Load() & 31
-	if c := decCtxRing[slot].Swap(nil); c != nil {
-		return c, slot
-	}
-	slot = decCtxCursor.Add(1) & 31
-	if c := decCtxRing[slot].Swap(nil); c != nil {
-		return c, slot
-	}
-	return decCtxPool.Get().(*decCtxBuf), slot
+// One checkout covers both the VM state and the allocation cursors.
+// Never rewind the cursors when returning a worker. Earlier results can
+// still refer to the used prefixes, including the *string slots.
+type decWorker struct {
+	ctx  decCtxBuf
+	slab noscanSlab
 }
 
-func putDecCtx(c *decCtxBuf, slot uint64) {
-	if decCtxRing[slot].CompareAndSwap(nil, c) {
-		return
-	}
-	decCtxPool.Put(c)
+var decWorkers = sync.Pool{
+	New: func() any {
+		return &decWorker{slab: noscanSlab{buf: make([]byte, defaultSlabSize)}}
+	},
 }
 
 func (s *noscanSlab) ensure(need, align int) {
@@ -420,30 +407,20 @@ func (s *noscanSlab) allocBytes(src []byte) []byte {
 	return dst
 }
 
-func (s *noscanSlab) allocI64Slice(n int) []int64 {
+// Allocate pointer-free numbers in the same aligned storage used for
+// primitive list fields. A full slice prevents append from reaching
+// another result, including one decoded later into the same slab.
+func allocNumbers[T int16 | int32 | int64](s *noscanSlab, n int) []T {
 	if n == 0 {
-		return emptyI64Slice
+		return []T{}
 	}
-	need := n * 8
+	width := int(unsafe.Sizeof(T(0)))
+	need := n * width
 	if !s.reusable && need > defaultSlabSize/2 {
-		return make([]int64, n)
+		return make([]T, n)
 	}
-	s.ensure(need, 8)
-	ptr := (*int64)(unsafe.Pointer(&s.buf[s.pos]))
-	s.pos += need
-	return unsafe.Slice(ptr, n)
-}
-
-func (s *noscanSlab) allocI32Slice(n int) []int32 {
-	if n == 0 {
-		return emptyI32Slice
-	}
-	need := n * 4
-	if !s.reusable && need > defaultSlabSize/2 {
-		return make([]int32, n)
-	}
-	s.ensure(need, 4)
-	ptr := (*int32)(unsafe.Pointer(&s.buf[s.pos]))
+	s.ensure(need, width)
+	ptr := (*T)(unsafe.Pointer(&s.buf[s.pos]))
 	s.pos += need
 	return unsafe.Slice(ptr, n)
 }
@@ -480,6 +457,9 @@ func DecodeObject(buf []byte, val interface{}) (int, error) {
 		return 0, DecodeError{reflect.PointerTo(prog.vt)}
 	}
 
+	if prog.canStop && len(buf) > 0 && buf[0] == 0 {
+		return 1, nil
+	}
 	if prog.leaf.pc != 0 && prog.leaf.lenOff == 0 && len(buf) >= prog.leaf.minSize {
 		args := [2]unsafe.Pointer{unsafe.Pointer(unsafe.SliceData(buf)), data}
 		if vm.Enter(prog.leaf.pc, unsafe.Pointer(&args)) == vm.ExitDone {
@@ -487,17 +467,16 @@ func DecodeObject(buf []byte, val interface{}) (int, error) {
 		}
 	}
 
-	slab := slabPool.Get().(*noscanSlab)
+	worker := decWorkers.Get().(*decWorker)
+	slab := &worker.slab
 	if prog.leaf.lenOff != 0 {
 		if n := prog.leaf.try(buf, data, slab); n != 0 {
-			slabPool.Put(slab)
+			decWorkers.Put(worker)
 			return n, nil
 		}
 	}
-	ctxBuf, ctxSlot := getDecCtx()
-	n, err := runDecodeVM(prog, buf, data, slab, ctxBuf, 0, nil)
-	putDecCtx(ctxBuf, ctxSlot)
-	slabPool.Put(slab)
+	n, err := runDecodeVM(prog, buf, data, slab, &worker.ctx, 0, nil)
+	decWorkers.Put(worker)
 	runtime.KeepAlive(val)
 	runtime.KeepAlive(buf)
 	return n, err
@@ -574,18 +553,104 @@ func (b *stringListBlock) alloc(n int) []string {
 	return out
 }
 
-type multiReqState struct {
-	descIdx int
-	seen    map[uint16]bool
+// Keep array ownership in Go. Only the mask address crosses the JIT boundary.
+func (b *decCtxBuf) resetReqMask(depth, fields int) {
+	n := (fields + 63) / 64
+	if depth == len(b.reqMasks) {
+		b.reqMasks = append(b.reqMasks, nil)
+	}
+	mask := b.reqMasks[depth]
+	if cap(mask) < n {
+		mask = make([]uint64, n)
+	}
+	mask = mask[:n]
+	b.reqMasks[depth] = mask
+	for i := range mask {
+		mask[i] = ^uint64(0)
+	}
+	mask[n-1] >>= uint(n*64 - fields)
+	b.ctx.ReqPtr = uintptr(unsafe.Pointer(unsafe.SliceData(mask)))
 }
 
 func runDecode(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab, cur *decCtxBuf, depth int, stash *reuseStash) (int, error) {
+	if prog.canStop && len(buf) > 0 && buf[0] == 0 {
+		return 1, nil
+	}
 	if prog.leaf.pc != 0 {
 		if n := prog.leaf.try(buf, root, slab); n > 0 {
 			return n, nil
 		}
 	}
 	return runDecodeVM(prog, buf, root, slab, cur, depth, stash)
+}
+
+// Bound both the stack array of end offsets and the work before a fallback.
+const maxStringRun = 512
+
+// For a reusable decoder a run of short strings can fit in the current
+// slab, length words included. Check the entire span before changing dst.
+func copyStringRun(src []byte, dst []string, slab *noscanSlab) int {
+	if len(src) < 4 || len(dst) > maxStringRun {
+		return 0
+	}
+	width := int(binary.BigEndian.Uint32(src))
+	step := width + 4
+	available := len(slab.buf) - slab.pos
+	if available > math.MaxUint16 {
+		available = math.MaxUint16
+	}
+	if len(src) < available {
+		available = len(src)
+	}
+	n := step * len(dst)
+	if n > available {
+		return copyVariableRun(src[:available], dst, slab)
+	}
+	for p := step; p < n; p += step {
+		if int(binary.BigEndian.Uint32(src[p:])) != width {
+			return copyVariableRun(src[:available], dst, slab)
+		}
+	}
+	if width == 0 {
+		for i := range dst {
+			dst[i] = ""
+		}
+		return n
+	}
+	data := slab.allocString(src[:n])
+	p := 0
+	for i := range dst {
+		dst[i] = data[p+4 : p+step]
+		p += step
+	}
+	return n
+}
+
+func copyVariableRun(src []byte, dst []string, slab *noscanSlab) int {
+	var ends [maxStringRun]uint16
+	pos := 0
+	for i := range dst {
+		if len(src)-pos < 4 {
+			return 0
+		}
+		pos += 4 + int(binary.BigEndian.Uint32(src[pos:]))
+		if pos > len(src) {
+			return 0
+		}
+		ends[i] = uint16(pos)
+	}
+	data := slab.allocString(src[:pos])
+	start := 0
+	for i := range dst {
+		end := int(ends[i])
+		if end == start+4 {
+			dst[i] = ""
+		} else {
+			dst[i] = data[start+4 : end]
+		}
+		start = end
+	}
+	return pos
 }
 
 func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSlab, cur *decCtxBuf, depth int, stash *reuseStash) (int, error) {
@@ -657,7 +722,7 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 	syncStrSlabCtx(ctx, slab)
 
 	var dynStack []vm.DecFrame
-	var reqStack []multiReqState
+	var reqDepth int
 	var stringLists stringListBlock
 
 	getStackSlice := func() []vm.DecFrame {
@@ -920,6 +985,16 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 					sh.data = elemBase
 					sh.len = cnt
 					sh.cap = capN
+					// A miss leaves the cursor and dst untouched for dStr.
+					if slab.reusable && cnt >= 16 {
+						values := unsafe.Slice((*string)(elemBase), cnt)
+						if used := copyStringRun(buf[ctx.IC:], values, slab); used != 0 {
+							ctx.IC += int64(used)
+							ctx.SlabPos = int64(slab.pos)
+							top.Counter = 0
+							decodedInGo = true
+						}
+					}
 				case sliceAllocBinary:
 					var capN int
 					if stash != nil {
@@ -1082,28 +1157,24 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		case vm.ExitReqBitmapInit:
-			reqStack = append(reqStack, multiReqState{
-				descIdx: int(ctx.Arg0),
-				seen:    make(map[uint16]bool),
-			})
+			cur.resetReqMask(reqDepth, len(prog.reqs[ctx.Arg0].reqIDs))
+			reqDepth++
 			pc = prog.entryPC + uintptr(ctx.ResumeOff)
-
-		case vm.ExitReqBitmapMark:
-			reqStack[len(reqStack)-1].seen[uint16(ctx.Arg0)] = true
-			pc = prog.entryPC + uintptr(ctx.ResumeOff)
-
 		case vm.ExitReqBitmapChk:
-			top := reqStack[len(reqStack)-1]
-			reqStack = reqStack[:len(reqStack)-1]
-			rd := &prog.reqs[top.descIdx]
-			for _, id := range rd.reqIDs {
-				if !top.seen[id] {
-					ic := int(ctx.IC)
+			reqDepth--
+			for i, word := range cur.reqMasks[reqDepth] {
+				if word != 0 {
 					if heapObjs != nil {
 						cur.releaseObjs(heapObjs)
 					}
-					return ic, fmt.Errorf("frugal: missing required field %d for type %s", id, rd.structType)
+					rd := &prog.reqs[ctx.Arg0]
+					id := rd.reqIDs[i*64+bits.TrailingZeros64(word)]
+					return int(ctx.IC), fmt.Errorf("frugal: missing required field %d for type %s", id, rd.structType)
 				}
+			}
+			ctx.ReqPtr = 0
+			if reqDepth > 0 {
+				ctx.ReqPtr = uintptr(unsafe.Pointer(unsafe.SliceData(cur.reqMasks[reqDepth-1])))
 			}
 			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
@@ -1136,6 +1207,29 @@ func decodeErrFromCtx(prog *decProg, ctx *vm.DecodeCtx) error {
 }
 
 // --- SwissMap-Native Map Decoding (zero go:linkname) ---
+
+// Decode adjacent key/value strings together when both fit in the
+// current slab. Leave a miss to readStr for large values and exact errors.
+func tryStringEntry(src []byte, s *noscanSlab) (string, string, int) {
+	if len(src) < 8 {
+		return "", "", 0
+	}
+	n := int(binary.BigEndian.Uint32(src))
+	if n == 0 || n > defaultSlabSize/2 || n > len(src)-8 {
+		return "", "", 0
+	}
+	m := int(binary.BigEndian.Uint32(src[4+n:]))
+	size := n + m
+	if m == 0 || size > defaultSlabSize/2 || size > len(src)-8 || size > len(s.buf)-s.pos {
+		return "", "", 0
+	}
+	out := s.buf[s.pos : s.pos+size]
+	copy(out[:n], src[4:4+n])
+	copy(out[n:], src[8+n:8+size])
+	s.pos += size
+	owned := unsafe.String(unsafe.SliceData(out), size)
+	return owned[:n], owned[n:], 8 + size
+}
 
 func readStr(buf []byte, pos int, slab *noscanSlab) (string, int, error) {
 	if pos+4 > len(buf) {
@@ -1247,7 +1341,7 @@ func readI64Slice(buf []byte, pos int, slab *noscanSlab) ([]int64, int, error) {
 	if cnt > (len(buf)-pos)/8 {
 		return nil, pos, fmt.Errorf("frugal: list length %d exceeds remaining wire bytes", cnt)
 	}
-	s := slab.allocI64Slice(cnt)
+	s := allocNumbers[int64](slab, cnt)
 	for i := 0; i < cnt; i++ {
 		s[i] = int64(binary.BigEndian.Uint64(buf[pos:]))
 		pos += 8
@@ -1281,7 +1375,7 @@ func readI32Slice(buf []byte, pos int, slab *noscanSlab) ([]int32, int, error) {
 	if cnt > (len(buf)-pos)/4 {
 		return nil, pos, fmt.Errorf("frugal: list length %d exceeds remaining wire bytes", cnt)
 	}
-	s := slab.allocI32Slice(cnt)
+	s := allocNumbers[int32](slab, cnt)
 	for i := 0; i < cnt; i++ {
 		s[i] = int32(binary.BigEndian.Uint32(buf[pos:]))
 		pos += 4
@@ -1506,6 +1600,11 @@ func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBu
 	case mapFastStrStr:
 		m := reuseOrMakeMap[string, string](stash, md.rtKey, cnt)
 		for i := 0; i < cnt; i++ {
+			if k, v, used := tryStringEntry(buf[pos:], slab); used != 0 {
+				m[k] = v
+				pos += used
+				continue
+			}
 			k, p2, err := readStr(buf, pos, slab)
 			if err != nil {
 				return nil, p2, err
@@ -2621,27 +2720,42 @@ func decodeElem(t *defs.Type, subMap *mapDesc, cached *decProg, buf []byte, pos 
 			sh.len = cnt
 			sh.cap = capN
 			return pos, nil
-		case t.V.T == defs.T_i64 && t.V.S.Kind() == reflect.Int64:
-			s := slab.allocI64Slice(cnt)
-			for i := 0; i < cnt; i++ {
-				s[i] = int64(binary.BigEndian.Uint64(buf[pos:]))
-				pos += 8
+			// minWire checked every length above. Enums use four wire
+		// bytes but require a sign-extended eight-byte Go value.
+		case t.V.T == defs.T_bool || t.V.T == defs.T_i8:
+			*(*[]byte)(dst) = slab.allocBytes(buf[pos : pos+cnt])
+			return pos + cnt, nil
+		case t.V.T == defs.T_i16:
+			s := allocNumbers[int16](slab, cnt)
+			for i := range s {
+				s[i] = int16(binary.BigEndian.Uint16(buf[pos:]))
+				pos += 2
 			}
-			sh := (*sliceHeader)(dst)
-			sh.data = unsafe.Pointer(unsafe.SliceData(s))
-			sh.len = cnt
-			sh.cap = cnt
+			*(*[]int16)(dst) = s
 			return pos, nil
-		case t.V.T == defs.T_i32 && t.V.S.Kind() == reflect.Int32:
-			s := slab.allocI32Slice(cnt)
-			for i := 0; i < cnt; i++ {
+		case t.V.T == defs.T_i32:
+			s := allocNumbers[int32](slab, cnt)
+			for i := range s {
 				s[i] = int32(binary.BigEndian.Uint32(buf[pos:]))
 				pos += 4
 			}
-			sh := (*sliceHeader)(dst)
-			sh.data = unsafe.Pointer(unsafe.SliceData(s))
-			sh.len = cnt
-			sh.cap = cnt
+			*(*[]int32)(dst) = s
+			return pos, nil
+		case t.V.T == defs.T_enum:
+			s := allocNumbers[int64](slab, cnt)
+			for i := range s {
+				s[i] = int64(int32(binary.BigEndian.Uint32(buf[pos:])))
+				pos += 4
+			}
+			*(*[]int64)(dst) = s
+			return pos, nil
+		case t.V.T == defs.T_i64 || t.V.T == defs.T_double:
+			s := allocNumbers[int64](slab, cnt)
+			for i := range s {
+				s[i] = int64(binary.BigEndian.Uint64(buf[pos:]))
+				pos += 8
+			}
+			*(*[]int64)(dst) = s
 			return pos, nil
 		case t.V.T == defs.T_pointer && t.V.V.T == defs.T_struct:
 			subKey := rtypeKey(t.V.V.S)

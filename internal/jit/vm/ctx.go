@@ -112,6 +112,7 @@ type DecodeCtx struct {
 	InlineWrites [InlineWriteCap]PtrWrite
 	ArenaBase    [DecArenaCap]uintptr // rooted at objs[1:1+n]
 	ArenaUsed    uint32
+	ReqPtr       uintptr // rooted by decCtxBuf, points to a pointer-free required-field mask
 }
 
 // Fixed byte offsets used by ARM64 and AMD64 JIT codegen.
@@ -178,6 +179,7 @@ const (
 	DecOffInlineWrites = DecOffInlineStack + DecInlineStackCap*DecFrameSize
 	DecOffArenaBase    = DecOffInlineWrites + InlineWriteCap*PtrWriteSize
 	DecOffArenaUsed    = DecOffArenaBase + 8*DecArenaCap
+	DecOffReqPtr       = DecOffArenaUsed + 8
 )
 
 func init() {
@@ -255,5 +257,6 @@ func init() {
 	mustEq("DecodeCtx.InlineStack", unsafe.Offsetof(dc.InlineStack), DecOffInlineStack)
 	mustEq("DecodeCtx.ArenaBase", unsafe.Offsetof(dc.ArenaBase), DecOffArenaBase)
 	mustEq("DecodeCtx.ArenaUsed", unsafe.Offsetof(dc.ArenaUsed), DecOffArenaUsed)
+	mustEq("DecodeCtx.ReqPtr", unsafe.Offsetof(dc.ReqPtr), DecOffReqPtr)
 	mustEq("DecodeCtx.InlineWrites", unsafe.Offsetof(dc.InlineWrites), DecOffInlineWrites)
 }

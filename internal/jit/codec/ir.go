@@ -107,6 +107,7 @@ func (c *smallArrCache) alloc(n int) unsafe.Pointer {
 }
 
 type mapDesc struct {
+	inList      bool
 	kTag        defs.Tag
 	vTag        defs.Tag
 	fast        mapFastKind
@@ -521,6 +522,11 @@ type flatSizeTerm struct {
 	mult   int
 }
 
+type payloadListTerm struct {
+	off    uintptr
+	binary bool
+}
+
 type encIR struct {
 	ins         []encInstr
 	maps        []*mapDesc
@@ -529,6 +535,7 @@ type encIR struct {
 	flatMeasure bool
 	flatBase    int
 	flatTerms   []flatSizeTerm
+	flatLists   []payloadListTerm
 }
 
 func (ir *encIR) emit(in encInstr) int {
@@ -541,14 +548,16 @@ func (ir *encIR) pin(pc int) {
 	ir.ins[pc].to = len(ir.ins)
 }
 
-func (ir *encIR) addMap(vt *defs.Type, o opts.Options) int64 {
+func (ir *encIR) addMap(vt *defs.Type, o opts.Options, inList bool) int64 {
 	for i, existing := range ir.maps {
-		if existing.rt == vt.S && defsTypeEqual(existing.k, vt.K) && defsTypeEqual(existing.v, vt.V) {
+		if existing.inList == inList && existing.rt == vt.S && defsTypeEqual(existing.k, vt.K) && defsTypeEqual(existing.v, vt.V) {
 			return int64(i)
 		}
 	}
 	idx := len(ir.maps)
-	ir.maps = append(ir.maps, newMapDesc(vt, o))
+	md := newMapDesc(vt, o)
+	md.inList = inList
+	ir.maps = append(ir.maps, md)
 	return int64(idx)
 }
 
@@ -579,6 +588,7 @@ func compileEncoderIR(vt reflect.Type, o opts.Options) (*encIR, map[reflect.Type
 }
 
 type encCompiler struct {
+	listDepth int
 	o         opts.Options
 	activeBuf [8]reflect.Type
 	active    []reflect.Type
@@ -650,7 +660,7 @@ func (c *encCompiler) measure(sp int, vt *defs.Type, startpc int) {
 		c.ir.emit(encInstr{op: eSizeConst, iv: 4})
 		c.ir.emit(encInstr{op: eSizeDyn, iv: 1})
 	case defs.T_map:
-		c.ir.emit(encInstr{op: eMeasureMap, iv: c.ir.addMap(vt, c.o)})
+		c.ir.emit(encInstr{op: eMeasureMap, iv: c.ir.addMap(vt, c.o, c.listDepth > 0)})
 	case defs.T_list, defs.T_set:
 		c.measureSeq(sp, vt, startpc)
 	case defs.T_pointer:
@@ -669,19 +679,24 @@ func (c *encCompiler) measureSeq(sp int, vt *defs.Type, startpc int) {
 	et := vt.V
 	c.ir.emit(encInstr{op: eSizeConst, iv: 5})
 	if et.T == defs.T_map {
-		c.ir.emit(encInstr{op: eMapList, iv: c.ir.addMap(et, c.o)})
+		c.ir.emit(encInstr{op: eMapList, iv: c.ir.addMap(et, c.o, true)})
 		return
 	}
-	jNil := c.ir.emit(encInstr{op: eIfNil})
 	if nb := defs.GetSize(et.S); nb > 0 {
+		// A nil slice already has length zero. Optional fields are
+		// guarded separately by measureField.
 		c.ir.emit(encInstr{op: eSizeDyn, iv: int64(nb)})
-		c.ir.pin(jNil)
 		return
 	}
+	// The element type identifies the complete sequence loop to both
+	// analyzeFlatMeasure and the native encoder.
+	jNil := c.ir.emit(encInstr{op: eIfNil, uv: int32(et.T)})
 	jEmpty := c.ir.emit(encInstr{op: eListIfEmpty})
 	c.ir.emit(encInstr{op: eListBegin})
 	loop := len(c.ir.ins)
+	c.listDepth++
 	c.measureItem(sp, et, startpc)
+	c.listDepth--
 	c.ir.emit(encInstr{op: eListNext, iv: int64(et.S.Size()), to: loop})
 	c.ir.emit(encInstr{op: ePop})
 	c.ir.pin(jNil)
@@ -849,7 +864,7 @@ func (c *encCompiler) encode(sp int, vt *defs.Type, startpc int) {
 	case defs.T_string, defs.T_binary:
 		c.ir.emit(encInstr{op: eWriteStr})
 	case defs.T_map:
-		c.ir.emit(encInstr{op: eEncodeMap, iv: c.ir.addMap(vt, c.o)})
+		c.ir.emit(encInstr{op: eEncodeMap, iv: c.ir.addMap(vt, c.o, c.listDepth > 0)})
 	case defs.T_list:
 		c.encodeSeq(sp, vt, startpc, false)
 	case defs.T_set:
@@ -938,13 +953,15 @@ func (c *encCompiler) encodeSeq(sp int, vt *defs.Type, startpc int, isSet bool) 
 	c.ir.emit(encInstr{op: eWriteEnum}) // low 4 bytes of int64 len, big-endian
 	c.ir.emit(encInstr{op: eSeek, iv: -8})
 
-	jEmpty := c.ir.emit(encInstr{op: eListIfEmpty})
+	jEmpty := c.ir.emit(encInstr{op: eListIfEmpty, uv: int32(et.T)})
 	if et.T == defs.T_map {
-		c.ir.emit(encInstr{op: eMapList, iv: c.ir.addMap(et, c.o)})
+		c.ir.emit(encInstr{op: eMapList, iv: c.ir.addMap(et, c.o, true)})
 	} else {
 		c.ir.emit(encInstr{op: eListBegin})
 		loop := len(c.ir.ins)
+		c.listDepth++
 		c.encodeItem(sp, et, startpc)
+		c.listDepth--
 		c.ir.emit(encInstr{op: eListNext, iv: int64(et.S.Size()), to: loop})
 		c.ir.emit(encInstr{op: ePop})
 	}
@@ -1229,8 +1246,8 @@ func optimizeEncIR(ir *encIR) {
 	}
 }
 
-// analyzeFlatMeasure detects pure-linear measure regions (zero branches, stack ops, maps, or defers)
-// so EncodedSize can compute the exact Thrift wire size directly in Go without vm.Enter.
+// analyzeFlatMeasure recognizes unconditional sizes and complete loops
+// over string/binary headers. Other branches still require the VM.
 func analyzeFlatMeasure(ir *encIR) {
 	if len(ir.ins) < 3 || ir.ins[0].op != eIfHasBuf {
 		return
@@ -1245,8 +1262,19 @@ func analyzeFlatMeasure(ir *encIR) {
 	}
 	var off, base int64
 	var terms []flatSizeTerm
-	for _, in := range ir.ins[1 : encStart-1] {
+	var lists []payloadListTerm
+	for pc := 1; pc < encStart-1; pc++ {
+		in := ir.ins[pc]
 		switch in.op {
+		case eIfNil:
+			// Only the inner slice guard emitted by measureSeq carries a
+			// type. In particular, never skip an optional field guard.
+			tag := defs.Tag(in.uv)
+			if off < 0 || (tag != defs.T_string && tag != defs.T_binary) {
+				return
+			}
+			lists = append(lists, payloadListTerm{off: uintptr(off), binary: tag == defs.T_binary})
+			pc = in.to - 1
 		case eNop:
 		case eSizeConst:
 			base += in.iv
@@ -1267,6 +1295,7 @@ func analyzeFlatMeasure(ir *encIR) {
 	ir.flatMeasure = true
 	ir.flatBase = int(base)
 	ir.flatTerms = terms
+	ir.flatLists = lists
 }
 
 // --- Decoder IR ---
@@ -1309,7 +1338,7 @@ const (
 	dReqWideMark    // ctx.ReqBits[Uv] &= ^(1 << Iv)
 	dReqWideCheck   // if any ctx.ReqBits[0..Aux-1] != 0 -> ExitError(ErrMissingRequired, descIdx=Uv)
 	dReqMultiInit   // VM-Exit ExitReqBitmapInit(descIdx=Iv)
-	dReqMultiMark   // VM-Exit ExitReqBitmapMark(fieldID=Iv)
+	dReqMultiMark   // clear bit Iv of word Uv in the current external mask
 	dReqMultiCheck  // VM-Exit ExitReqBitmapChk(descIdx=Iv)
 	dDecodeMap      // VM-Exit ExitDecodeMap(descIdx=Iv)
 	dDecodeDefer    // VM-Exit ExitDecodeDefer(descIdx=Iv)
@@ -1648,23 +1677,22 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 			structType: vt.S,
 			reqIDs:     reqIDs,
 		})
+		// Map sparse field IDs to dense bit positions once. Even the
+		// largest valid Thrift struct needs at most 1024 words.
+		reqBitIdx = make(map[uint16]int, len(reqIDs))
+		for bit, id := range reqIDs {
+			reqBitIdx[id] = bit
+		}
 		if inlineReq {
-			reqBitIdx = make(map[uint16]int, len(reqIDs))
-			var mask uint64
-			for k, id := range reqIDs {
-				reqBitIdx[id] = k
-				mask |= uint64(1) << k
-			}
+			mask := ^uint64(0) >> uint(64-len(reqIDs))
 			c.ir.emit(decInstr{op: dReqInlineInit, iv: int64(mask)})
 		} else if wideReq {
-			reqBitIdx = make(map[uint16]int, len(reqIDs))
-			var masks [4]uint64
-			for k, id := range reqIDs {
-				reqBitIdx[id] = k
-				masks[k/64] |= uint64(1) << (k % 64)
-			}
 			for w := int32(0); w < wideWords; w++ {
-				c.ir.emit(decInstr{op: dReqWideInit, uv: w, iv: int64(masks[w])})
+				mask := ^uint64(0)
+				if w == wideWords-1 {
+					mask >>= uint(int(wideWords)*64 - len(reqIDs))
+				}
+				c.ir.emit(decInstr{op: dReqWideInit, uv: w, iv: int64(mask)})
 			}
 		} else {
 			c.ir.emit(decInstr{op: dReqMultiInit, iv: int64(reqDescIdx)})
@@ -1672,14 +1700,16 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 	}
 
 	emitReqMark := func(id uint16) {
+		bit := reqBitIdx[id]
 		if inlineReq {
-			c.ir.emit(decInstr{op: dReqInlineMark, iv: int64(reqBitIdx[id])})
-		} else if wideReq {
-			bit := reqBitIdx[id]
-			c.ir.emit(decInstr{op: dReqWideMark, uv: int32(bit / 64), iv: int64(bit % 64)})
-		} else {
-			c.ir.emit(decInstr{op: dReqMultiMark, iv: int64(id)})
+			c.ir.emit(decInstr{op: dReqInlineMark, iv: int64(bit)})
+			return
 		}
+		op := dReqMultiMark
+		if wideReq {
+			op = dReqWideMark
+		}
+		c.ir.emit(decInstr{op: op, uv: int32(bit / 64), iv: int64(bit % 64)})
 	}
 	emitReqCheck := func() {
 		if len(reqIDs) == 0 {
@@ -1728,13 +1758,13 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 	}
 
 	// A full ordered frame proves presence of every required field. Keep
-	// defaults, nocopy, containers and multi-string layouts on the VM.
-	if rootStruct && c.ir.topInit == nil && len(fvs) >= 2 && len(fvs) <= 32 {
+	// defaults, nocopy, containers and multi-payload layouts on the VM.
+	if rootStruct && c.ir.topInit == nil && len(fvs) <= 32 {
 		c.ir.leafFields = fvs
-		hasString := false
+		hasPayload := false
 		for _, fv := range fvs {
-			if fv.Type.T == defs.T_string && !hasString && fv.Opts&defs.NoCopy == 0 {
-				hasString = true
+			if (fv.Type.T == defs.T_string || fv.Type.T == defs.T_binary) && !hasPayload && fv.Opts&defs.NoCopy == 0 {
+				hasPayload = true
 			} else if _, _, ok := scalarInfo(fv.Type.T); !ok {
 				c.ir.leafFields = nil
 				break

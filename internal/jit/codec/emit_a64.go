@@ -1597,12 +1597,12 @@ func (g *decGenA64) emitInstr(in decInstr) {
 		g.a.bind(lRes)
 		g.emitLoadCtx()
 	case dReqMultiMark:
-		g.a.movImm(aX1, uint64(in.iv))
-		g.a.str(aX1, d64CTX, vm.DecOffArg0)
-		lRes := g.a.newLabel()
-		g.emitVMExit(vm.ExitReqBitmapMark, lRes)
-		g.a.bind(lRes)
-		g.emitLoadCtx()
+		off := uint32(in.uv) * 8
+		g.a.ldr(aX3, d64CTX, vm.DecOffReqPtr)
+		g.a.ldr(aX1, aX3, off)
+		g.a.movImm(aX2, uint64(1)<<uint(in.iv))
+		g.a.bicReg(aX1, aX1, aX2)
+		g.a.str(aX1, aX3, off)
 	case dReqMultiCheck:
 		g.a.movImm(aX1, uint64(in.iv))
 		g.a.str(aX1, d64CTX, vm.DecOffArg0)

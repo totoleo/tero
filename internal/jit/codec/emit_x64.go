@@ -39,6 +39,7 @@ func xSib(base, idx x86_64.Register64, scale uint8, disp int32) *x86_64.MemoryOp
 
 var (
 	x64HasSSSE3    = vm.HasSSSE3()
+	x64HasFSRM     = vm.HasFSRM()
 	x64BswapMask64 = [16]byte{7, 6, 5, 4, 3, 2, 1, 0, 15, 14, 13, 12, 11, 10, 9, 8}
 	x64BswapMask32 = [16]byte{3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12}
 	x64BswapMask16 = [16]byte{1, 0, 3, 2, 5, 4, 7, 6, 9, 8, 11, 10, 13, 12, 15, 14}
@@ -464,6 +465,82 @@ func (g *encGenX64) emitLoadEncStackBase(dst x86_64.Register64) {
 	p.Link(lHave)
 }
 
+// Emit a direct loop for a complete string or binary sequence when
+// it fits in the remaining loop budget. R10 and R11 retain the cursor
+// and count across copies. The regular loop still handles VM exits
+// for scheduling and NocopyWriter callbacks.
+func (g *encGenX64) emitPayloadLoop(in encInstr) {
+	p := g.p
+	slow := g.newLabel("plslow")
+	done := g.lbl[in.to]
+	stride := int64(16)
+	if defs.Tag(in.uv) == defs.T_binary {
+		stride = 24
+	}
+	p.MOVQ(xPtr(x86_64.R8, 8), x86_64.R11)
+	p.TESTQ(x86_64.R11, x86_64.R11)
+	p.JZ(done)
+	p.CMPQ(xPtr(x86_64.R15, vm.EncOffLoopBudget), x86_64.R11)
+	p.JAE(slow)
+	if in.op == eListIfEmpty {
+		p.CMPQ(int64(0), xPtr(x86_64.R15, vm.EncOffHasNoCopy))
+		p.JNE(slow)
+	}
+	p.MOVQ(xPtr(x86_64.R8, 0), x86_64.R10)
+	p.SUBQ(x86_64.R11, xPtr(x86_64.R15, vm.EncOffLoopBudget))
+	if in.op == eIfNil {
+		// Measurement only needs each length and its four-byte prefix.
+		loop := g.newLabel("plsize")
+		p.LEAQ(xSib(x86_64.RBX, x86_64.R11, 4, 0), x86_64.RBX)
+		p.Link(loop)
+		p.ADDQ(xPtr(x86_64.R10, 8), x86_64.RBX)
+		p.ADDQ(stride, x86_64.R10)
+		p.SUBQ(int64(1), x86_64.R11)
+		p.JNZ(loop)
+		p.JMP(done)
+	} else {
+		if x64HasFSRM {
+			// Different initial lengths favor a copy without size
+			// branches. Neither path assumes anything about later items.
+			regular := g.newLabel("plregular")
+			p.CMPQ(int64(2), x86_64.R11)
+			p.JB(regular)
+			p.MOVQ(xPtr(x86_64.R10, 8), x86_64.RAX)
+			p.CMPQ(xPtr(x86_64.R10, int32(stride+8)), x86_64.RAX)
+			p.JE(regular)
+			g.emitPayloadWriteLoop(stride, done, true)
+			p.Link(regular)
+		}
+		g.emitPayloadWriteLoop(stride, done, false)
+	}
+	p.Link(slow)
+}
+
+func (g *encGenX64) emitPayloadWriteLoop(stride int64, done *x86_64.Label, rep bool) {
+	p := g.p
+	loop := g.newLabel("plwrite")
+	p.Link(loop)
+	p.MOVQ(xPtr(x86_64.R10, 8), x86_64.RCX)
+	p.MOVQ(xPtr(x86_64.R10, 0), x86_64.RSI)
+	p.LEAQ(xSib(x86_64.RBX, x86_64.RCX, 1, 4), x86_64.RDX)
+	p.CMPQ(x86_64.R13, x86_64.RDX)
+	p.JA(g.lNoMem)
+	p.LEAQ(xSib(x86_64.R12, x86_64.RBX, 1, 4), x86_64.RDI)
+	p.MOVL(x86_64.ECX, x86_64.EAX)
+	p.BSWAPL(x86_64.EAX)
+	p.MOVL(x86_64.EAX, xPtr(x86_64.RDI, -4))
+	p.MOVQ(x86_64.RDX, x86_64.RBX)
+	if rep {
+		p.Data([]byte{0xf3, 0xa4}) // REP MOVSB
+	} else {
+		emitFastCopyX64(p, g.newLabel)
+	}
+	p.ADDQ(stride, x86_64.R10)
+	p.SUBQ(int64(1), x86_64.R11)
+	p.JNZ(loop)
+	p.JMP(done)
+}
+
 func (g *encGenX64) emitInstr(in encInstr) {
 	p := g.p
 	switch in.op {
@@ -762,6 +839,9 @@ func (g *encGenX64) emitInstr(in encInstr) {
 		g.wpOff = 0
 	case eIfNil:
 		g.flushAll()
+		if in.uv == int32(defs.T_string) || in.uv == int32(defs.T_binary) {
+			g.emitPayloadLoop(in)
+		}
 		p.CMPQ(int64(0), xPtr(x86_64.R8, 0))
 		p.JE(g.lbl[in.to])
 	case eIfEqImm:
@@ -810,6 +890,9 @@ func (g *encGenX64) emitInstr(in encInstr) {
 		p.Link(lNot)
 	case eListIfEmpty:
 		g.flushAll()
+		if in.uv == int32(defs.T_string) || in.uv == int32(defs.T_binary) {
+			g.emitPayloadLoop(in)
+		}
 		p.CMPQ(int64(0), xPtr(x86_64.R8, 8))
 		p.JE(g.lbl[in.to])
 	case eListBegin:
@@ -1126,7 +1209,8 @@ func emitDecodeLeafAMD64(fields []defs.Field) ([]byte, decodeLeaf) {
 		p.CMPL(header, x86_64.EAX)
 		p.JNE(miss)
 		off += 3
-		if f.Type.T == defs.T_string {
+		if f.Type.T == defs.T_string || f.Type.T == defs.T_binary {
+			leaf.binary = f.Type.T == defs.T_binary
 			leaf.lenOff = int(off)
 			leaf.fieldOff = uintptr(f.F)
 			p.ADDQ(xPtr(x86_64.RDI, 16), x86_64.R12)
@@ -1144,7 +1228,7 @@ func emitDecodeLeafAMD64(fields []defs.Field) ([]byte, decodeLeaf) {
 	off = 0
 	for _, f := range fields {
 		off += 3
-		if f.Type.T == defs.T_string {
+		if f.Type.T == defs.T_string || f.Type.T == defs.T_binary {
 			p.ADDQ(xPtr(x86_64.RDI, 16), x86_64.R12)
 			off += 4
 			continue
@@ -1912,11 +1996,9 @@ func (g *decGenX64) emitInstr(in decInstr) {
 		p.Link(lRes)
 		g.emitLoadCtx()
 	case dReqMultiMark:
-		lRes := g.newLabel("rmmres")
-		p.MOVQ(in.iv, xPtr(x86_64.R15, vm.DecOffArg0))
-		g.emitVMExit(vm.ExitReqBitmapMark, lRes)
-		p.Link(lRes)
-		g.emitLoadCtx()
+		p.MOVQ(xPtr(x86_64.R15, vm.DecOffReqPtr), x86_64.RDX)
+		p.MOVQ(^(uint64(1) << uint(in.iv)), x86_64.RAX)
+		p.ANDQ(x86_64.RAX, xPtr(x86_64.RDX, in.uv*8))
 	case dReqMultiCheck:
 		lRes := g.newLabel("rmcres")
 		p.MOVQ(in.iv, xPtr(x86_64.R15, vm.DecOffArg0))

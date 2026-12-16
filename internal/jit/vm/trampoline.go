@@ -45,7 +45,6 @@ const (
 	ExitSkipStruct    = 26
 	ExitInitDefault   = 27
 	ExitReqBitmapInit = 28
-	ExitReqBitmapMark = 29
 	ExitReqBitmapChk  = 30
 	ExitFlushStrSlab  = 31
 	ExitAllocLargeStr = 32
@@ -77,3 +76,6 @@ func Enter(entryPC uintptr, ctx unsafe.Pointer) int
 // HasSSSE3 reports whether the host CPU supports SSSE3 (AMD64 PSHUFB).
 // Always returns false on non-AMD64 architectures.
 func HasSSSE3() bool
+
+// HasFSRM reports x86 support for fast short REP MOVSB.
+func HasFSRM() bool
