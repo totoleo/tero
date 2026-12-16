@@ -47,6 +47,7 @@ var (
 )
 
 type encProg struct {
+	leafPC      uintptr
 	entryPC     uintptr
 	vt          reflect.Type
 	isPtr       bool
@@ -77,6 +78,39 @@ func isDirectIface(t reflect.Type) bool {
 	}
 }
 
+func loadEncoder(ir *encIR, vt reflect.Type, o opts.Options) (*encProg, error) {
+	code, err := emitEncoderNative(ir)
+	if err != nil {
+		return nil, err
+	}
+	mainSize := len(code)
+	if runtime.GOARCH == "amd64" && vt.Kind() == reflect.Struct {
+		code = append(code, emitLeafEncoderAMD64(ir)...)
+	}
+	pc, err := mem.Load(code)
+	if err != nil {
+		return nil, err
+	}
+	var leafPC uintptr
+	if len(code) != mainSize {
+		leafPC = pc + uintptr(mainSize)
+	}
+	atomic.AddUint64(&EncTypeCount, 1)
+	return &encProg{
+		entryPC:     pc,
+		leafPC:      leafPC,
+		vt:          vt,
+		directIface: isDirectIface(vt),
+		flatMeasure: ir.flatMeasure,
+		flatBase:    ir.flatBase,
+		flatTerms:   ir.flatTerms,
+		maps:        ir.maps,
+		defers:      ir.defers,
+		strLit:      ir.strLit,
+		opts:        o,
+	}, nil
+}
+
 func resolveEncoder(key uintptr, vt reflect.Type, o opts.Options) (*encProg, error) {
 	if p, ok := encCache.get(key); ok {
 		return p, nil
@@ -102,27 +136,7 @@ func resolveEncoder(key uintptr, vt reflect.Type, o opts.Options) (*encProg, err
 		if err != nil {
 			return nil, err
 		}
-		code, err := emitEncoderNative(ir)
-		if err != nil {
-			return nil, err
-		}
-		pc, err := mem.Load(code)
-		if err != nil {
-			return nil, err
-		}
-		atomic.AddUint64(&EncTypeCount, 1)
-		return &encProg{
-			entryPC:     pc,
-			vt:          vt,
-			directIface: isDirectIface(vt),
-			flatMeasure: ir.flatMeasure,
-			flatBase:    ir.flatBase,
-			flatTerms:   ir.flatTerms,
-			maps:        ir.maps,
-			defers:      ir.defers,
-			strLit:      ir.strLit,
-			opts:        o,
-		}, nil
+		return loadEncoder(ir, vt, o)
 	})
 	return p, err
 }
@@ -140,27 +154,7 @@ func PretouchEncoder(vt reflect.Type, o opts.Options) (map[reflect.Type]struct{}
 			return nil, err
 		}
 		defers = d
-		code, err := emitEncoderNative(ir)
-		if err != nil {
-			return nil, err
-		}
-		pc, err := mem.Load(code)
-		if err != nil {
-			return nil, err
-		}
-		atomic.AddUint64(&EncTypeCount, 1)
-		return &encProg{
-			entryPC:     pc,
-			vt:          vt,
-			directIface: isDirectIface(vt),
-			flatMeasure: ir.flatMeasure,
-			flatBase:    ir.flatBase,
-			flatTerms:   ir.flatTerms,
-			maps:        ir.maps,
-			defers:      ir.defers,
-			strLit:      ir.strLit,
-			opts:        o,
-		}, nil
+		return loadEncoder(ir, vt, o)
 	})
 	return defers, err
 }
@@ -259,6 +253,17 @@ func EncodeObject(buf []byte, w thrift.NocopyWriter, val interface{}) (int, erro
 		defer runtime.KeepAlive(slot)
 	} else {
 		wp = uintptr(data)
+	}
+
+	if prog.leafPC != 0 && len(buf) >= prog.flatBase && !prog.directIface {
+		if len(prog.flatTerms) == 0 {
+			return prog.writeScalars(buf, data), nil
+		}
+		if w == nil {
+			if n := prog.writePayload(buf, data); n != 0 {
+				return n, nil
+			}
+		}
 	}
 
 	n, err := runEncode(prog, buf, w, wp)
@@ -483,6 +488,21 @@ func runEncode(prog *encProg, buf []byte, w thrift.NocopyWriter, wp uintptr) (in
 			}
 			ctx.Pos += int64(n)
 			pc = prog.entryPC + uintptr(ctx.ResumeOff)
+		case vm.ExitMapList:
+			md := prog.maps[ctx.Arg0]
+			maps := *(*[]unsafe.Pointer)(jitPtr(ctx.WP))
+			var n int
+			var err error
+			if ctx.BufPtr == 0 {
+				n, err = measureMapList(md, maps)
+			} else {
+				n, err = encodeMapList(md, buf[ctx.Pos:], w, maps)
+			}
+			ctx.Pos += int64(n)
+			if err != nil {
+				return int(ctx.Pos), err
+			}
+			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 		case vm.ExitMeasureMap:
 			md := prog.maps[ctx.Arg0]
 			sz, err := measureMap(md, jitPtr(ctx.WP))
@@ -525,8 +545,84 @@ var zeroByte byte
 
 // --- SwissMap-Native Map Measure & Encode (zero go:linkname) ---
 
+// A map occupies one GC-scanned word. Report only complete elements
+// on failure, matching the per-element VM exit's cursor.
+func measureMapList(md *mapDesc, maps []unsafe.Pointer) (int, error) {
+	size := 0
+	for _, m := range maps {
+		n, err := measureMapRaw(md, m)
+		if err != nil {
+			return size, err
+		}
+		size += n
+	}
+	return size, nil
+}
+
+func encodeMapList(md *mapDesc, buf []byte, w thrift.NocopyWriter, maps []unsafe.Pointer) (int, error) {
+	pos := 0
+	for _, m := range maps {
+		n, err := encodeMapRaw(md, buf[pos:], w, m)
+		if err != nil {
+			return pos, err
+		}
+		pos += n
+	}
+	return pos, nil
+}
+
 func measureMap(md *mapDesc, mapPtr unsafe.Pointer) (int, error) {
 	return measureMapRaw(md, *(*unsafe.Pointer)(mapPtr))
+}
+
+// Fixed frames only need two pointers and no dynamic length check.
+func (prog *encProg) writeScalars(buf []byte, p unsafe.Pointer) int {
+	args := [2]unsafe.Pointer{unsafe.Pointer(unsafe.SliceData(buf)), p}
+	vm.Enter(prog.leafPC, unsafe.Pointer(&args))
+	return prog.flatBase
+}
+
+// Caller checks flatBase. Return zero to retry the VM when the payload
+// exceeds the remaining space. A complete frame always includes STOP.
+func (prog *encProg) writePayload(buf []byte, p unsafe.Pointer) int {
+	size := *(*int)(unsafe.Add(p, prog.flatTerms[0].lenOff))
+	if uint(size) > uint(len(buf)-prog.flatBase) {
+		return 0
+	}
+	args := struct {
+		out, src unsafe.Pointer
+		size     int
+	}{unsafe.Pointer(unsafe.SliceData(buf)), p, size}
+	vm.Enter(prog.leafPC, unsafe.Pointer(&args))
+	return prog.flatBase + size
+}
+
+func encodeMapStruct(prog *encProg, buf []byte, w thrift.NocopyWriter, p unsafe.Pointer) (int, error) {
+	if prog.leafPC != 0 && len(buf) >= prog.flatBase {
+		if len(prog.flatTerms) == 0 {
+			return prog.writeScalars(buf, p), nil
+		}
+		if w == nil {
+			if n := prog.writePayload(buf, p); n != 0 {
+				return n, nil
+			}
+		}
+	}
+	return runEncode(prog, buf, w, uintptr(p))
+}
+
+// measureMapStruct receives a non-nil pointer to a map key, value, or
+// sequence element. Flat child programs can be measured without entering
+// the VM. The caller handles nil struct pointers as a single STOP byte.
+func measureMapStruct(prog *encProg, p unsafe.Pointer) (int, error) {
+	if !prog.flatMeasure {
+		return runEncode(prog, nil, nil, uintptr(p))
+	}
+	sz := prog.flatBase
+	for _, term := range prog.flatTerms {
+		sz += int(*(*int64)(unsafe.Add(p, term.lenOff))) * term.mult
+	}
+	return sz, nil
 }
 
 func measureMapRaw(md *mapDesc, rawMap unsafe.Pointer) (int, error) {
@@ -621,6 +717,9 @@ func measureMapRaw(md *mapDesc, rawMap unsafe.Pointer) (int, error) {
 			sz += 4 + len(v)
 		}
 		return sz, nil
+	case mapFastI16I16:
+		m := *(*map[int16]int16)(mapPtr)
+		return 6 + len(m)*4, nil
 	case mapFastI32I32:
 		m := *(*map[int32]int32)(mapPtr)
 		return 6 + len(m)*8, nil
@@ -756,7 +855,7 @@ func measureMapRaw(md *mapDesc, rawMap unsafe.Pointer) (int, error) {
 				sz++
 				continue
 			}
-			n, err := runEncode(vProg, nil, nil, uintptr(v))
+			n, err := measureMapStruct(vProg, v)
 			if err != nil {
 				return sz, err
 			}
@@ -788,7 +887,7 @@ func measureMapRaw(md *mapDesc, rawMap unsafe.Pointer) (int, error) {
 				sz++
 				continue
 			}
-			n, err := runEncode(vProg, nil, nil, uintptr(v))
+			n, err := measureMapStruct(vProg, v)
 			if err != nil {
 				return sz, err
 			}
@@ -821,7 +920,7 @@ func measureMapRaw(md *mapDesc, rawMap unsafe.Pointer) (int, error) {
 				sz++
 				continue
 			}
-			n, err := runEncode(vProg, nil, nil, uintptr(v))
+			n, err := measureMapStruct(vProg, v)
 			if err != nil {
 				return sz, err
 			}
@@ -848,7 +947,7 @@ func measureMapRaw(md *mapDesc, rawMap unsafe.Pointer) (int, error) {
 					sz++
 					continue
 				}
-				n, err := runEncode(vProg, nil, nil, uintptr(ep))
+				n, err := measureMapStruct(vProg, ep)
 				if err != nil {
 					return sz, err
 				}
@@ -873,7 +972,7 @@ func measureMapRaw(md *mapDesc, rawMap unsafe.Pointer) (int, error) {
 					sz++
 					continue
 				}
-				n, err := runEncode(vProg, nil, nil, uintptr(ep))
+				n, err := measureMapStruct(vProg, ep)
 				if err != nil {
 					return sz, err
 				}
@@ -896,7 +995,7 @@ func measureMapRaw(md *mapDesc, rawMap unsafe.Pointer) (int, error) {
 				if k == nil {
 					sz++
 				} else {
-					kn, err := runEncode(kProg, nil, nil, uintptr(k))
+					kn, err := measureMapStruct(kProg, k)
 					if err != nil {
 						return sz, err
 					}
@@ -918,7 +1017,7 @@ func measureMapRaw(md *mapDesc, rawMap unsafe.Pointer) (int, error) {
 			if k == nil {
 				sz++
 			} else {
-				kn, err := runEncode(kProg, nil, nil, uintptr(k))
+				kn, err := measureMapStruct(kProg, k)
 				if err != nil {
 					return sz, err
 				}
@@ -927,7 +1026,7 @@ func measureMapRaw(md *mapDesc, rawMap unsafe.Pointer) (int, error) {
 			if v == nil {
 				sz++
 			} else {
-				vn, err := runEncode(vProg, nil, nil, uintptr(v))
+				vn, err := measureMapStruct(vProg, v)
 				if err != nil {
 					return sz, err
 				}
@@ -1049,7 +1148,7 @@ func measureElem(t *defs.Type, subMap *mapDesc, cached *encProg, p unsafe.Pointe
 				return 0, err
 			}
 		}
-		return runEncode(prog, nil, nil, uintptr(ptr))
+		return measureMapStruct(prog, ptr)
 	case defs.T_map:
 		if subMap == nil {
 			subMap = newMapDesc(t, o)
@@ -1068,11 +1167,15 @@ func measureElem(t *defs.Type, subMap *mapDesc, cached *encProg, p unsafe.Pointe
 		if elemSz := fixedWireSize[t.V.Tag()]; elemSz > 0 {
 			return 5 + sh.len*elemSz, nil
 		}
+		if t.V.T == defs.T_map && subMap != nil {
+			n, err := measureMapList(subMap, *(*[]unsafe.Pointer)(p))
+			return 5 + n, err
+		}
 		sz := 5
 		stride := t.V.S.Size()
 		for i := 0; i < sh.len; i++ {
 			ep := unsafe.Add(sh.data, uintptr(i)*stride)
-			n, err := measureElem(t.V, nil, nil, ep, o)
+			n, err := measureElem(t.V, subMap, nil, ep, o)
 			if err != nil {
 				return sz, err
 			}
@@ -1088,7 +1191,7 @@ func measureElem(t *defs.Type, subMap *mapDesc, cached *encProg, p unsafe.Pointe
 				return 0, err
 			}
 		}
-		return runEncode(prog, nil, nil, uintptr(p))
+		return measureMapStruct(prog, p)
 	}
 }
 
@@ -1410,6 +1513,19 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 			binary.BigEndian.PutUint32(buf[pos:], uint32(len(v)))
 			pos += 4
 			pos += copy(buf[pos:], v)
+		}
+		return pos, nil
+	case mapFastI16I16:
+		m := *(*map[int16]int16)(mapPtr)
+		binary.BigEndian.PutUint32(buf[2:], uint32(len(m)))
+		pos := 6
+		if pos+len(m)*4 > len(buf) {
+			return pos, errNoMem
+		}
+		for k, v := range m {
+			binary.BigEndian.PutUint16(buf[pos:], uint16(k))
+			binary.BigEndian.PutUint16(buf[pos+2:], uint16(v))
+			pos += 4
 		}
 		return pos, nil
 	case mapFastI32I32:
@@ -1743,7 +1859,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 				pos++
 				continue
 			}
-			n, err := runEncode(vProg, buf[pos:], w, uintptr(v))
+			n, err := encodeMapStruct(vProg, buf[pos:], w, v)
 			if err != nil {
 				return pos + n, err
 			}
@@ -1790,7 +1906,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 				pos++
 				continue
 			}
-			n, err := runEncode(vProg, buf[pos:], w, uintptr(v))
+			n, err := encodeMapStruct(vProg, buf[pos:], w, v)
 			if err != nil {
 				return pos + n, err
 			}
@@ -1839,7 +1955,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 				pos++
 				continue
 			}
-			n, err := runEncode(vProg, buf[pos:], w, uintptr(v))
+			n, err := encodeMapStruct(vProg, buf[pos:], w, v)
 			if err != nil {
 				return pos + n, err
 			}
@@ -1883,7 +1999,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 					pos++
 					continue
 				}
-				n, err := runEncode(vProg, buf[pos:], w, uintptr(ep))
+				n, err := encodeMapStruct(vProg, buf[pos:], w, ep)
 				if err != nil {
 					return pos + n, err
 				}
@@ -1921,7 +2037,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 					pos++
 					continue
 				}
-				n, err := runEncode(vProg, buf[pos:], w, uintptr(ep))
+				n, err := encodeMapStruct(vProg, buf[pos:], w, ep)
 				if err != nil {
 					return pos + n, err
 				}
@@ -1949,7 +2065,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 					buf[pos] = 0
 					pos++
 				} else {
-					kn, err := runEncode(kProg, buf[pos:], w, uintptr(k))
+					kn, err := encodeMapStruct(kProg, buf[pos:], w, k)
 					if err != nil {
 						return pos + kn, err
 					}
@@ -1975,7 +2091,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 				buf[pos] = 0
 				pos++
 			} else {
-				kn, err := runEncode(kProg, buf[pos:], w, uintptr(k))
+				kn, err := encodeMapStruct(kProg, buf[pos:], w, k)
 				if err != nil {
 					return pos + kn, err
 				}
@@ -1988,7 +2104,7 @@ func encodeMapRaw(md *mapDesc, buf []byte, w thrift.NocopyWriter, rawMap unsafe.
 				buf[pos] = 0
 				pos++
 			} else {
-				vn, err := runEncode(vProg, buf[pos:], w, uintptr(v))
+				vn, err := encodeMapStruct(vProg, buf[pos:], w, v)
 				if err != nil {
 					return pos + vn, err
 				}
@@ -2116,7 +2232,7 @@ func encodeElem(t *defs.Type, subMap *mapDesc, cached *encProg, buf []byte, w th
 				return 0, err
 			}
 		}
-		return runEncode(prog, buf, w, uintptr(ptr))
+		return encodeMapStruct(prog, buf, w, ptr)
 	case defs.T_map:
 		if subMap == nil {
 			subMap = newMapDesc(t, o)
@@ -2143,10 +2259,14 @@ func encodeElem(t *defs.Type, subMap *mapDesc, cached *encProg, buf []byte, w th
 			}
 		}
 		pos := 5
+		if t.V.T == defs.T_map && subMap != nil {
+			n, err := encodeMapList(subMap, buf[pos:], w, *(*[]unsafe.Pointer)(p))
+			return pos + n, err
+		}
 		stride := t.V.S.Size()
 		for i := 0; i < sh.len; i++ {
 			ep := unsafe.Add(sh.data, uintptr(i)*stride)
-			n, err := encodeElem(t.V, nil, nil, buf[pos:], w, ep, o)
+			n, err := encodeElem(t.V, subMap, nil, buf[pos:], w, ep, o)
 			if err != nil {
 				return pos, err
 			}
@@ -2162,6 +2282,6 @@ func encodeElem(t *defs.Type, subMap *mapDesc, cached *encProg, buf []byte, w th
 				return 0, err
 			}
 		}
-		return runEncode(prog, buf, w, uintptr(p))
+		return encodeMapStruct(prog, buf, w, p)
 	}
 }

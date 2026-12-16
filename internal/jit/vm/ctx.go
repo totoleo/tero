@@ -22,6 +22,7 @@ const (
 	EncInlineStackCap = 8
 	DecInlineStackCap = 8
 	InlineWriteCap    = 32
+	DecArenaCap       = 4
 )
 
 // SrcFlag values for PtrWrite.
@@ -32,6 +33,7 @@ const (
 	SrcZeroSlice    uint32 = 3 // zerobase pointer for non-nil empty []byte{}
 	SrcStrSlot      uint32 = 4 // (slotIdx<<8)|SrcStrSlot: *string slot in slab.strBuf pointing to slabBase+SrcOff
 	SrcStrSlotEmpty uint32 = 5 // (slotIdx<<8)|SrcStrSlotEmpty: *string slot in slab.strBuf pointing to nil ("")
+	SrcArena        uint32 = 6 // unsafe.Add(objs[SrcFlag>>8], SrcOff)
 )
 
 // EncFrame is a non-recursive state stack slot for Encoder JIT.
@@ -108,6 +110,8 @@ type DecodeCtx struct {
 	ReqBits      [4]uint64
 	InlineStack  [DecInlineStackCap]DecFrame
 	InlineWrites [InlineWriteCap]PtrWrite
+	ArenaBase    [DecArenaCap]uintptr // rooted at objs[1:1+n]
+	ArenaUsed    uint32
 }
 
 // Fixed byte offsets used by ARM64 and AMD64 JIT codegen.
@@ -172,6 +176,8 @@ const (
 	DecOffReqBits      = 192
 	DecOffInlineStack  = 224
 	DecOffInlineWrites = DecOffInlineStack + DecInlineStackCap*DecFrameSize
+	DecOffArenaBase    = DecOffInlineWrites + InlineWriteCap*PtrWriteSize
+	DecOffArenaUsed    = DecOffArenaBase + 8*DecArenaCap
 )
 
 func init() {
@@ -247,5 +253,7 @@ func init() {
 	mustEq("DecodeCtx.StrSlabCap", unsafe.Offsetof(dc.StrSlabCap), DecOffStrSlabCap)
 	mustEq("DecodeCtx.ReqBits", unsafe.Offsetof(dc.ReqBits), DecOffReqBits)
 	mustEq("DecodeCtx.InlineStack", unsafe.Offsetof(dc.InlineStack), DecOffInlineStack)
+	mustEq("DecodeCtx.ArenaBase", unsafe.Offsetof(dc.ArenaBase), DecOffArenaBase)
+	mustEq("DecodeCtx.ArenaUsed", unsafe.Offsetof(dc.ArenaUsed), DecOffArenaUsed)
 	mustEq("DecodeCtx.InlineWrites", unsafe.Offsetof(dc.InlineWrites), DecOffInlineWrites)
 }

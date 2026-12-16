@@ -70,6 +70,7 @@ const (
 	mapFastI64ListPtr
 	mapFastStrListPtr
 	mapFastPtrPtr
+	mapFastI16I16
 )
 
 type mapScratch struct {
@@ -153,23 +154,17 @@ func (md *mapDesc) getScratch() *mapScratch {
 func (md *mapDesc) putScratch(s *mapScratch) {
 	// Clear references before pooling so GC doesn't retain user objects or maps.
 	s.iter.Reset(reflect.Value{})
-	*(*unsafe.Pointer)(s.mp) = nil
-	if !md.k.IsSimpleType() {
-		s.kv.SetZero()
-	}
-	if !md.v.IsSimpleType() {
-		s.vv.SetZero()
-	}
-	md.scratchPool.Put(s)
+	md.putDecScratch(s)
 }
 
 func (md *mapDesc) putDecScratch(s *mapScratch) {
-	// Decode never uses s.iter; skip s.iter.Reset(reflect.Value{}) overhead.
+	// Fixed-width scalars are pointer-free. Strings are simple types too,
+	// but keeping one in a cached scratch slot can retain a whole slab.
 	*(*unsafe.Pointer)(s.mp) = nil
-	if !md.k.IsSimpleType() {
+	if md.kFixed == 0 {
 		s.kv.SetZero()
 	}
-	if !md.v.IsSimpleType() {
+	if md.vFixed == 0 {
 		s.vv.SetZero()
 	}
 	md.scratchPool.Put(s)
@@ -200,11 +195,17 @@ func defsTypeEqual(a, b *defs.Type) bool {
 }
 
 func newMapDesc(vt *defs.Type, o opts.Options) *mapDesc {
+	// The parser frees its type tree after compilation. Own one immutable
+	// copy per plan and let nested descriptors reference its subtrees.
+	return buildMapDesc(cloneDefsType(vt), o)
+}
+
+func buildMapDesc(vt *defs.Type, o opts.Options) *mapDesc {
 	md := &mapDesc{
 		rt:     vt.S,
 		rtKey:  rtypeKey(vt.S),
-		k:      cloneDefsType(vt.K),
-		v:      cloneDefsType(vt.V),
+		k:      vt.K,
+		v:      vt.V,
 		kTag:   vt.K.Tag(),
 		vTag:   vt.V.Tag(),
 		kFixed: fixedWireSize[vt.K.Tag()],
@@ -307,6 +308,8 @@ func newMapDesc(vt *defs.Type, o opts.Options) *mapDesc {
 			md.fast = mapFastI32Bin
 		case kIsI32 && vElemUnnamed && v.V.T == defs.T_string:
 			md.fast = mapFastI32ListStr
+		case !kNamed && k.T == defs.T_i16 && k.S.Kind() == reflect.Int16 && vIsI16:
+			md.fast = mapFastI16I16
 		case !kNamed && k.T == defs.T_i16 && vIsStr:
 			md.fast = mapFastI16Str
 		case !kNamed && k.T == defs.T_i8 && vIsStr:
@@ -316,13 +319,20 @@ func newMapDesc(vt *defs.Type, o opts.Options) *mapDesc {
 		}
 	}
 	if md.k.T == defs.T_map {
-		md.kMapDesc = newMapDesc(md.k, o)
+		md.kMapDesc = buildMapDesc(md.k, o)
 	} else if md.k.T == defs.T_pointer && md.k.V.T == defs.T_struct {
 		md.kBacking = &smallArrCache{elem: md.k.V.S, slice: reflect.SliceOf(md.k.V.S)}
 		md.kStructKey = rtypeKey(md.k.V.S)
 	}
-	if md.v.T == defs.T_map {
-		md.vMapDesc = newMapDesc(md.v, o)
+	// Lists and sets have a single element type. Keep the first nested map
+	// descriptor on this edge, even when sequences separate the two maps.
+	// The descriptor retains the full Thrift type, including set vs list.
+	value := md.v
+	for value.T == defs.T_list || value.T == defs.T_set {
+		value = value.V
+	}
+	if value.T == defs.T_map {
+		md.vMapDesc = buildMapDesc(value, o)
 	} else if md.v.T == defs.T_pointer && md.v.V.T == defs.T_struct {
 		md.vBacking = &smallArrCache{elem: md.v.V.S, slice: reflect.SliceOf(md.v.V.S)}
 		md.vStructKey = rtypeKey(md.v.V.S)
@@ -341,9 +351,11 @@ const (
 	sliceAllocString
 	sliceAllocBinary
 	sliceAllocPtrStruct
+	sliceAllocMap
 )
 
 type sliceAllocDesc struct {
+	mapElem        *mapDesc
 	backing        *smallArrCache
 	elemSize       uintptr
 	elemKey        uintptr
@@ -376,8 +388,10 @@ type derefDesc struct {
 	rtKey     uintptr
 	kind      derefKind
 	arenaOff  uintptr
-	arenaSlot uint8
+	arenaBit  uint32
 	inArena   bool
+	arenaID   uint8
+	deferred  bool // allocate and decode an out-of-line child in one exit
 }
 
 const (
@@ -478,6 +492,7 @@ const (
 	eListIfEmpty    // if (*int64)(WP+8) == 0 -> goto To
 	eListBegin      // push frame with WP=*WP, Ln=(*int64)(WP+8); WP = *(*uintptr)(WP)
 	eListNext       // top.Ln--; if top.Ln > 0 { WP += Iv; goto To }
+	eMapList        // measure/write all map elements with one VM exit
 	eMeasureMap     // VM-Exit ExitMeasureMap(descIdx=Iv)
 	eEncodeMap      // VM-Exit ExitEncodeMap(descIdx=Iv)
 	eEncodeDefer    // VM-Exit ExitEncodeDefer(descIdx=Iv)
@@ -653,6 +668,10 @@ func (c *encCompiler) measure(sp int, vt *defs.Type, startpc int) {
 func (c *encCompiler) measureSeq(sp int, vt *defs.Type, startpc int) {
 	et := vt.V
 	c.ir.emit(encInstr{op: eSizeConst, iv: 5})
+	if et.T == defs.T_map {
+		c.ir.emit(encInstr{op: eMapList, iv: c.ir.addMap(et, c.o)})
+		return
+	}
 	jNil := c.ir.emit(encInstr{op: eIfNil})
 	if nb := defs.GetSize(et.S); nb > 0 {
 		c.ir.emit(encInstr{op: eSizeDyn, iv: int64(nb)})
@@ -920,11 +939,15 @@ func (c *encCompiler) encodeSeq(sp int, vt *defs.Type, startpc int, isSet bool) 
 	c.ir.emit(encInstr{op: eSeek, iv: -8})
 
 	jEmpty := c.ir.emit(encInstr{op: eListIfEmpty})
-	c.ir.emit(encInstr{op: eListBegin})
-	loop := len(c.ir.ins)
-	c.encodeItem(sp, et, startpc)
-	c.ir.emit(encInstr{op: eListNext, iv: int64(et.S.Size()), to: loop})
-	c.ir.emit(encInstr{op: ePop})
+	if et.T == defs.T_map {
+		c.ir.emit(encInstr{op: eMapList, iv: c.ir.addMap(et, c.o)})
+	} else {
+		c.ir.emit(encInstr{op: eListBegin})
+		loop := len(c.ir.ins)
+		c.encodeItem(sp, et, startpc)
+		c.ir.emit(encInstr{op: eListNext, iv: int64(et.S.Size()), to: loop})
+		c.ir.emit(encInstr{op: ePop})
+	}
 	jDone := c.ir.emit(encInstr{op: eGoto})
 	c.ir.pin(jNil)
 	c.ir.emit(encInstr{op: eWriteZero32})
@@ -1310,6 +1333,7 @@ func (i decInstr) isBranch() bool {
 }
 
 type decIR struct {
+	leafFields []defs.Field // scalar fields and at most one owned string
 	ins        []decInstr
 	maps       []*mapDesc
 	defers     []reflect.Type
@@ -1476,7 +1500,7 @@ func (c *decCompiler) compilePtr(sp int, vt *defs.Type, fopts defs.Options) {
 	}
 
 	// Pointer to struct, string, binary, slice, map: allocate/reuse via VM-Exit.
-	c.ir.emit(decInstr{op: dPush})
+	push := c.ir.emit(decInstr{op: dPush})
 	idx := int64(len(c.ir.derefTypes))
 	dd := derefDesc{rt: ev.S, rtKey: rtypeKey(ev.S), kind: derefGeneric}
 	if ev.T == defs.T_string && ev.S.Kind() == reflect.String {
@@ -1487,7 +1511,15 @@ func (c *decCompiler) compilePtr(sp int, vt *defs.Type, fopts defs.Options) {
 	c.ir.derefTypes = append(c.ir.derefTypes, dd)
 	c.ir.emit(decInstr{op: dDerefAlloc, iv: idx})
 	c.compileOne(sp, ev, fopts)
-	c.ir.emit(decInstr{op: dPop})
+	pop := c.ir.emit(decInstr{op: dPop})
+	// A deferred child already has a separate context. Decode it while
+	// handling the allocation so the parent cursor never has to move.
+	if pop == push+3 && c.ir.ins[pop-1].op == dDecodeDefer {
+		c.ir.derefTypes[idx].deferred = true
+		c.ir.ins[push].op = dNop
+		c.ir.ins[pop-1].op = dNop
+		c.ir.ins[pop].op = dNop
+	}
 }
 
 func (c *decCompiler) compileList(sp int, vt *defs.Type) {
@@ -1518,7 +1550,11 @@ func (c *decCompiler) compileList(sp int, vt *defs.Type) {
 		kind:     sliceAllocGeneric,
 	}
 	loopElem := et
-	if et.T == defs.T_string && et.S.Kind() == reflect.String {
+	if et.T == defs.T_map {
+		desc.kind = sliceAllocMap
+		idx := c.ir.addMap(et, c.o)
+		desc.mapElem = c.ir.maps[idx]
+	} else if et.T == defs.T_string && et.S.Kind() == reflect.String {
 		desc.kind = sliceAllocString
 	} else if et.T == defs.T_binary && et.S.Kind() == reflect.Slice && et.S.Elem().Kind() == reflect.Uint8 {
 		desc.kind = sliceAllocBinary
@@ -1537,6 +1573,11 @@ func (c *decCompiler) compileList(sp int, vt *defs.Type) {
 
 	c.ir.emit(decInstr{op: dPush})
 	c.ir.emit(decInstr{op: dAllocSlice, uv: int32(et.Tag()), iv: idx})
+	if desc.kind == sliceAllocMap {
+		// The allocation exit also decodes the complete sequence.
+		c.ir.emit(decInstr{op: dPop})
+		return
+	}
 	jZero := c.ir.emit(decInstr{op: dListIfZero})
 	loop := len(c.ir.ins)
 	c.compileOne(sp, loopElem, 0)
@@ -1546,6 +1587,7 @@ func (c *decCompiler) compileList(sp int, vt *defs.Type) {
 }
 
 func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
+	rootStruct := len(c.ir.ins) == 0
 	fvs, err := defs.ResolveFields(vt.S)
 	if err != nil {
 		panic(err)
@@ -1584,7 +1626,14 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 	}
 	sort.Slice(reqIDs, func(i, j int) bool { return reqIDs[i] < reqIDs[j] })
 
-	c.ir.emit(decInstr{op: dPush})
+	// Field seeks are balanced, and pointers/lists save their own
+	// cursors. Only the inline required mask uses a struct frame.
+	// Keep the instruction count stable for the inlining budget.
+	push, pop := dNop, dNop
+	if len(reqIDs) > 0 && len(reqIDs) <= 64 {
+		push, pop = dPush, dPop
+	}
+	c.ir.emit(decInstr{op: push})
 
 	// Dense single-word inline required bitmap (<=64 required fields) or
 	// top-level multi-word inline required bitmap (65..256 required fields, zero VM-Exits!).
@@ -1678,10 +1727,43 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 		}
 	}
 
-	// Speculative zero-code-duplication in-order fallthrough for structs with <= 128 fields:
-	// Hot path executes straight-line with 0 taken branches when fields arrive in ascending ID order.
-	// Consecutive scalar runs (>=2 fields) are fused with a single dBatchCheck + dExpectScalarAt!
-	if len(fvs) <= 128 {
+	// A full ordered frame proves presence of every required field. Keep
+	// defaults, nocopy, containers and multi-string layouts on the VM.
+	if rootStruct && c.ir.topInit == nil && len(fvs) >= 2 && len(fvs) <= 32 {
+		c.ir.leafFields = fvs
+		hasString := false
+		for _, fv := range fvs {
+			if fv.Type.T == defs.T_string && !hasString && fv.Opts&defs.NoCopy == 0 {
+				hasString = true
+			} else if _, _, ok := scalarInfo(fv.Type.T); !ok {
+				c.ir.leafFields = nil
+				break
+			}
+		}
+	}
+
+	// Keep the ordered fast path for wider schemas when at least half of
+	// the fields are in runs of non-optional direct scalars. These runs
+	// share bounds checks even if a few high field IDs make the overall
+	// dispatch sparse. Cap the extra code at the inline bitmap limit.
+	ordered := len(fvs) <= 128
+	if !ordered && len(fvs) <= 256 {
+		batched, run := 0, 0
+		for _, fv := range fvs {
+			if _, _, ok := scalarInfo(fv.Type.T); !ok || fv.Spec == defs.Optional {
+				run = 0
+				continue
+			}
+			run++
+			if run == 2 {
+				batched += 2
+			} else if run > 2 {
+				batched++
+			}
+		}
+		ordered = batched*2 >= len(fvs)
+	}
+	if ordered {
 		var slowBranches []int
 		bodyPCs := make([]int, len(fvs))
 		inBatch := make([]bool, len(fvs))
@@ -1749,7 +1831,7 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 
 		stopPC := len(c.ir.ins)
 		emitReqCheck()
-		c.ir.emit(decInstr{op: dPop})
+		c.ir.emit(decInstr{op: pop})
 		jEnd := c.ir.emit(decInstr{op: dGoto})
 
 		// Out-of-line slow dispatch switch.
@@ -1831,7 +1913,7 @@ func (c *decCompiler) compileStruct(sp int, vt *defs.Type) {
 
 	c.ir.pin(jStop)
 	emitReqCheck()
-	c.ir.emit(decInstr{op: dPop})
+	c.ir.emit(decInstr{op: pop})
 }
 
 func optimizeDecIR(ir *decIR) {
