@@ -339,6 +339,8 @@ func buildMapDesc(vt *defs.Type, o opts.Options) *mapDesc {
 	}
 	if value.T == defs.T_map {
 		md.vMapDesc = buildMapDesc(value, o)
+		// A map under a sequence is a repeated element even inside a map value.
+		md.vMapDesc.inList = value != md.v
 	} else if md.v.T == defs.T_pointer && md.v.V.T == defs.T_struct {
 		md.vBacking = &smallArrCache{elem: md.v.V.S, slice: reflect.SliceOf(md.v.V.S)}
 		md.vStructKey = rtypeKey(md.v.V.S)
