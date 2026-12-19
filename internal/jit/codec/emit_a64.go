@@ -610,18 +610,18 @@ func (g *encGenA64) emitInstr(in encInstr) {
 		g.emitLoadCtx()
 		g.a.b(g.lbl[in.to])
 		g.a.bind(lDone)
-	case eMeasureMap:
+	case eMeasureMap, eEncodeMap, eMapList:
+		exit := uint64(vm.ExitMeasureMap)
+		switch in.op {
+		case eEncodeMap:
+			exit = vm.ExitEncodeMap
+		case eMapList:
+			exit = vm.ExitMapList
+		}
 		g.a.movImm(aX1, uint64(in.iv))
 		g.a.str(aX1, e64CTX, vm.EncOffArg0)
 		lRes := g.a.newLabel()
-		g.emitVMExit(vm.ExitMeasureMap, lRes)
-		g.a.bind(lRes)
-		g.emitLoadCtx()
-	case eEncodeMap:
-		g.a.movImm(aX1, uint64(in.iv))
-		g.a.str(aX1, e64CTX, vm.EncOffArg0)
-		lRes := g.a.newLabel()
-		g.emitVMExit(vm.ExitEncodeMap, lRes)
+		g.emitVMExit(exit, lRes)
 		g.a.bind(lRes)
 		g.emitLoadCtx()
 	case eEncodeDefer:
@@ -1597,12 +1597,12 @@ func (g *decGenA64) emitInstr(in decInstr) {
 		g.a.bind(lRes)
 		g.emitLoadCtx()
 	case dReqMultiMark:
-		g.a.movImm(aX1, uint64(in.iv))
-		g.a.str(aX1, d64CTX, vm.DecOffArg0)
-		lRes := g.a.newLabel()
-		g.emitVMExit(vm.ExitReqBitmapMark, lRes)
-		g.a.bind(lRes)
-		g.emitLoadCtx()
+		off := uint32(in.uv) * 8
+		g.a.ldr(aX3, d64CTX, vm.DecOffReqPtr)
+		g.a.ldr(aX1, aX3, off)
+		g.a.movImm(aX2, uint64(1)<<uint(in.iv))
+		g.a.bicReg(aX1, aX1, aX2)
+		g.a.str(aX1, aX3, off)
 	case dReqMultiCheck:
 		g.a.movImm(aX1, uint64(in.iv))
 		g.a.str(aX1, d64CTX, vm.DecOffArg0)

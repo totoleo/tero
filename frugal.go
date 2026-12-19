@@ -69,6 +69,8 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
 }
 
 // DecodeObject deserializes buf into val with Thrift Binary Protocol.
+// Decoding a present optional *string field without "nocopy" sets the field
+// and preserves the previous pointee's value.
 // Strings and binary slices decoded from fields tagged with "nocopy" reference buf directly.
 // Do not modify or reuse buf while those values are in use.
 func DecodeObject(buf []byte, val interface{}) (int, error) {

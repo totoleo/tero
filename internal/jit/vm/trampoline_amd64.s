@@ -25,3 +25,20 @@ TEXT ·HasSSSE3(SB), NOSPLIT, $0-1
 	ANDL $1, CX
 	MOVB CL, ret+0(FP)
 	RET
+
+// func HasFSRM() bool
+TEXT ·HasFSRM(SB), NOSPLIT, $0-1
+	XORL AX, AX
+	CPUID
+	CMPL AX, $7
+	JB nofsrm
+	MOVL $7, AX
+	XORL CX, CX
+	CPUID
+	SHRL $4, DX
+	ANDL $1, DX
+	MOVB DL, ret+0(FP)
+	RET
+nofsrm:
+	MOVB $0, ret+0(FP)
+	RET

@@ -207,8 +207,8 @@ const (
     ExitSkipField     = 25 // Skip unknown field of wire type Tag at Buf[IC:]
     ExitSkipStruct    = 26 // Skip empty struct fields until tSTOP at Buf[IC:]
     ExitInitDefault   = 27 // Invoke InitDefault() on struct at WP using Desc[Arg0]
-    ExitReqBitmapInit = 28 // Initialize multi-word (>64) required field bitmap for Desc[Arg0]
-    ExitReqBitmapMark = 29 // Mark field ID Arg0 in multi-word required bitmap
+    ExitReqBitmapInit = 28 // Prepare external required-field bitmap for Desc[Arg0]
+    // 29 is retired. Generated code clears each bit directly in the active mask.
     ExitReqBitmapChk  = 30 // Verify all required fields in multi-word bitmap for Desc[Arg0]
 )
 ```
