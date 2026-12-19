@@ -974,6 +974,32 @@ func harvestPtrStruct(plan *reusePlan, ptr unsafe.Pointer, stash *reuseStash, de
 	}
 }
 
+// A pointer list can refer into a single allocation. Even one borrowed
+// element then keeps the references in its rejected siblings live. Only
+// clear a rejected element for a leaf without any child structs. A nested
+// or recursive type could alias an ancestor still being harvested.
+func isStringContainerLeaf(plan *reusePlan) bool {
+	if !plan.hasContainers || plan.trackStructRanges {
+		return false
+	}
+	for i := range plan.fields {
+		f := &plan.fields[i]
+		switch f.kind {
+		case reuseFieldSlice:
+			if f.ft != reflect.TypeOf([]string(nil)) {
+				return false
+			}
+		case reuseFieldMap:
+			if f.ft != reflect.TypeOf(map[string]string(nil)) {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, depth int) {
 	for i := range plan.fields {
 		f := &plan.fields[i]
@@ -1019,7 +1045,15 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
 					if f.subPlan.hasContainers || stash.totalStructs < maxStashStructs {
 						for _, p := range s {
 							if p != nil {
+								before := stash.totalStructs
 								harvestPtrStruct(f.subPlan, p, stash, depth+1)
+								// The bounded address table may be full or the
+								// stash may have reached maxStashStructs. Do not
+								// admit the pointer or change the lookup order.
+								// Repeated pointers are already zero at this point.
+								if stash.totalStructs == before && !stash.trackStructRanges && isStringContainerLeaf(f.subPlan) {
+									zeroStruct(f.subPlan, p)
+								}
 							}
 						}
 					}
