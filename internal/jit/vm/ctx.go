@@ -45,7 +45,7 @@ type EncFrame struct {
 // EncodeCtx is the stack-local data/control bridge for Encoder JIT.
 // Contains zero Go-typed pointers written by JIT; Go keeps val/buf alive.
 type EncodeCtx struct {
-	BufPtr      uintptr
+	BufPtr      unsafe.Pointer // Go-owned, read-only to JIT. Stack growth on a VM exit can move buf.
 	BufLen      int64
 	Pos         int64
 	WP          uintptr

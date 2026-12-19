@@ -463,11 +463,11 @@ func runEncode(prog *encProg, buf []byte, w thrift.NocopyWriter, wp uintptr) (in
 	var ctx vm.EncodeCtx
 	var pair stringMapPair
 	if len(buf) > 0 {
-		ctx.BufPtr = uintptr(unsafe.Pointer(unsafe.SliceData(buf)))
+		ctx.BufPtr = unsafe.Pointer(unsafe.SliceData(buf))
 		ctx.BufLen = int64(len(buf))
 	} else if buf != nil {
 		// Non-nil empty slice: still enter encode mode so ErrNoMem is returned if needed.
-		ctx.BufPtr = uintptr(unsafe.Pointer(&zeroByte))
+		ctx.BufPtr = unsafe.Pointer(&zeroByte)
 		ctx.BufLen = 0
 	}
 	ctx.WP = wp
@@ -536,7 +536,7 @@ func runEncode(prog *encProg, buf []byte, w thrift.NocopyWriter, wp uintptr) (in
 			maps := *(*[]unsafe.Pointer)(jitPtr(ctx.WP))
 			var n int
 			var err error
-			if ctx.BufPtr == 0 {
+			if ctx.BufPtr == nil {
 				n, err = measureMapList(md, maps, &pair)
 			} else {
 				n, err = encodeMapList(md, buf[ctx.Pos:], w, maps, &pair)
@@ -569,7 +569,7 @@ func runEncode(prog *encProg, buf []byte, w thrift.NocopyWriter, wp uintptr) (in
 				return int(ctx.Pos), err
 			}
 			var subBuf []byte
-			if ctx.BufPtr != 0 {
+			if ctx.BufPtr != nil {
 				subBuf = buf[ctx.Pos:]
 			}
 			n, err := runEncode(child, subBuf, w, ctx.WP)
