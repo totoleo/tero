@@ -19,6 +19,7 @@
 package codec
 
 import (
+	"math"
 	"reflect"
 	"runtime"
 	"sync"
@@ -62,12 +63,17 @@ type structBucket struct {
 }
 
 type seenEntry struct {
-	ptr uintptr
-	gen uint32
+	ptr      uintptr
+	gen      uint32
+	wireSize uint16 // saturated input length for this destination, not a validated frame size
+	rowPhase uint8  // 1..64 for a destination, zero for non-root entries
 }
 
 type reuseStash struct {
 	trackStructRanges bool
+	skipRows          bool
+	leafRows          bool
+	renewGroup        uint8 // zero between scheduled row replacements
 	bits              [64]uint64
 	ranges            []reuseRange
 	maps              []mapBucket
@@ -91,16 +97,55 @@ func (s *reuseStash) nextGen() {
 	}
 }
 
+func reuseHash(u uintptr) uintptr {
+	return (u >> 4) ^ (u >> 13)
+}
+
+// The root is always the first address claimed in a generation. Keep
+// its replacement phase in the existing seen slot, so round-robin
+// destinations cannot miss a global schedule. The old address is
+// compared as an integer only. It never grants permission to reuse.
+func (s *reuseStash) markRoot(p unsafe.Pointer, inputSize int) {
+	// Fit the hint into seenEntry's padding. A buffer can include
+	// subsequent messages. Use it only to decline optional row reuse,
+	// never to size allocations or bypass wire validation.
+	if inputSize > math.MaxUint16 {
+		inputSize = math.MaxUint16
+	}
+	u := uintptr(p)
+	h := reuseHash(u)
+	e := &s.seen[h&(seenTableSize-1)]
+	phase := uint8(1)
+	s.renewGroup = 0
+	switch {
+	case e.gen == 0:
+		// First visit to this slot.
+	case e.ptr == u && e.rowPhase != 0:
+		phase = e.rowPhase%rowMapRenewalPeriod + 1
+		if phase%rowMapRenewalStep == 0 {
+			s.renewGroup = phase / rowMapRenewalStep
+		}
+		// After a large drop most rows would be cleared and then
+		// discarded. Keep the outer map but skip walking its rows.
+		if int(e.wireSize) > 2*inputSize {
+			s.renewGroup = renewEveryGroup
+		}
+	default:
+		// A collision lost the previous phase. Skip row reuse this time.
+		s.renewGroup = renewEveryGroup
+	}
+	*e = seenEntry{ptr: u, gen: s.gen, rowPhase: phase, wireSize: uint16(inputSize)}
+}
+
 func (s *reuseStash) markSeen(p unsafe.Pointer) bool {
 	u := uintptr(p)
-	h := (u >> 4) ^ (u >> 13)
+	h := reuseHash(u)
 	g := s.gen
 	for probe := uintptr(0); probe < 8; probe++ {
 		idx := (h + probe) & (seenTableSize - 1)
 		e := &s.seen[idx]
 		if e.gen != g {
-			e.ptr = u
-			e.gen = g
+			*e = seenEntry{ptr: u, gen: g}
 			return true
 		}
 		if e.ptr == u {
@@ -397,6 +442,7 @@ const (
 	reuseMapI64Ptr
 	reuseMapI32Ptr
 	reuseMapStrPtr
+	reuseMapI32Rows
 )
 
 type reuseSliceKind uint8
@@ -418,6 +464,7 @@ type reuseMapInfo struct {
 	kPtrPlan *reusePlan
 	vPtrPlan *reusePlan
 	vMapInfo *reuseMapInfo
+	row      *reuseRow
 }
 
 type reuseField struct {
@@ -429,10 +476,13 @@ type reuseField struct {
 	sliceKind reuseSliceKind
 	mapInfo   *reuseMapInfo
 	subPlan   *reusePlan
+	row       *reuseRow
 }
 
 type reusePlan struct {
 	trackStructRanges bool
+	skipRows          bool
+	leafRows          bool
 	vt                reflect.Type
 	rtKey             uintptr
 	size              uintptr
@@ -526,6 +576,9 @@ func buildReuseMapInfoLocked(ft reflect.Type) *reuseMapInfo {
 	}
 	k := ft.Key()
 	v := ft.Elem()
+	if mi.kind == reuseMapI32Rows {
+		mi.row = buildMapRowLocked(v, 0)
+	}
 	if k.Kind() == reflect.Pointer && k.Elem().Kind() == reflect.Struct {
 		mi.kPtrPlan = buildReusePlanLocked(k.Elem())
 	}
@@ -558,6 +611,8 @@ func classifyReuseMap(ft reflect.Type) reuseMapKind {
 	vIsPtrOrMap := (v.Kind() == reflect.Pointer || v.Kind() == reflect.Map) && v.Size() == 8
 
 	switch {
+	case kIsI32 && v == reflect.TypeOf([]map[string]string(nil)):
+		return reuseMapI32Rows
 	case kIsStr && vIsStr:
 		return reuseMapStrStr
 	case kIsStr && vIsI64:
@@ -633,6 +688,7 @@ func buildReusePlanLocked(vt reflect.Type) *reusePlan {
 		vt:                vt,
 		rtKey:             rtypeKey(vt),
 		trackStructRanges: needsStructRanges(vt, make(map[reflect.Type]bool)),
+		skipRows:          containsStructList(vt, make(map[reflect.Type]bool)),
 		size:              vt.Size(),
 		isNoscan:          isNoscanType(vt),
 	}
@@ -684,6 +740,8 @@ func buildReusePlanLocked(vt reflect.Type) *reusePlan {
 				rf.sliceKind = reuseSliceString
 			case elem.Kind() == reflect.Slice && elem.Elem().Kind() == reflect.Uint8 && elem.PkgPath() == "" && elem.Elem().PkgPath() == "":
 				rf.sliceKind = reuseSliceBinary
+			case elem.Kind() == reflect.Slice:
+				rf.row = buildMapRowLocked(ft, 0)
 			case elem.Kind() == reflect.Pointer && elem.Elem().Kind() == reflect.Struct:
 				rf.sliceKind = reuseSlicePtrStruct
 				rf.subPlan = buildReusePlanLocked(elem.Elem())
@@ -722,6 +780,7 @@ func buildReusePlanLocked(vt reflect.Type) *reusePlan {
 		}
 	}
 	plan.hasContainers = len(plan.fields) > 0
+	plan.leafRows = hasLeafRows(plan)
 	return plan
 }
 
@@ -805,6 +864,27 @@ func harvestMap(mi *reuseMapInfo, raw unsafe.Pointer, stash *reuseStash, depth i
 	}
 	keepMap := stash.totalMaps < maxStashMaps
 	switch mi.kind {
+	case reuseMapI32Rows:
+		m := *(*map[int32][]map[string]string)(unsafe.Pointer(&raw))
+		// The map temporarily owns all its rows. Reserve one slot for the
+		// outer map before considering the inner maps, even at saturation.
+		if keepMap {
+			stash.pushMap(mi.rtKey, raw)
+		}
+		if !stash.skipRows && stash.renewGroup != renewEveryGroup && depth+1 < maxHarvestDepth {
+			visits := 0
+			for _, row := range m {
+				if visits >= maxStashSlices || stash.totalSlices >= maxStashSlices {
+					break
+				}
+				visits++
+				mi.row.harvest(stash, unsafe.Pointer(unsafe.SliceData(row)), len(row), cap(row), depth+1)
+			}
+		}
+		if keepMap {
+			clearMap(m)
+		}
+		return
 	case reuseMapStrListStr:
 		m := *(*map[string][]string)(unsafe.Pointer(&raw))
 		if stash.totalSlices < maxStashSlices {
@@ -1012,6 +1092,12 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
 			}
 		case reuseFieldSlice:
 			hdr := (*sliceHeader)(fieldPtr)
+			if f.row != nil && !stash.skipRows {
+				if stash.renewGroup != renewEveryGroup {
+					f.row.harvest(stash, hdr.data, hdr.len, hdr.cap, depth)
+				}
+				continue
+			}
 			if hdr.cap <= 0 || hdr.data == nil || !stash.markSeen(hdr.data) {
 				continue
 			}
@@ -1112,9 +1198,17 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
 	}
 }
 
-func harvestAndZeroRoot(plan *reusePlan, root unsafe.Pointer, stash *reuseStash) {
-	stash.markSeen(root)
+func harvestAndZeroRoot(plan *reusePlan, root unsafe.Pointer, stash *reuseStash, inputSize int) {
+	stash.markRoot(root, inputSize)
 	stash.trackStructRanges = plan.trackStructRanges
+	stash.skipRows = plan.skipRows
+	stash.leafRows = plan.leafRows
+	if plan.leafRows {
+		harvestLeafField(&plan.fields[0], root, stash)
+		zeroStruct(plan, root)
+		return
+	}
+
 	if !stash.trackStructRanges || stash.reserve(root, 1, plan.size) {
 		harvestFields(plan, root, stash, 0)
 	}
@@ -1198,7 +1292,7 @@ func (d *ReusableDecoder) DecodeObject(buf []byte, val interface{}) (int, error)
 	if plan.hasContainers {
 		d.stash.nextGen()
 		stash = &d.stash
-		harvestAndZeroRoot(plan, data, stash)
+		harvestAndZeroRoot(plan, data, stash, len(buf))
 	} else {
 		zeroStruct(plan, data)
 	}

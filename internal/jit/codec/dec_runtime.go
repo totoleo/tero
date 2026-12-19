@@ -71,11 +71,12 @@ func (e DecodeError) Error() string {
 }
 
 type decodeLeaf struct {
-	pc       uintptr
-	minSize  int
-	lenOff   int // wire offset of the payload length, zero for scalar-only frames
-	fieldOff uintptr
-	binary   bool
+	pc          uintptr
+	minSize     int
+	lenOff      int // wire offset of the payload length, zero for scalar-only frames
+	fieldOff    uintptr
+	binary      bool
+	fillsStruct bool // a hit replaces every Go field, including non-optional fields
 }
 
 // The JIT validates headers and stores only scalars. Go owns the single
@@ -227,6 +228,7 @@ func loadDecoder(ir *decIR, elemType reflect.Type, o opts.Options) (*decProg, er
 	}
 	if leaf.minSize != 0 {
 		leaf.pc = pc + uintptr(mainSize)
+		leaf.fillsStruct = elemType.Kind() == reflect.Struct && len(ir.leafFields) == elemType.NumField()
 	}
 	atomic.AddUint64(&DecTypeCount, 1)
 	return &decProg{
@@ -988,14 +990,17 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 					sh.len = cnt
 					sh.cap = capN
 					// A miss leaves the cursor and dst untouched for dStr.
-					if slab.reusable && cnt >= 16 {
-						values := unsafe.Slice((*string)(elemBase), cnt)
-						if used := copyStringRun(buf[ctx.IC:], values, slab); used != 0 {
-							ctx.IC += int64(used)
-							ctx.SlabPos = int64(slab.pos)
-							top.Counter = 0
-							decodedInGo = true
-						}
+					var used int
+					if cnt == 3 {
+						used = tryStringTriple(buf[ctx.IC:], unsafe.Slice((*string)(elemBase), cnt), slab)
+					} else if slab.reusable && cnt >= 16 {
+						used = copyStringRun(buf[ctx.IC:], unsafe.Slice((*string)(elemBase), cnt), slab)
+					}
+					if used != 0 {
+						ctx.IC += int64(used)
+						ctx.SlabPos = int64(slab.pos)
+						top.Counter = 0
+						decodedInGo = true
 					}
 				case sliceAllocBinary:
 					var capN int
@@ -1114,6 +1119,15 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 		case vm.ExitDecodeMap:
 			md := prog.maps[ctx.Arg0]
 			dst := unsafe.Add(objs[ctx.ObjIdx], uintptr(ctx.ObjOff))
+			if md.fast == mapFastStrStr {
+				if m, n := tryStringMapPair(buf[ctx.IC:], slab, stash, md.rtKey); n != 0 {
+					*(*map[string]string)(dst) = m
+					ctx.IC += int64(n)
+					ctx.SlabPos = int64(slab.pos)
+					pc = prog.entryPC + uintptr(ctx.ResumeOff)
+					continue
+				}
+			}
 			raw, newIC, err := decodeMap(md, buf, int(ctx.IC), slab, cur, depth, stash)
 			if err != nil {
 				if heapObjs != nil {
@@ -1209,6 +1223,86 @@ func decodeErrFromCtx(prog *decProg, ctx *vm.DecodeCtx) error {
 }
 
 // --- SwissMap-Native Map Decoding (zero go:linkname) ---
+
+// shortStringEnds validates three length-prefixed strings without changing
+// the destination or allocation cursor. Offsets exclude all length words.
+// The caller reserves room for the exact number of words in the run and
+// bounds payloads by half a slab. This also rejects negative wire lengths.
+func shortStringEnds(src []byte, limit int) (int, int, int) {
+	a := int(binary.BigEndian.Uint32(src))
+	if a == 0 || a > limit {
+		return 0, 0, 0
+	}
+	b := a + int(binary.BigEndian.Uint32(src[4+a:]))
+	if b == a || b > limit {
+		return 0, 0, 0
+	}
+	c := b + int(binary.BigEndian.Uint32(src[8+b:]))
+	if c == b || c > limit {
+		return 0, 0, 0
+	}
+	return a, b, c
+}
+
+// Finish a three-string list in the allocation exit, without adding the
+// backing array to the VM roots or queuing a pointer write per string.
+func tryStringTriple(src []byte, dst []string, s *noscanSlab) int {
+	const words = 3 * 4
+	if len(src) < words {
+		return 0
+	}
+	limit := len(src) - words
+	if limit > defaultSlabSize/2 {
+		limit = defaultSlabSize / 2
+	}
+	a, b, c := shortStringEnds(src, limit)
+	if c == 0 || c > len(s.buf)-s.pos {
+		return 0
+	}
+	out := s.buf[s.pos : s.pos+c]
+	s.pos += c
+	copy(out[:a], src[4:4+a])
+	copy(out[a:b], src[8+a:8+b])
+	copy(out[b:], src[12+b:12+c])
+	text := unsafe.String(unsafe.SliceData(out), c)
+	dst[0], dst[1], dst[2] = text[:a], text[a:b], text[b:]
+	return words + c
+}
+
+// Check both entries before consuming any slab space or popping a map.
+// Leave every miss to decodeMap for the original error and partial result.
+func tryStringMapPair(src []byte, s *noscanSlab, stash *reuseStash, key uintptr) (map[string]string, int) {
+	const header = 6
+	const overhead = header + 4*4
+	if len(src) < overhead || src[0] != byte(defs.T_string) || src[1] != byte(defs.T_string) || binary.BigEndian.Uint32(src[2:]) != 2 {
+		return nil, 0
+	}
+	payload := src[header:]
+	limit := len(src) - overhead
+	if limit > defaultSlabSize/2 {
+		limit = defaultSlabSize / 2
+	}
+	a, b, c := shortStringEnds(payload, limit)
+	if c == 0 {
+		return nil, 0
+	}
+	n := c + int(binary.BigEndian.Uint32(payload[12+c:]))
+	if n == c || n > limit || n > len(s.buf)-s.pos {
+		return nil, 0
+	}
+	out := s.buf[s.pos : s.pos+n]
+	s.pos += n
+	copy(out[:a], payload[4:4+a])
+	copy(out[a:b], payload[8+a:8+b])
+	copy(out[b:c], payload[12+b:12+c])
+	copy(out[c:], payload[16+c:16+n])
+	text := unsafe.String(unsafe.SliceData(out), n)
+	m := reuseOrMakeMap[string, string](stash, key, 2)
+	// Insert in wire order so the last value wins for duplicate keys.
+	m[text[:a]] = text[a:b]
+	m[text[b:c]] = text[c:]
+	return m, overhead + n
+}
 
 // Decode adjacent key/value strings together when both fit in the
 // current slab. Leave a miss to readStr for large values and exact errors.
@@ -1410,6 +1504,24 @@ func (b *mapChildBlock) alloc(md *mapDesc, n, remaining int, stride uintptr) uns
 	return ptr
 }
 
+// The caller has checked the struct tag and the positive list count.
+// Decode new objects from the payload without checking the reuse stash
+// for every entry. Each row owns a separate backing allocation.
+func readFreshRow(backing *smallArrCache, prog *decProg, count int, buf []byte, pos int, slab *noscanSlab, child *decCtxBuf, depth int, stride uintptr) ([]unsafe.Pointer, int, error) {
+	out := make([]unsafe.Pointer, count)
+	base := backing.alloc(count)
+	for i := range out {
+		ep := unsafe.Add(base, uintptr(i)*stride)
+		n, err := runDecode(prog, buf[pos:], ep, slab, child, depth+1, nil)
+		if err != nil {
+			return nil, pos + n, err
+		}
+		pos += n
+		out[i] = ep
+	}
+	return out, pos, nil
+}
+
 func readPtrStructSlice(md *mapDesc, vProg *decProg, block *mapChildBlock, remaining int, buf []byte, pos int, slab *noscanSlab, child *decCtxBuf, depth int, stash *reuseStash) ([]unsafe.Pointer, int, error) {
 	if pos+5 > len(buf) {
 		return nil, pos, fmt.Errorf("frugal: unexpected EOF decoding struct list header")
@@ -1427,12 +1539,27 @@ func readPtrStructSlice(md *mapDesc, vProg *decProg, block *mapChildBlock, remai
 		return emptyPtrSlice, pos, nil
 	}
 	var ptrs []unsafe.Pointer
+	borrowed := false
 	if stash != nil {
-		if data, capN := stash.popSlice(md.vListElemKey, cnt); data != nil {
-			ptrs = unsafe.Slice((*unsafe.Pointer)(data), capN)[:cnt]
+		key := md.vListElemKey
+		if stash.leafRows {
+			key = md.rtKey
+		}
+		if data, capN := stash.popSlice(key, cnt); data != nil {
+			ptrs = unsafe.Slice((*unsafe.Pointer)(data), capN)
+			borrowed = stash.leafRows
+			if borrowed {
+				clearSlice(ptrs[cnt:])
+			}
+			ptrs = ptrs[:cnt]
 		}
 	}
 	if ptrs == nil {
+		if stash != nil && stash.leafRows {
+			// A leaf-only root has no separate bucket of child objects.
+			// After a row miss every child must be decoded afresh.
+			return readFreshRow(md.vBacking, vProg, cnt, buf, pos, slab, child, depth, md.v.V.V.S.Size())
+		}
 		ptrs = make([]unsafe.Pointer, cnt)
 	}
 	var base unsafe.Pointer
@@ -1440,7 +1567,21 @@ func readPtrStructSlice(md *mapDesc, vProg *decProg, block *mapChildBlock, remai
 	stride := md.v.V.V.S.Size()
 	for i := 0; i < cnt; i++ {
 		var ep unsafe.Pointer
-		if stash != nil {
+		if borrowed {
+			ep = ptrs[i]
+			if ep != nil {
+				// A complete leaf checks all headers and STOP before
+				// writing. Sparse, reordered or truncated frames must
+				// start from a zero object, as must Go-only fields.
+				if vProg.leaf.fillsStruct {
+					if n := vProg.leaf.try(buf[pos:], ep, slab); n != 0 {
+						pos += n
+						continue
+					}
+				}
+				reflect.NewAt(vProg.vt, ep).Elem().SetZero()
+			}
+		} else if stash != nil {
 			ep = stash.popStruct(md.vStructKey)
 		}
 		if ep == nil {
@@ -1518,6 +1659,13 @@ func decodeMapList(md *mapDesc, buf []byte, pos, count int, dst unsafe.Pointer, 
 	}
 	*(*[]unsafe.Pointer)(dst) = items
 	for i := range items {
+		if md.fast == mapFastStrStr {
+			if m, n := tryStringMapPair(buf[pos:], slab, stash, md.rtKey); n != 0 {
+				items[i] = *(*unsafe.Pointer)(unsafe.Pointer(&m))
+				pos += n
+				continue
+			}
+		}
 		raw, end, err := decodeMap(md, buf, pos, slab, cur, depth, stash)
 		if err != nil {
 			return end, err
@@ -2291,6 +2439,7 @@ func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBu
 	case mapFastI32ListRef:
 		m := reuseOrMakeMap[int32, []unsafe.Pointer](stash, md.rtKey, cnt)
 		var prog *decProg
+		var stride uintptr
 		var child *decCtxBuf
 		for i := 0; i < cnt; i++ {
 			if len(buf)-pos < 4 {
@@ -2321,10 +2470,15 @@ func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBu
 						return nil, pos + 5, err
 					}
 					child = cur.getChild(depth)
+					stride = md.v.V.V.S.Size()
 				}
 				// Keep a separate backing allocation for each key so that a
 				// retained child cannot pin objects from discarded lists.
-				row, pos, err = readPtrStructSlice(md, prog, nil, 0, buf, pos, slab, child, depth, stash)
+				if stash == nil {
+					row, pos, err = readFreshRow(md.vBacking, prog, count, buf, pos+5, slab, child, depth, stride)
+				} else {
+					row, pos, err = readPtrStructSlice(md, prog, nil, 0, buf, pos, slab, child, depth, stash)
+				}
 			default:
 				var other []unsafe.Pointer
 				pos, err = decodeElem(md.v, md.vMapDesc, nil, buf, pos, unsafe.Pointer(&other), slab, md.opts, cur, depth, stash)
