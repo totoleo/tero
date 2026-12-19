@@ -1,0 +1,100 @@
+From 3c91f8ec7d43bbcf0e8e4ba82453066c272dd745 Mon Sep 17 00:00:00 2001
+From: Dusting Dee <dust1977.dee@gmail.com>
+Date: Thu, 17 Dec 2026 23:58:12 +0000
+Subject: [PATCH] fix(jit): reserve reusable parent slices before visiting
+ child slices
+
+A nested slice may start past the length of a parent that will grow on the next decode. Register its full capacity before recursion to avoid popping two intersecting results.
+---
+ internal/jit/codec/dec_reuse.go          |  9 +++--
+ internal/jit/codec/reuse_overlap_test.go | 51 ++++++++++++++++++++++++
+ 2 files changed, 57 insertions(+), 3 deletions(-)
+ create mode 100644 internal/jit/codec/reuse_overlap_test.go
+
+diff --git a/internal/jit/codec/dec_reuse.go b/internal/jit/codec/dec_reuse.go
+index df8b998..3f61862 100644
+--- a/internal/jit/codec/dec_reuse.go
++++ b/internal/jit/codec/dec_reuse.go
+@@ -919,6 +919,12 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
+ 				continue
+ 			}
+ 			keepSlice := stash.totalSlices < maxStashSlices && !stash.overlapsSlice(hdr.data, hdr.cap, f.elemSize)
++			// Reserve the full capacity before descending. A nested slice
++			// can start inside this range, even past the parent's length.
++			// Nothing is popped until the entire harvest is complete.
++			if keepSlice {
++				stash.pushSlice(f.elemKey, hdr.data, hdr.cap, f.elemSize)
++			}
+ 			switch f.sliceKind {
+ 			case reuseSliceNoscan:
+ 				// Noscan elements contain 0 GC pointers and ExitAllocSlice overwrites [0:cnt].
+@@ -988,9 +994,6 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
+ 					}
+ 				}
+ 			}
+-			if keepSlice {
+-				stash.pushSlice(f.elemKey, hdr.data, hdr.cap, f.elemSize)
+-			}
+ 		case reuseFieldPtrStruct:
+ 			subPtr := *(*unsafe.Pointer)(fieldPtr)
+ 			if subPtr != nil {
+diff --git a/internal/jit/codec/reuse_overlap_test.go b/internal/jit/codec/reuse_overlap_test.go
+new file mode 100644
+index 0000000..0aae7d2
+--- /dev/null
++++ b/internal/jit/codec/reuse_overlap_test.go
+@@ -0,0 +1,51 @@
++//go:build (arm64 || amd64) && !race
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"testing"
++
++	"github.com/stretchr/testify/require"
++)
++
++type overlapNode struct {
++	ID       int32          `frugal:"1,required,i32"`
++	Children []*overlapNode `frugal:"2,optional,list<overlapNode>"`
++}
++
++func TestReuseNestedSliceOverlap(t *testing.T) {
++	// The visible ranges are disjoint, but the parent has spare capacity
++	// that includes the child's slice.
++	storage := []*overlapNode{{ID: 1}, {ID: 2}, nil}
++	dst := overlapNode{Children: storage[:1]}
++	dst.Children[0].Children = storage[1:2]
++	want := overlapNode{ID: 9, Children: []*overlapNode{
++		{ID: 10, Children: []*overlapNode{{ID: 11}}},
++		{ID: 12},
++	}}
++	data, err := AppendObject(nil, &want)
++	require.NoError(t, err)
++	d := NewReusableDecoder()
++	n, err := d.DecodeObject(data, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(data), n)
++	require.Equal(t, want, dst)
++	dst.Children[1] = nil
++	require.NotNil(t, dst.Children[0].Children[0])
++}
+-- 
+2.56.1
+

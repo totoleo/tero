@@ -1,0 +1,10 @@
+--- FAIL: TestLargeStringSlotOwnership (0.00s)
+    string_slot_test.go:61: 
+        	Error Trace:	/dev/shm/tero-native/verify-d6T9hu/base/internal/jit/codec/string_slot_test.go:61
+        	Error:      	Not equal: 
+        	            	expected: 2
+        	            	actual  : 3
+        	Test:       	TestLargeStringSlotOwnership
+FAIL
+FAIL	github.com/cloudwego/frugal/internal/jit/codec	0.011s
+FAIL

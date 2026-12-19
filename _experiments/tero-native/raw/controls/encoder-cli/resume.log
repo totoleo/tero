@@ -1,0 +1,3 @@
+PASS configuration mismatch rejected encoder
+PASS configuration mismatch rejected --buffer
+PASS resume 1 unchanged batches, 1 new batch, wrong plan and completed output rejected

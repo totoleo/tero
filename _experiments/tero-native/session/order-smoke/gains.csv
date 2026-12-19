@@ -1,0 +1,13 @@
+profile,op,base,candidate,pairs,gain,low,high,wins,seed_wins,seeds,seed_min,seed_max,wall_gain,wall_low,wall_high,wall_wins,wall_seed_wins,wall_seed_min,wall_seed_max,gc_gain,p99_gain
+GroupsWide,Reuse,release8,accepted,2,0.832479,,,0,0,1,0.832479,0.832479,0.832554,,,0,0,0.832554,0.832554,0.948634,
+GroupsWide,Reuse,release8,revised,2,0.991138,,,1,0,1,0.991138,0.991138,0.989317,,,1,0,0.989317,0.989317,0.995557,
+GroupsWide,Reuse,accepted,revised,2,1.213705,,,2,1,1,1.213705,1.213705,1.210999,,,2,1,1.210999,1.210999,1.057366,
+GroupsWide,ReuseEdit,release8,accepted,2,0.978339,,,0,0,1,0.978339,0.978339,0.977857,,,0,0,0.977857,0.977857,1.014228,
+GroupsWide,ReuseEdit,release8,revised,2,1.042938,,,2,1,1,1.042938,1.042938,1.04109,,,2,1,1.04109,1.04109,1.053808,
+GroupsWide,ReuseEdit,accepted,revised,2,1.066071,,,2,1,1,1.066071,1.066071,1.064646,,,2,1,1.064646,1.064646,1.039142,
+GroupsWideBlock,Reuse,release8,accepted,2,0.847944,,,0,0,1,0.847944,0.847944,0.847945,,,0,0,0.847945,0.847945,1.021724,
+GroupsWideBlock,Reuse,release8,revised,2,0.816621,,,1,0,1,0.816621,0.816621,0.816587,,,1,0,0.816587,0.816587,1.030986,
+GroupsWideBlock,Reuse,accepted,revised,2,0.974068,,,1,0,1,0.974068,0.974068,0.974009,,,1,0,0.974009,0.974009,1.035689,
+GroupsWideBlock,ReuseEdit,release8,accepted,2,0.752007,,,0,0,1,0.752007,0.752007,0.748125,,,0,0,0.748125,0.748125,0.811462,
+GroupsWideBlock,ReuseEdit,release8,revised,2,0.666248,,,0,0,1,0.666248,0.666248,0.666731,,,0,0,0.666731,0.666731,0.809117,
+GroupsWideBlock,ReuseEdit,accepted,revised,2,0.983703,,,1,0,1,0.983703,0.983703,0.994143,,,1,0,0.994143,0.994143,1.096689,

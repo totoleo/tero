@@ -1,0 +1,16 @@
+verified legacy6 c84f7d509000a54fcc75585310d219ed9baa0cfa9eb16990f21261f2c90ea6c5
+built legacy6
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+built release8
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built accepted
+start 1559 Fleet legacy6 release8 accepted
+done 1559 Fleet 1.8 s
+Checked 1 batches, 15 comparisons.
+Fleet Encode legacy6 -> accepted wall 1.149 1 / 2
+Fleet Decode legacy6 -> accepted wall 0.807 1 / 2
+Fleet Reuse legacy6 -> accepted wall 1.2 2 / 2
+Fleet EditWrite legacy6 -> accepted wall 1.083 2 / 2
+Fleet ReuseEdit legacy6 -> accepted wall 1.201 2 / 2
+Verified inputs for 1 batches.
+Smoke run only. Do not use these timings to claim a speedup.

@@ -1,0 +1,11 @@
+{
+  "source": "558f5a346663f05d172723cf51e39bff121363a6daae1918ec70f597bcf4bd03",
+  "library": "6101b2ba77cccce1c7a7ad46911ad225183877b5c10b1739541919a87759ca3e",
+  "toolchain": "go version go1.26.12 linux/amd64",
+  "binaries": {
+    "oneTarget": "a9272cefc4b201837f47baf96d51e2360ad31b66f495649d9aed785ab4042b93",
+    "twoLists": "a9272cefc4b201837f47baf96d51e2360ad31b66f495649d9aed785ab4042b93",
+    "twoEach": "a9272cefc4b201837f47baf96d51e2360ad31b66f495649d9aed785ab4042b93",
+    "sixEach": "a9272cefc4b201837f47baf96d51e2360ad31b66f495649d9aed785ab4042b93"
+  }
+}

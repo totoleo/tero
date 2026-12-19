@@ -1,0 +1,7 @@
+PASS three optional field-order modes and one additional rejected mode
+PASS 16 invalid configurations, two deterministic generations and existing-path protection
+PASS one-custom sized 7 profiles, 15 comparisons
+PASS two-custom append 4 profiles, 9 comparisons
+PASS both-custom both 2 profiles, 17 comparisons
+PASS custom-skew sized 6 profiles, 13 comparisons
+PASS mini-nontrivial both 6 profiles, 41 comparisons

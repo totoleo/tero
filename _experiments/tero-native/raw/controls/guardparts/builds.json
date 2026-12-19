@@ -1,0 +1,30 @@
+{
+  "sources": {
+    "release8": {
+      "complete": "f3333b0edffadd44ec3ccf3b3948cb739e6657c5dac45865bb954e8001cd4057",
+      "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "accepted": {
+      "complete": "11a4e68045b247d848ea4d3ad8e849db817c74641114982df518c8053a5e124b",
+      "library": "48a161eb2737f8943efbd82b912b9c40cefb972623cd7e990877675aa06fc624",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "revised": {
+      "complete": "3a4190af47a220ffe0b680beb342a2ba5d3b06569f114a6a3c7120ffe978b67e",
+      "library": "6101b2ba77cccce1c7a7ad46911ad225183877b5c10b1739541919a87759ca3e",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "shrinkOnly": {
+      "complete": "6497bae872fc194d416628d57fa6844744d840153c59b4487970e8e9fdced4c1",
+      "library": "d610845e2be837c4f88e5a305a8b8b2d3880f1a6187a706b11163316f28cc508",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "missOnly": {
+      "complete": "ab992426779512055743aaccb89dc1beaf7dfa36a00d6c304b36ffe0e883b108",
+      "library": "8696a68f5cbc62add4a104b6c6893bc76788f7416cbc9ab3a04011dbfcdc433f",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    }
+  },
+  "compiler": "go version go1.26.12 linux/amd64"
+}

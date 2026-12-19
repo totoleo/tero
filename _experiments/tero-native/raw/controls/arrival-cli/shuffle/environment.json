@@ -1,0 +1,12 @@
+{
+  "CGO_ENABLED": "1",
+  "GOAMD64": "v1",
+  "GOARCH": "amd64",
+  "GOEXPERIMENT": "",
+  "GOOS": "linux",
+  "GOVERSION": "go1.26.12",
+  "GOGC": "100",
+  "GOMAXPROCS": "1",
+  "GOMEMLIMIT": "default",
+  "runner_sha256": "18ab3e489d485319b84ff87eccf34d168aa87ff319c5bf58b45bd51b4e7fccbe"
+}

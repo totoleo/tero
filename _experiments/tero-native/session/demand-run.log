@@ -1,0 +1,96 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built revised
+built peekRows
+built scaledRows
+built countRows
+start 46663 GroupsTail
+start 46663 GroupsFront
+PASS four versions and equal timed inputs
+PASS matched field orders and count-driven reuse 1
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS release8 28672
+PASS scaledRows 28672
+PASS countRows 28672
+PASS release8 32768 successes 16384 rejections
+PASS scaledRows 32768 successes 16384 rejections
+PASS countRows 32768 successes 16384 rejections
+built revised
+built peekRows
+built scaledRows
+built countRows
+start 46663 GroupsTail
+start 46663 GroupsFront
+start 46663 TenTail
+start 46663 TenFront
+start 46663 OneI32Tail
+start 46663 OneI32Front
+start 46663 Plus20Tail
+start 46663 Plus20Front
+start 46663 GroupsEven
+start 46663 TenEven
+start 46663 OneI32Even
+start 46663 GroupsWide
+start 46663 TenWide
+start 46663 OneI32Wide
+start 46663 OneI32Varied
+start 46663 Plus20Drift
+start 46663 Plan10
+start 46663 Long
+start 48109 GroupsTail
+start 48109 Long
+start 48109 Plan10
+start 48109 Plus20Drift
+start 48109 OneI32Varied
+start 48109 OneI32Wide
+start 48109 TenWide
+start 48109 GroupsWide
+start 48109 OneI32Even
+start 48109 TenEven
+start 48109 GroupsEven
+start 48109 Plus20Front
+start 48109 Plus20Tail
+start 48109 OneI32Front
+start 48109 OneI32Tail
+start 48109 TenFront
+start 48109 TenTail
+start 48109 GroupsFront
+start 50441 TenTail
+start 50441 TenFront
+start 50441 OneI32Tail
+start 50441 OneI32Front
+start 50441 Plus20Tail
+start 50441 Plus20Front
+start 50441 GroupsEven
+start 50441 TenEven
+start 50441 OneI32Even
+start 50441 GroupsWide
+start 50441 TenWide
+start 50441 OneI32Wide
+start 50441 OneI32Varied
+start 50441 Plus20Drift
+start 50441 Plan10
+start 50441 Long
+start 50441 GroupsTail
+start 50441 GroupsFront
+start 52009 TenTail
+start 52009 GroupsFront
+start 52009 GroupsTail
+start 52009 Long
+start 52009 Plan10
+start 52009 Plus20Drift
+start 52009 OneI32Varied
+start 52009 OneI32Wide
+start 52009 TenWide
+start 52009 GroupsWide
+start 52009 OneI32Even
+start 52009 TenEven
+start 52009 GroupsEven
+start 52009 Plus20Front
+start 52009 Plus20Tail
+start 52009 OneI32Front
+start 52009 OneI32Tail
+start 52009 TenFront
+PASS four versions and equal timed inputs
+PASS matched field orders and count-driven reuse 16

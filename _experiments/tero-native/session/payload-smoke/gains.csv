@@ -1,0 +1,13 @@
+profile,op,base,candidate,pairs,gain,low,high,wins,seed_wins,seeds,seed_min,seed_max,wall_gain,wall_low,wall_high,wall_wins,wall_seed_wins,wall_seed_min,wall_seed_max,gc_gain,p99_gain
+OneI32Varied,Encode,release8,flatCalls,2,1.258699,,,2,1,1,1.258699,1.258699,1.258436,,,2,1,1.258436,1.258436,1.169744,
+OneI32Varied,Encode,release8,sharedRows,2,1.076774,,,2,1,1,1.076774,1.076774,1.033061,,,1,1,1.033061,1.033061,1.008648,
+OneI32Varied,Encode,release8,directRowsWrite,2,1.241224,,,2,1,1,1.241224,1.241224,1.241229,,,2,1,1.241229,1.241229,1.1248,
+OneI32Varied,Encode,flatCalls,sharedRows,2,0.872096,,,0,0,1,0.872096,0.872096,0.831457,,,0,0,0.831457,0.831457,0.869563,
+OneI32Varied,Encode,flatCalls,directRowsWrite,2,1.013795,,,1,1,1,1.013795,1.013795,1.013903,,,1,1,1.013903,1.013903,0.984557,
+OneI32Varied,Encode,sharedRows,directRowsWrite,2,1.154008,,,2,1,1,1.154008,1.154008,1.209061,,,2,1,1.209061,1.209061,1.128129,
+OneI32Varied,ReuseEdit,release8,flatCalls,2,1.249991,,,2,1,1,1.249991,1.249991,1.250212,,,2,1,1.250212,1.250212,1.191165,
+OneI32Varied,ReuseEdit,release8,sharedRows,2,1.035397,,,1,1,1,1.035397,1.035397,1.033228,,,1,1,1.033228,1.033228,1.045151,
+OneI32Varied,ReuseEdit,release8,directRowsWrite,2,1.004988,,,1,1,1,1.004988,1.004988,1.002139,,,1,1,1.002139,1.002139,0.969988,
+OneI32Varied,ReuseEdit,flatCalls,sharedRows,2,0.825976,,,0,0,1,0.825976,0.825976,0.82415,,,0,0,0.82415,0.82415,0.874645,
+OneI32Varied,ReuseEdit,flatCalls,directRowsWrite,2,0.805383,,,0,0,1,0.805383,0.805383,0.802899,,,0,0,0.802899,0.802899,0.816368,
+OneI32Varied,ReuseEdit,sharedRows,directRowsWrite,2,0.999965,,,1,0,1,0.999965,0.999965,0.99809,,,1,0,0.99809,0.99809,0.955514,

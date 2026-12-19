@@ -1,0 +1,119 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestAPIContract_AppendObjectApacheRead
+--- PASS: TestAPIContract_AppendObjectApacheRead (0.00s)
+=== RUN   TestAPIContract_ApacheFramesAndCopyLifetime
+--- PASS: TestAPIContract_ApacheFramesAndCopyLifetime (0.00s)
+=== RUN   TestAPIContract_ReusableRecoveryAfterTruncation
+--- PASS: TestAPIContract_ReusableRecoveryAfterTruncation (0.00s)
+=== RUN   TestSyntheticSchedule
+--- PASS: TestSyntheticSchedule (0.36s)
+=== RUN   TestSyntheticCompatibility
+=== RUN   TestSyntheticCompatibility/Fleet
+=== RUN   TestSyntheticCompatibility/Evolved
+=== RUN   TestSyntheticCompatibility/Nested
+=== RUN   TestSyntheticCompatibility/Churn
+--- PASS: TestSyntheticCompatibility (0.22s)
+    --- PASS: TestSyntheticCompatibility/Fleet (0.05s)
+    --- PASS: TestSyntheticCompatibility/Evolved (0.02s)
+    --- PASS: TestSyntheticCompatibility/Nested (0.07s)
+    --- PASS: TestSyntheticCompatibility/Churn (0.08s)
+=== RUN   TestSyntheticWeights
+--- PASS: TestSyntheticWeights (0.00s)
+=== RUN   TestSyntheticSpread
+--- PASS: TestSyntheticSpread (0.23s)
+=== RUN   TestSyntheticGeometry
+--- PASS: TestSyntheticGeometry (0.29s)
+=== RUN   TestSyntheticRPC
+--- PASS: TestSyntheticRPC (0.01s)
+=== RUN   TestApacheContainerInterop
+=== RUN   TestApacheContainerInterop/n3-case0
+=== RUN   TestApacheContainerInterop/n0-case1
+=== RUN   TestApacheContainerInterop/n1-case2
+=== RUN   TestApacheContainerInterop/n2-case3
+=== RUN   TestApacheContainerInterop/n3-case4
+=== RUN   TestApacheContainerInterop/n8-case5
+=== RUN   TestApacheContainerInterop/n9-case6
+=== RUN   TestApacheContainerInterop/n15-case7
+=== RUN   TestApacheContainerInterop/n16-case8
+=== RUN   TestApacheContainerInterop/n17-case9
+=== RUN   TestApacheContainerInterop/n18-case10
+=== RUN   TestApacheContainerInterop/n32-case11
+=== RUN   TestApacheContainerInterop/n64-case12
+=== RUN   TestApacheContainerInterop/n127-case13
+=== RUN   TestApacheContainerInterop/n256-case14
+=== RUN   TestApacheContainerInterop/n1025-case15
+=== RUN   TestApacheContainerInterop/n3-case16
+--- PASS: TestApacheContainerInterop (0.05s)
+    --- PASS: TestApacheContainerInterop/n3-case0 (0.00s)
+    --- PASS: TestApacheContainerInterop/n0-case1 (0.00s)
+    --- PASS: TestApacheContainerInterop/n1-case2 (0.00s)
+    --- PASS: TestApacheContainerInterop/n2-case3 (0.00s)
+    --- PASS: TestApacheContainerInterop/n3-case4 (0.00s)
+    --- PASS: TestApacheContainerInterop/n8-case5 (0.00s)
+    --- PASS: TestApacheContainerInterop/n9-case6 (0.00s)
+    --- PASS: TestApacheContainerInterop/n15-case7 (0.00s)
+    --- PASS: TestApacheContainerInterop/n16-case8 (0.00s)
+    --- PASS: TestApacheContainerInterop/n17-case9 (0.00s)
+    --- PASS: TestApacheContainerInterop/n18-case10 (0.00s)
+    --- PASS: TestApacheContainerInterop/n32-case11 (0.00s)
+    --- PASS: TestApacheContainerInterop/n64-case12 (0.00s)
+    --- PASS: TestApacheContainerInterop/n127-case13 (0.00s)
+    --- PASS: TestApacheContainerInterop/n256-case14 (0.00s)
+    --- PASS: TestApacheContainerInterop/n1025-case15 (0.02s)
+    --- PASS: TestApacheContainerInterop/n3-case16 (0.00s)
+goos: linux
+goarch: amd64
+cpu: INTEL(R) XEON(R) PLATINUM 8573C
+BenchmarkSyntheticMix
+BenchmarkSyntheticMix/Fleet
+BenchmarkSyntheticMix/Fleet/Encode
+BenchmarkSyntheticMix/Fleet/Encode  	       1	   1349155 ns/op	1195.03 MB/s	    741205 messages/s	      1349 ns/msg	       0 B/op	       0 allocs/op
+BenchmarkSyntheticMix/Fleet/Decode
+BenchmarkSyntheticMix/Fleet/Decode  	       1	   3157341 ns/op	 510.65 MB/s	    316722 messages/s	      3157 ns/msg	 4266112 B/op	   18179 allocs/op
+BenchmarkSyntheticMix/Fleet/Reuse
+BenchmarkSyntheticMix/Fleet/Reuse   	       1	   2625255 ns/op	 614.14 MB/s	    380915 messages/s	      2625 ns/msg	 1208832 B/op	    9018 allocs/op
+BenchmarkSyntheticMix/Fleet/EditWrite
+BenchmarkSyntheticMix/Fleet/EditWrite         	       1	   4680205 ns/op	 698.28 MB/s	    213666 messages/s	      4680 ns/msg	 4790656 B/op	   20192 allocs/op
+BenchmarkSyntheticMix/Fleet/ReuseEdit
+BenchmarkSyntheticMix/Fleet/ReuseEdit         	       1	   4914040 ns/op	 665.06 MB/s	    203499 messages/s	      4914 ns/msg	 1351328 B/op	   10425 allocs/op
+BenchmarkSyntheticMix/Plus5
+BenchmarkSyntheticMix/Plus5/Encode
+BenchmarkSyntheticMix/Plus5/Encode            	       1	   3588651 ns/op	 496.35 MB/s	    278656 messages/s	      3589 ns/msg	    5120 B/op	      20 allocs/op
+BenchmarkSyntheticMix/Plus5/Decode
+BenchmarkSyntheticMix/Plus5/Decode            	       1	   3766467 ns/op	 472.91 MB/s	    265501 messages/s	      3766 ns/msg	 4923144 B/op	   25400 allocs/op
+BenchmarkSyntheticMix/Plus5/Reuse
+BenchmarkSyntheticMix/Plus5/Reuse             	       1	   4013298 ns/op	 443.83 MB/s	    249172 messages/s	      4013 ns/msg	 1662888 B/op	   15895 allocs/op
+BenchmarkSyntheticMix/Plus5/EditWrite
+BenchmarkSyntheticMix/Plus5/EditWrite         	       1	   6787966 ns/op	 533.11 MB/s	    147320 messages/s	      6788 ns/msg	 5460488 B/op	   28281 allocs/op
+BenchmarkSyntheticMix/Plus5/ReuseEdit
+BenchmarkSyntheticMix/Plus5/ReuseEdit         	       1	   6997866 ns/op	 517.11 MB/s	    142901 messages/s	      6998 ns/msg	 1829832 B/op	   18154 allocs/op
+BenchmarkSyntheticMix/Plus20
+BenchmarkSyntheticMix/Plus20/Encode
+BenchmarkSyntheticMix/Plus20/Encode           	       1	   2811414 ns/op	 806.32 MB/s	    355693 messages/s	      2811 ns/msg	   20480 B/op	      80 allocs/op
+BenchmarkSyntheticMix/Plus20/Decode
+BenchmarkSyntheticMix/Plus20/Decode           	       1	   6772551 ns/op	 334.72 MB/s	    147655 messages/s	      6773 ns/msg	 6976208 B/op	   47648 allocs/op
+BenchmarkSyntheticMix/Plus20/Reuse
+BenchmarkSyntheticMix/Plus20/Reuse            	       1	   4956281 ns/op	 457.38 MB/s	    201764 messages/s	      4956 ns/msg	 3335632 B/op	   38678 allocs/op
+BenchmarkSyntheticMix/Plus20/EditWrite
+BenchmarkSyntheticMix/Plus20/EditWrite        	       1	   9921103 ns/op	 466.60 MB/s	    100795 messages/s	      9921 ns/msg	 7540152 B/op	   53175 allocs/op
+BenchmarkSyntheticMix/Plus20/ReuseEdit
+BenchmarkSyntheticMix/Plus20/ReuseEdit        	       1	   9113189 ns/op	 507.97 MB/s	    109731 messages/s	      9113 ns/msg	 3586880 B/op	   43652 allocs/op
+BenchmarkSyntheticRPC
+BenchmarkSyntheticRPC/Fleet
+BenchmarkSyntheticRPC/Fleet/Server
+BenchmarkSyntheticRPC/Fleet/Server            	       1	   1940097 ns/op	 927.31 MB/s	      1940 ns/rpc	    515438 rpc/s	  471232 B/op	    3364 allocs/op
+BenchmarkSyntheticRPC/Fleet/Client
+BenchmarkSyntheticRPC/Fleet/Client            	       1	   3971179 ns/op	 453.03 MB/s	      3971 ns/rpc	    251814 rpc/s	 4266112 B/op	   18179 allocs/op
+BenchmarkSyntheticRPC/Plus5
+BenchmarkSyntheticRPC/Plus5/Server
+BenchmarkSyntheticRPC/Plus5/Server            	       1	   2499993 ns/op	 787.21 MB/s	      2500 ns/rpc	    400001 rpc/s	  472256 B/op	    3383 allocs/op
+BenchmarkSyntheticRPC/Plus5/Client
+BenchmarkSyntheticRPC/Plus5/Client            	       1	   4285955 ns/op	 459.18 MB/s	      4286 ns/rpc	    233320 rpc/s	 4923144 B/op	   25400 allocs/op
+BenchmarkSyntheticRPC/Plus20
+BenchmarkSyntheticRPC/Plus20/Server
+BenchmarkSyntheticRPC/Plus20/Server           	       1	   3889537 ns/op	 630.85 MB/s	      3890 ns/rpc	    257100 rpc/s	  486464 B/op	    3442 allocs/op
+BenchmarkSyntheticRPC/Plus20/Client
+BenchmarkSyntheticRPC/Plus20/Client           	       1	   8072704 ns/op	 303.95 MB/s	      8073 ns/rpc	    123874 rpc/s	 6975056 B/op	   47647 allocs/op
+PASS
+ok  	command-line-arguments	2.933s

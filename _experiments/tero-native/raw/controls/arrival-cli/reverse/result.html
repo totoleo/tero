@@ -1,0 +1,108 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Tero 合成负载</title><style>
+:root{color-scheme:light;--ink:#202b36;--accent:#076955;--muted:#526377}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#f4f5f1;font:16px/1.62 system-ui,sans-serif}
+main{max-width:1220px;margin:auto;padding:4vw 3vw}article,details{background:white;border:1px solid #d8deda;border-radius:10px;padding:16px 22px;margin:14px 0}
+h1,h2{line-height:1.25;letter-spacing:-.03em}h2{margin-top:32px}summary,b{font-weight:650}
+summary{cursor:pointer}p,footer{color:var(--muted)}small{font-size:.88em}strong,.good{color:var(--accent)}
+.warn,.slow{color:#a33e18}.warn{background:#fff1e4;border-left:3px solid #bc5622;padding:10px 14px}
+.scroll{overflow:auto}table{border-collapse:collapse;min-width:100%;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{border-bottom:1px solid #ebedeb;text-align:right;padding:9px}th{font-weight:550;color:var(--muted)}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:white}
+td:first-child{font-weight:500}i{display:block;width:100%;min-width:140px;height:5px;background:#e4ebe8}i span{display:block;background:#197460;height:100%}.volume span{background:#456896}
+a{color:var(--accent)}.minor{font-size:.9em}.caps{letter-spacing:.12em;font-weight:700;color:var(--accent)}
+@media(max-width:640px){article,details{padding:10px}body{font-size:15px}table{font-size:14px}h1{font-size:26px}}
+@media print{.scroll{overflow:visible}table{font-size:9px}th,td{padding:3px}body{background:white}details{break-inside:avoid}}
+</style><body><main>
+<div class="caps">TERO　/　go1.26.12　linux amd64</div><h1>Tero 合成负载实测</h1>
+<p class="warn">冒烟检查。用于核对构建和输入，不能据此判断性能。</p>
+<p>每批每协程 1,600 条，1 个工作协程。1 个种子，各 2 轮。每项 2 对计时窗口，计时系数 0.2。</p>
+<p>修复、按包长回收和零容量追加。该组合含五项存储修复。与 PR #8 比较时，计入所列改动的全部成本。只有从零容量开始追加才查找分组提示。非零容量适合检查回退。容量提示只对追加接口起作用。先量长再写入可用作对照。 下方候选编号为 Git 树哈希。</p>
+<p class="minor">基线 64e56ed　候选 5f10210　逻辑核 2　种子 4201</p>
+<p class="minor">GOGC 100　GOMAXPROCS 1　GOMEMLIMIT default</p>
+<h2>输入构成</h2><p>各个种子合计 1,600 条，每条平均 2,869.1 B。每个种子只计一批，所有版本和复用策略共享同一批输入。重复计时不计入下表。</p>
+<article>
+<div class="scroll"><table><thead><tr><th>服务</th><th>消息数</th><th>输入 B</th><th>消息占比</th><th>字节占比</th></tr></thead><tbody>
+<tr><td>额外嵌套</td><td>160</td><td>2,073,650</td><td>10.00%<i class=""><span style="width:10.00000%"></span></i></td><td>45.17%<i class="volume"><span style="width:45.17284%"></span></i></td></tr>
+<tr><td>列表</td><td>448</td><td>1,333,266</td><td>28.00%<i class=""><span style="width:28.00000%"></span></i></td><td>29.04%<i class="volume"><span style="width:29.04415%"></span></i></td></tr>
+<tr><td>批处理</td><td>176</td><td>904,039</td><td>11.00%<i class=""><span style="width:11.00000%"></span></i></td><td>19.69%<i class="volume"><span style="width:19.69378%"></span></i></td></tr>
+<tr><td>网关</td><td>816</td><td>279,525</td><td>51.00%<i class=""><span style="width:51.00000%"></span></i></td><td>6.09%<i class="volume"><span style="width:6.08923%"></span></i></td></tr>
+</tbody></table></div>
+</article>
+<details><summary>按消息类型查看</summary>
+<div class="scroll"><table><thead><tr><th>类型</th><th>消息数</th><th>输入 B</th><th>消息占比</th><th>字节占比</th></tr></thead><tbody>
+<tr><td>ShortI32</td><td>80</td><td>1,120,183</td><td>5.00%<i class=""><span style="width:5.00000%"></span></i></td><td>24.40%<i class="volume"><span style="width:24.40231%"></span></i></td></tr>
+<tr><td>ListOfPtrStructs_64</td><td>104</td><td>908,841</td><td>6.50%<i class=""><span style="width:6.50000%"></span></i></td><td>19.80%<i class="volume"><span style="width:19.79839%"></span></i></td></tr>
+<tr><td>PrimAndStringSlices_256</td><td>53</td><td>675,402</td><td>3.31%<i class=""><span style="width:3.31250%"></span></i></td><td>14.71%<i class="volume"><span style="width:14.71310%"></span></i></td></tr>
+<tr><td>GroupedMaps</td><td>48</td><td>573,789</td><td>3.00%<i class=""><span style="width:3.00000%"></span></i></td><td>12.50%<i class="volume"><span style="width:12.49954%"></span></i></td></tr>
+<tr><td>TenLists</td><td>32</td><td>379,678</td><td>2.00%<i class=""><span style="width:2.00000%"></span></i></td><td>8.27%<i class="volume"><span style="width:8.27099%"></span></i></td></tr>
+<tr><td>ProdMapMatrix</td><td>96</td><td>283,013</td><td>6.00%<i class=""><span style="width:6.00000%"></span></i></td><td>6.17%<i class="volume"><span style="width:6.16522%"></span></i></td></tr>
+<tr><td>ListOfPtrStructs_8</td><td>167</td><td>200,019</td><td>10.44%<i class=""><span style="width:10.43750%"></span></i></td><td>4.36%<i class="volume"><span style="width:4.35726%"></span></i></td></tr>
+<tr><td>BinaryPayload_4KB</td><td>29</td><td>117,996</td><td>1.81%<i class=""><span style="width:1.81250%"></span></i></td><td>2.57%<i class="volume"><span style="width:2.57045%"></span></i></td></tr>
+<tr><td>SmallRPCEnvelope</td><td>495</td><td>92,534</td><td>30.94%<i class=""><span style="width:30.93750%"></span></i></td><td>2.02%<i class="volume"><span style="width:2.01578%"></span></i></td></tr>
+<tr><td>PrimAndStringSlices_32</td><td>49</td><td>78,861</td><td>3.06%<i class=""><span style="width:3.06250%"></span></i></td><td>1.72%<i class="volume"><span style="width:1.71792%"></span></i></td></tr>
+<tr><td>DeepStructTree</td><td>52</td><td>53,039</td><td>3.25%<i class=""><span style="width:3.25000%"></span></i></td><td>1.16%<i class="volume"><span style="width:1.15541%"></span></i></td></tr>
+<tr><td>StringHeavyOptional_Dense</td><td>73</td><td>33,516</td><td>4.56%<i class=""><span style="width:4.56250%"></span></i></td><td>0.73%<i class="volume"><span style="width:0.73012%"></span></i></td></tr>
+<tr><td>UltraWideSparse_136F</td><td>17</td><td>26,134</td><td>1.06%<i class=""><span style="width:1.06250%"></span></i></td><td>0.57%<i class="volume"><span style="width:0.56931%"></span></i></td></tr>
+<tr><td>ScalarAndRequiredDense</td><td>82</td><td>15,854</td><td>5.12%<i class=""><span style="width:5.12500%"></span></i></td><td>0.35%<i class="volume"><span style="width:0.34537%"></span></i></td></tr>
+<tr><td>NestedContainersAndSets</td><td>33</td><td>15,382</td><td>2.06%<i class=""><span style="width:2.06250%"></span></i></td><td>0.34%<i class="volume"><span style="width:0.33508%"></span></i></td></tr>
+<tr><td>StringHeavyOptional_Sparse</td><td>153</td><td>14,732</td><td>9.56%<i class=""><span style="width:9.56250%"></span></i></td><td>0.32%<i class="volume"><span style="width:0.32093%"></span></i></td></tr>
+<tr><td>UnionLike</td><td>29</td><td>1,499</td><td>1.81%<i class=""><span style="width:1.81250%"></span></i></td><td>0.03%<i class="volume"><span style="width:0.03265%"></span></i></td></tr>
+<tr><td>EmptyStruct</td><td>8</td><td>8</td><td>0.50%<i class=""><span style="width:0.50000%"></span></i></td><td>0.00%<i class="volume"><span style="width:0.00017%"></span></i></td></tr>
+</tbody></table></div>
+</details>
+<p class="minor">行分布 varied，键名模式 mixed，同类分块 8，字段演进 10%。实际条数经整数配平。各行百分比独立四舍五入。</p>
+<p class="minor">额外嵌套共 160 条，按服务和类型分别逆序。与上一条同组消息相比，原始对象的编码长度变大 18 次，变小 142 次，持平 0 次。每批按循环计，其他类型位置保持不变。</p>
+<h3>长短列表的相邻变化</h3>
+<p class="minor">每轮按 8 条长列表分组，若短列表不足则减少分组数。按同一个协程、同一类结构体指针列表观察，短列表 6–10 项，长列表 48–80 项。切换数包括每批最后一条到下批第一条。下表合计各输入种子和协程，各计一批。最后两列只看调用复用解码的子序列，跳过独立解码的消息。每个种子的记录和顺序校验值见 list-order.csv。</p>
+<div class="scroll"><table><thead><tr><th>策略</th><th>短列表</th><th>长列表</th><th>切换 / 全部列表</th><th>复用列表</th><th>切换 / 复用列表</th></tr></thead><tbody>
+<tr><td>R0</td><td>167</td><td>104</td><td>26 / 271（9.6%）</td><td>0</td><td>无列表</td></tr>
+<tr><td>R50</td><td>167</td><td>104</td><td>26 / 271（9.6%）</td><td>130</td><td>26 / 130（20.0%）</td></tr>
+<tr><td>R100</td><td>167</td><td>104</td><td>26 / 271（9.6%）</td><td>271</td><td>26 / 271（9.6%）</td></tr>
+</tbody></table></div>
+<p class="warn">解码目标 · 读取序号、标签和 Base，执行默认初始化。160 条嵌套消息各带 125 B 元数据，其中 125 B 会随对象写回。四种扩展模式使用相同输入字节，写回工作量可能不同。原始模式不加这批元数据。</p>
+<p class="warn">额外嵌套压力测试 · 把小字段置于开头。80 条带 16 KiB 大字段，160 条带小字段，合计增加 1,312,400 B。与字段演进独立计数，可重叠。已知字段解码后重新编码不会写出这批未知字段。请按每秒请求数比较吞吐。</p>
+<h2>如何读表</h2><p>倍率为同一轮基线与候选墙钟耗时之比的中位数，超过 1 表示右侧更快。区间按配对中位数的顺序统计量计算。种子内的多轮共享输入，区间仅供参考。绝对值分别取各自的中位数。</p>
+<p>每次从空缓冲开始。两侧都保留最近八条输出，计时包含扩容与重试。量长写入调用 EncodedSize 和 EncodeObject，追加调用 AppendObject。解码在返回前完成。若要让结果跨越下次解码或 Reset，请使用独立解码。复用路径要求目标由调用方独占，且每个工作协程持有自己的解码器。</p>
+<p class="minor">零 GC 列统计没有触发自动回收的计时窗口，依次为左侧和右侧。解码时若集中在一侧，可以增大 --scale 再验证。无分配的编码通常不触发回收。“按先后拆分”列依次给出左侧先测、右侧先测时的倍率中位数。若相差较大，应检查计时长度和机器负载。</p>
+<h2>解码、修改和写回</h2>
+<details open><summary>PR #8 · 追加 → 修复、按包长回收和零容量追加 · 追加　<small>同调用方式，比较实现</small></summary>
+<div class="scroll"><table><thead><tr><th>策略</th><th>复用条数 / 字节占比</th><th>倍率</th><th>配对区间</th><th>胜出轮次</th><th>胜出种子</th><th>左侧先测</th><th>按先后拆分</th><th>零 GC 窗口</th></tr></thead><tbody>
+<tr><td>全部独立</td><td>0.0% / 0.0%</td><td><b class="">1.110×</b></td><td>—</td><td>1 / 2</td><td>1 / 1</td><td>1 / 2</td><td>0.914× / 1.305×</td><td>2 → 2</td></tr>
+<tr><td>随机 50%</td><td>50.0% / 51.7%</td><td><b class="">2.051×</b></td><td>—</td><td>1 / 2</td><td>1 / 1</td><td>1 / 2</td><td>3.654× / 0.448×</td><td>2 → 2</td></tr>
+<tr><td>全部复用</td><td>100.0% / 100.0%</td><td><b class="">1.175×</b></td><td>—</td><td>2 / 2</td><td>1 / 1</td><td>1 / 2</td><td>1.184× / 1.166×</td><td>2 → 2</td></tr>
+</tbody></table></div>
+<p class="minor">每条消息的实际开销</p>
+<div class="scroll"><table><thead><tr><th>策略</th><th>条/秒</th><th>纳秒</th><th>分配 B</th><th>分配次数</th></tr></thead><tbody>
+<tr><td>全部独立</td><td>112,337 → 121,561</td><td>9,081.6 → 8,237.2</td><td>9,465.4 → 9,014.4</td><td>32.94 → 32.89</td></tr>
+<tr><td>随机 50%</td><td>45,530 → 75,133</td><td>23,429.9 → 23,611.6</td><td>7,368.9 → 6,740.0</td><td>26.04 → 24.64</td></tr>
+<tr><td>全部复用</td><td>64,194 → 75,416</td><td>15,577.8 → 13,260.7</td><td>5,114.4 → 4,312.0</td><td>18.35 → 15.65</td></tr>
+</tbody></table></div>
+</details>
+<h2>完整解码</h2>
+<details open><summary>PR #8 → 修复、按包长回收和零容量追加　<small>同调用方式，比较实现</small></summary>
+<div class="scroll"><table><thead><tr><th>策略</th><th>复用条数 / 字节占比</th><th>倍率</th><th>配对区间</th><th>胜出轮次</th><th>胜出种子</th><th>左侧先测</th><th>按先后拆分</th><th>零 GC 窗口</th></tr></thead><tbody>
+<tr><td>全部独立</td><td>0.0% / 0.0%</td><td><b class="">1.211×</b></td><td>—</td><td>2 / 2</td><td>1 / 1</td><td>1 / 2</td><td>1.300× / 1.122×</td><td>2 → 2</td></tr>
+<tr><td>随机 50%</td><td>50.0% / 51.7%</td><td><b class="">0.826×</b></td><td>—</td><td>1 / 2</td><td>0 / 1</td><td>1 / 2</td><td>0.622× / 1.029×</td><td>2 → 2</td></tr>
+<tr><td>全部复用</td><td>100.0% / 100.0%</td><td><b class="">0.816×</b></td><td>—</td><td>1 / 2</td><td>0 / 1</td><td>1 / 2</td><td>1.027× / 0.606×</td><td>2 → 2</td></tr>
+</tbody></table></div>
+<p class="minor">每条消息的实际开销</p>
+<div class="scroll"><table><thead><tr><th>策略</th><th>条/秒</th><th>纳秒</th><th>分配 B</th><th>分配次数</th></tr></thead><tbody>
+<tr><td>全部独立</td><td>164,742 → 199,854</td><td>6,073.0 → 5,049.3</td><td>5,751.2 → 5,751.2</td><td>28.96 → 28.96</td></tr>
+<tr><td>随机 50%</td><td>141,727 → 107,990</td><td>7,828.1 → 9,310.5</td><td>3,857.3 → 3,681.2</td><td>22.55 → 21.21</td></tr>
+<tr><td>全部复用</td><td>118,934 → 97,413</td><td>8,409.4 → 11,074.1</td><td>1,862.5 → 1,514.0</td><td>15.49 → 12.85</td></tr>
+</tbody></table></div>
+</details>
+<h2>完整编码</h2>
+<details open><summary>PR #8 · 追加 → 修复、按包长回收和零容量追加 · 追加　<small>同调用方式，比较实现</small></summary>
+<div class="scroll"><table><thead><tr><th>策略</th><th>复用条数 / 字节占比</th><th>倍率</th><th>配对区间</th><th>胜出轮次</th><th>胜出种子</th><th>左侧先测</th><th>按先后拆分</th><th>零 GC 窗口</th></tr></thead><tbody>
+<tr><td>不适用</td><td>—</td><td><b class="">1.364×</b></td><td>—</td><td>2 / 2</td><td>1 / 1</td><td>1 / 2</td><td>1.273× / 1.454×</td><td>2 → 2</td></tr>
+</tbody></table></div>
+<p class="minor">每条消息的实际开销</p>
+<div class="scroll"><table><thead><tr><th>策略</th><th>条/秒</th><th>纳秒</th><th>分配 B</th><th>分配次数</th></tr></thead><tbody>
+<tr><td>不适用</td><td>316,901 → 429,855</td><td>3,176.1 → 2,326.8</td><td>3,014.7 → 2,658.8</td><td>1.11 → 1.06</td></tr>
+</tbody></table></div>
+</details>
+<footer>仅含合成输入。编码仅展示一次，各策略的重复对照见 gains.csv。可在 comparison.csv 查看各行数值，在 workload.csv 查看分种子的分布。未计网络、业务逻辑和排队。</footer></main></body></html>

@@ -1,0 +1,65 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.03s)
+=== RUN   TestAPIContract_AppendObjectApacheRead
+--- PASS: TestAPIContract_AppendObjectApacheRead (0.03s)
+=== RUN   TestAPIContract_ApacheFramesAndCopyLifetime
+--- PASS: TestAPIContract_ApacheFramesAndCopyLifetime (0.01s)
+=== RUN   TestAPIContract_ReusableRecoveryAfterTruncation
+--- PASS: TestAPIContract_ReusableRecoveryAfterTruncation (0.01s)
+=== RUN   TestSyntheticSchedule
+--- PASS: TestSyntheticSchedule (5.45s)
+=== RUN   TestSyntheticCompatibility
+=== RUN   TestSyntheticCompatibility/Fleet
+=== RUN   TestSyntheticCompatibility/Evolved
+=== RUN   TestSyntheticCompatibility/Nested
+=== RUN   TestSyntheticCompatibility/Churn
+--- PASS: TestSyntheticCompatibility (8.73s)
+    --- PASS: TestSyntheticCompatibility/Fleet (1.10s)
+    --- PASS: TestSyntheticCompatibility/Evolved (0.94s)
+    --- PASS: TestSyntheticCompatibility/Nested (3.70s)
+    --- PASS: TestSyntheticCompatibility/Churn (2.98s)
+=== RUN   TestSyntheticWeights
+--- PASS: TestSyntheticWeights (0.02s)
+=== RUN   TestSyntheticSpread
+--- PASS: TestSyntheticSpread (8.98s)
+=== RUN   TestSyntheticGeometry
+--- PASS: TestSyntheticGeometry (10.80s)
+=== RUN   TestSyntheticRPC
+--- PASS: TestSyntheticRPC (0.52s)
+=== RUN   TestApacheContainerInterop
+=== RUN   TestApacheContainerInterop/n3-case0
+=== RUN   TestApacheContainerInterop/n0-case1
+=== RUN   TestApacheContainerInterop/n1-case2
+=== RUN   TestApacheContainerInterop/n2-case3
+=== RUN   TestApacheContainerInterop/n3-case4
+=== RUN   TestApacheContainerInterop/n8-case5
+=== RUN   TestApacheContainerInterop/n9-case6
+=== RUN   TestApacheContainerInterop/n15-case7
+=== RUN   TestApacheContainerInterop/n16-case8
+=== RUN   TestApacheContainerInterop/n17-case9
+=== RUN   TestApacheContainerInterop/n18-case10
+=== RUN   TestApacheContainerInterop/n32-case11
+=== RUN   TestApacheContainerInterop/n64-case12
+=== RUN   TestApacheContainerInterop/n127-case13
+=== RUN   TestApacheContainerInterop/n256-case14
+=== RUN   TestApacheContainerInterop/n1025-case15
+=== RUN   TestApacheContainerInterop/n3-case16
+--- PASS: TestApacheContainerInterop (0.52s)
+    --- PASS: TestApacheContainerInterop/n3-case0 (0.04s)
+    --- PASS: TestApacheContainerInterop/n0-case1 (0.01s)
+    --- PASS: TestApacheContainerInterop/n1-case2 (0.01s)
+    --- PASS: TestApacheContainerInterop/n2-case3 (0.01s)
+    --- PASS: TestApacheContainerInterop/n3-case4 (0.01s)
+    --- PASS: TestApacheContainerInterop/n8-case5 (0.02s)
+    --- PASS: TestApacheContainerInterop/n9-case6 (0.01s)
+    --- PASS: TestApacheContainerInterop/n15-case7 (0.01s)
+    --- PASS: TestApacheContainerInterop/n16-case8 (0.02s)
+    --- PASS: TestApacheContainerInterop/n17-case9 (0.01s)
+    --- PASS: TestApacheContainerInterop/n18-case10 (0.02s)
+    --- PASS: TestApacheContainerInterop/n32-case11 (0.02s)
+    --- PASS: TestApacheContainerInterop/n64-case12 (0.02s)
+    --- PASS: TestApacheContainerInterop/n127-case13 (0.04s)
+    --- PASS: TestApacheContainerInterop/n256-case14 (0.05s)
+    --- PASS: TestApacheContainerInterop/n1025-case15 (0.19s)
+    --- PASS: TestApacheContainerInterop/n3-case16 (0.01s)
+PASS

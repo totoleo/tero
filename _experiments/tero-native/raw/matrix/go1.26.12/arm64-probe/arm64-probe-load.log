@@ -1,0 +1,27 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.02s)
+=== RUN   TestAPIContract_AppendObjectApacheRead
+--- PASS: TestAPIContract_AppendObjectApacheRead (0.02s)
+=== RUN   TestAPIContract_ApacheFramesAndCopyLifetime
+--- PASS: TestAPIContract_ApacheFramesAndCopyLifetime (0.01s)
+=== RUN   TestAPIContract_ReusableRecoveryAfterTruncation
+--- PASS: TestAPIContract_ReusableRecoveryAfterTruncation (0.01s)
+=== RUN   TestSyntheticSchedule
+--- PASS: TestSyntheticSchedule (4.49s)
+=== RUN   TestSyntheticCompatibility
+=== RUN   TestSyntheticCompatibility/Fleet
+=== RUN   TestSyntheticCompatibility/Evolved
+=== RUN   TestSyntheticCompatibility/Nested
+=== RUN   TestSyntheticCompatibility/Churn
+--- PASS: TestSyntheticCompatibility (5.33s)
+    --- PASS: TestSyntheticCompatibility/Fleet (0.82s)
+    --- PASS: TestSyntheticCompatibility/Evolved (0.53s)
+    --- PASS: TestSyntheticCompatibility/Nested (2.05s)
+    --- PASS: TestSyntheticCompatibility/Churn (1.93s)
+=== RUN   TestSyntheticWeights
+--- PASS: TestSyntheticWeights (0.02s)
+=== RUN   TestSyntheticSpread
+--- PASS: TestSyntheticSpread (6.13s)
+=== RUN   TestSyntheticRPC
+--- PASS: TestSyntheticRPC (0.30s)
+PASS

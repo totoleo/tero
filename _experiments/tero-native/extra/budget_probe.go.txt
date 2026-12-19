@@ -1,0 +1,25 @@
+package tests
+
+import "maps"
+
+const hasGroup = true
+
+//go:noinline
+func knownGroup(values []twoStrings) int {
+	n := 0
+	for j := range values {
+		p := &values[j]
+		g, ok := maps.TeroStringGroup(p.m)
+		if !ok {
+			n += knownLookup(values[j : j+1])
+			continue
+		}
+		a, x, c, y, ok := g.FirstTwo()
+		if !ok {
+			n += knownLookup(values[j : j+1])
+			continue
+		}
+		n += len(a) + len(x) + len(c) + len(y)
+	}
+	return n
+}

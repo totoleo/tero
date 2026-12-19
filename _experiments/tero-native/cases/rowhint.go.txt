@@ -1,0 +1,26 @@
+// The header is only a visit budget. A mismatch with the schema, a duplicate
+// or a truncated value cannot bypass validation, allocation checks, the
+// periodic retirement policy, or the check for an overlapping destination.
+// Only try to estimate groups containing at least two rows.
+func previewRows(plan *reusePlan, buf []byte) uint16 {
+    if len(plan.fields)!=1 || len(buf)<8 {return 0}
+    f:=&plan.fields[0]
+    var count uint32
+    switch {
+    case plan.leafRows || (f.mapInfo!=nil && f.mapInfo.kind==reuseMapI32Rows):
+        if len(buf)<9 || buf[0]!=13 || buf[4]!=15 { return 0 }
+        count=binary.BigEndian.Uint32(buf[5:9])
+    case f.row!=nil && f.row.next!=nil && !plan.skipRows:
+        if buf[0]!=15 {return 0}
+        b:=buf[3:]
+        for r:=f.row;r.next!=nil;r=r.next {
+            if len(b)<5||b[0]!=15{return 0}
+            count=binary.BigEndian.Uint32(b[1:5])
+            if r.next.next!=nil && count!=1 {return 0}
+            b=b[5:]
+        }
+    default:return 0
+    }
+    if count<2 || count>maxStashSlices {return 0}
+    return uint16(count)
+}

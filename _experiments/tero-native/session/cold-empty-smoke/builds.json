@@ -1,0 +1,20 @@
+{
+  "sources": {
+    "append8": {
+      "complete": "5e43de6ce6b70ecccc6c82a94a3014d81e90d905afa9fdac13ab5cb53700916d",
+      "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772",
+      "harness": "ec9b05c554e2d2dab230d50c4ae99e4f4c2bcb02ed8c6a6570a68eacb8a47710"
+    },
+    "deep8": {
+      "complete": "b6212a20a23764fc56f44c7949c1dd15a04969a45da3702c8d84623353dd1c8e",
+      "library": "9df5d8aae34c2def16aa55d0c73a9aab913eaf9c56a82c5d47f6fb8ad23223bf",
+      "harness": "ec9b05c554e2d2dab230d50c4ae99e4f4c2bcb02ed8c6a6570a68eacb8a47710"
+    },
+    "emptyOnly": {
+      "complete": "a885d5aec6399c3c26d8f816a95ba4b0dd6c46def175ca76586d0414ae356d88",
+      "library": "b03bf59f6d21f39e480b37a14d191d197d68274e6d111a9db7ec76c7106a3ce1",
+      "harness": "ec9b05c554e2d2dab230d50c4ae99e4f4c2bcb02ed8c6a6570a68eacb8a47710"
+    }
+  },
+  "compiler": "go version go1.26.12 linux/amd64"
+}

@@ -1,0 +1,65 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS equal values, same number of reused pointers, hidden old references by version
+PASS item values and truncated prefixes release8
+PASS item values and truncated prefixes revised
+PASS item values and truncated prefixes zeroChildren
+PASS item values and truncated prefixes exactChildren
+PASS item values and truncated prefixes enoughChildren
+built revised
+built zeroChildren
+built exactChildren
+built enoughChildren
+start 272903 Feed
+PASS 4 versions and equal timed inputs
+PASS bounded inner storage 1
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS equal values, same number of reused pointers, hidden old references by version
+PASS item values and truncated prefixes release8
+PASS item values and truncated prefixes revised
+PASS item values and truncated prefixes zeroChildren
+PASS item values and truncated prefixes exactChildren
+PASS item values and truncated prefixes enoughChildren
+built revised
+built zeroChildren
+built exactChildren
+built enoughChildren
+start 272903 Feed
+start 272903 Fleet
+start 272903 Plan10
+start 272903 Plus20Drift
+start 272903 Plus20Wide
+start 272903 SpreadLong
+start 272903 Short
+start 272903 Long
+start 272903 GroupsWide
+start 284183 Feed
+start 284183 GroupsWide
+start 284183 Long
+start 284183 Short
+start 284183 SpreadLong
+start 284183 Plus20Wide
+start 284183 Plus20Drift
+start 284183 Plan10
+start 284183 Fleet
+start 291239 Plan10
+start 291239 Plus20Drift
+start 291239 Plus20Wide
+start 291239 SpreadLong
+start 291239 Short
+start 291239 Long
+start 291239 GroupsWide
+start 291239 Feed
+start 291239 Fleet
+start 310627 Plan10
+start 310627 Fleet
+start 310627 Feed
+start 310627 GroupsWide
+start 310627 Long
+start 310627 Short
+start 310627 SpreadLong
+start 310627 Plus20Wide
+start 310627 Plus20Drift
+PASS 4 versions and equal timed inputs
+PASS bounded inner storage 9

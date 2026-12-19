@@ -1,0 +1,11 @@
+verified policy8 b00098844310b4dccc7f3ae2bef50a0d26134e8b911e3393255a5050c1d6b98a
+built policy8
+verified policyAccepted d148e3975f6ce05e5d26e396469204c01468befaba39f24851572bbe6449eda2
+built policyAccepted
+start 4201 FleetR0 policy8 policyAccepted
+done 4201 FleetR0 0.8 s
+Checked 1 batches, 2 comparisons.
+FleetR0 Reuse policy8 -> policyAccepted wall 1.057 2 / 2
+FleetR0 ReuseEdit policy8 -> policyAccepted wall 0.907 0 / 2
+Verified inputs for 1 batches.
+Smoke run only. Do not use these timings to claim a speedup.

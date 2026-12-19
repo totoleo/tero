@@ -1,0 +1,7 @@
+profile,op,base,candidate,pairs,gain,low,high,wins,seed_wins,seeds,seed_min,seed_max,wall_gain,wall_low,wall_high,wall_wins,wall_seed_wins,wall_seed_min,wall_seed_max,gc_gain,p99_gain
+TrialR0,Encode,append8,appendCount,2,1.096357,,,2,1,1,1.096357,1.096357,1.021278,,,2,1,1.021278,1.021278,1.06424,
+TrialR0,Reuse,append8,appendCount,2,1.259233,,,2,1,1,1.259233,1.259233,1.255857,,,2,1,1.255857,1.255857,1.230751,
+TrialR0,ReuseEdit,append8,appendCount,2,0.938541,,,0,0,1,0.938541,0.938541,0.939831,,,0,0,0.939831,0.939831,0.91292,
+TrialR75,Encode,append8,appendCount,2,2.253677,,,2,1,1,2.253677,2.253677,2.274889,,,2,1,2.274889,2.274889,2.127253,
+TrialR75,Reuse,append8,appendCount,2,1.398666,,,2,1,1,1.398666,1.398666,1.351672,,,2,1,1.351672,1.351672,1.378365,
+TrialR75,ReuseEdit,append8,appendCount,2,1.246693,,,2,1,1,1.246693,1.246693,1.265991,,,2,1,1.265991,1.265991,1.175812,

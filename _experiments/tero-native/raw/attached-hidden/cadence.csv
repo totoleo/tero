@@ -1,0 +1,17 @@
+version,targets,runs,calls_each,kept,min_kept,max_kept
+linkedRows,1,5,268,0,0,0
+linkedRows,2,5,268,0,0,0
+linkedRows,8,5,268,0,0,0
+linkedRows,64,5,268,0,0,0
+linkedRows,65,5,268,0,0,0
+linkedRows,67,5,268,0,0,0
+linkedRows,128,5,268,0,0,0
+linkedRows,131,5,268,0,0,0
+pairedRows,1,5,268,0,0,0
+pairedRows,2,5,268,0,0,0
+pairedRows,8,5,268,0,0,0
+pairedRows,64,5,268,0,0,0
+pairedRows,65,5,268,0,0,0
+pairedRows,67,5,268,0,0,0
+pairedRows,128,5,268,0,0,0
+pairedRows,131,5,268,0,0,0

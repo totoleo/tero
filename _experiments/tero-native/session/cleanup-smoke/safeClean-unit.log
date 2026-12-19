@@ -1,0 +1,20 @@
+=== RUN   TestMapListCursor
+--- PASS: TestMapListCursor (0.00s)
+=== RUN   TestReuseNestedSliceOverlap
+--- PASS: TestReuseNestedSliceOverlap (0.00s)
+=== RUN   TestReusePointerToField
+--- PASS: TestReusePointerToField (0.00s)
+=== RUN   TestReusePointerToSlice
+--- PASS: TestReusePointerToSlice (0.00s)
+=== RUN   TestReusePointerBeforeSlice
+--- PASS: TestReusePointerBeforeSlice (0.00s)
+=== RUN   TestReusableRanges
+--- PASS: TestReusableRanges (0.00s)
+=== RUN   TestReuseRejectedStringRows
+--- PASS: TestReuseRejectedStringRows (0.01s)
+=== RUN   TestReuseUnmappedState
+--- PASS: TestReuseUnmappedState (0.00s)
+=== RUN   TestReuseTaggedContainer
+--- PASS: TestReuseTaggedContainer (0.00s)
+PASS
+ok  	github.com/cloudwego/frugal/internal/jit/codec	0.042s

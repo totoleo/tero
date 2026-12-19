@@ -1,0 +1,93 @@
+PASS release8 28672
+PASS accepted 28672
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+checking slots single8
+checking slots bands8
+built accepted
+checking slots singleFull
+checking slots bandsFull
+start 2389 Plus20Wide single8 singleFull bands8 bandsFull
+done 2389 Plus20Wide 5.1 s
+Checked 1 batches, 12 comparisons.
+Plus20Wide Reuse single8 -> bandsFull wall 0.89 1 / 2
+Plus20Wide ReuseEdit single8 -> bandsFull wall 1.491 2 / 2
+PASS identical inputs, binaries and independent warm-heap trials
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+checking slots single8
+checking slots bands8
+built accepted
+checking slots singleFull
+checking slots bandsFull
+start 2389 GroupsWide single8 singleFull bands8 bandsFull
+done 2389 GroupsWide 49.7 s
+start 2389 TenWide single8 singleFull bands8 bandsFull
+done 2389 TenWide 72.9 s
+start 2389 OneI32Varied single8 singleFull bands8 bandsFull
+done 2389 OneI32Varied 38.1 s
+start 2389 OneI32Wide single8 singleFull bands8 bandsFull
+done 2389 OneI32Wide 29.1 s
+start 2389 Plus20Wide single8 singleFull bands8 bandsFull
+done 2389 Plus20Wide 22.4 s
+start 2389 Plus20Skew single8 singleFull bands8 bandsFull
+done 2389 Plus20Skew 22.9 s
+start 2389 Plus20Varied single8 singleFull bands8 bandsFull
+done 2389 Plus20Varied 21.5 s
+start 2389 GroupsEven single8 singleFull bands8 bandsFull
+done 2389 GroupsEven 36.7 s
+start 2389 Plus20Even single8 singleFull bands8 bandsFull
+done 2389 Plus20Even 20.6 s
+start 4073 GroupsWide single8 singleFull bands8 bandsFull
+done 4073 GroupsWide 45.0 s
+start 4073 Plus20Even single8 singleFull bands8 bandsFull
+done 4073 Plus20Even 17.7 s
+start 4073 GroupsEven single8 singleFull bands8 bandsFull
+done 4073 GroupsEven 31.8 s
+start 4073 Plus20Varied single8 singleFull bands8 bandsFull
+done 4073 Plus20Varied 20.3 s
+start 4073 Plus20Skew single8 singleFull bands8 bandsFull
+done 4073 Plus20Skew 22.4 s
+start 4073 Plus20Wide single8 singleFull bands8 bandsFull
+done 4073 Plus20Wide 23.1 s
+start 4073 OneI32Wide single8 singleFull bands8 bandsFull
+done 4073 OneI32Wide 28.1 s
+start 4073 OneI32Varied single8 singleFull bands8 bandsFull
+done 4073 OneI32Varied 27.1 s
+start 4073 TenWide single8 singleFull bands8 bandsFull
+done 4073 TenWide 43.8 s
+start 5741 OneI32Varied single8 singleFull bands8 bandsFull
+done 5741 OneI32Varied 28.4 s
+start 5741 OneI32Wide single8 singleFull bands8 bandsFull
+done 5741 OneI32Wide 27.6 s
+start 5741 Plus20Wide single8 singleFull bands8 bandsFull
+done 5741 Plus20Wide 20.3 s
+start 5741 Plus20Skew single8 singleFull bands8 bandsFull
+done 5741 Plus20Skew 21.7 s
+start 5741 Plus20Varied single8 singleFull bands8 bandsFull
+done 5741 Plus20Varied 19.9 s
+start 5741 GroupsEven single8 singleFull bands8 bandsFull
+done 5741 GroupsEven 31.3 s
+start 5741 Plus20Even single8 singleFull bands8 bandsFull
+done 5741 Plus20Even 20.4 s
+start 5741 GroupsWide single8 singleFull bands8 bandsFull
+done 5741 GroupsWide 50.4 s
+start 5741 TenWide single8 singleFull bands8 bandsFull
+done 5741 TenWide 44.6 s
+start 8389 OneI32Varied single8 singleFull bands8 bandsFull
+done 8389 OneI32Varied 27.6 s
+start 8389 TenWide single8 singleFull bands8 bandsFull
+done 8389 TenWide 48.7 s
+start 8389 GroupsWide single8 singleFull bands8 bandsFull
+done 8389 GroupsWide 44.8 s
+start 8389 Plus20Even single8 singleFull bands8 bandsFull
+done 8389 Plus20Even 23.3 s
+start 8389 GroupsEven single8 singleFull bands8 bandsFull
+retry 8389 GroupsEven
+retry 8389 Plus20Varied
+retry 8389 Plus20Skew
+retry 8389 Plus20Wide
+retry 8389 OneI32Wide
+PASS all slot batches

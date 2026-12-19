@@ -1,0 +1,4 @@
+usage: rerun.py [-h] [--cpu CPU] [--smoke] [--allow-probe]
+                {accept,accept127,alias,append,arena,attached,attached-shape,binding,bounded,buffers,candidates,cap-hints,chunks,clean127,combined,concurrent,curve,delivery,delivery127,distribution,dual,dualDelivery,dualedit,edit,encoder,encoding,exchange,fastcopy,final,final127,fresh,fresh127,fusion,geometry,group,group127,grouped,groupmix,guard,guarded,history,initial,isolate,joined,larger,leaf,main,mixed,namechange,names,nil-hints,pack,parallel,policy,prefix,probe,queue,recycling,regions,release,repeat127,rerow,rootage,rotation,rows,rpc,samecalls,sizing,stack,steady,stream,stress,stride,sustained,tags,toolchain,track,typed,varied,waves,words,write}
+                output
+rerun.py: error: One of these builds needs a private Go overlay. Select --allow-probe to opt in.

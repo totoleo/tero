@@ -1,0 +1,14 @@
+{
+  "release8": {
+    "snapshot": "release8",
+    "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772",
+    "harness": "127bfc038f5828443b2d54f07ba11b4fe538fcf65ff55964ce12eba5edd30bd8",
+    "source_sha256": "faa6d5d6ce4a19e35f4f5aaf95433e4da40a0867f1feb32375c1bef73d4a8fec"
+  },
+  "accepted": {
+    "snapshot": "accepted",
+    "library": "48a161eb2737f8943efbd82b912b9c40cefb972623cd7e990877675aa06fc624",
+    "harness": "127bfc038f5828443b2d54f07ba11b4fe538fcf65ff55964ce12eba5edd30bd8",
+    "source_sha256": "59e159ee85b665c6f481fd2d1d39408cc90be61fd8df6d27f588ee6f720b8e1b"
+  }
+}

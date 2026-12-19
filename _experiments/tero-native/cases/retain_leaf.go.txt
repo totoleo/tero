@@ -1,0 +1,49 @@
+// Restrict the experiment to a single map of scalar/string rows. A
+// second consumer of the same pointer type could switch decode paths
+// on a partial frame. No child storage is shared with that general stash.
+func asLeafMap(plan *reusePlan) bool {
+    if plan.trackStructRanges || len(plan.fields)!=1 || plan.fields[0].kind!=reuseFieldMap {return false}
+    t:=plan.fields[0].ft
+    if t.PkgPath()!="" || t.Key()!=reflect.TypeOf(int32(0)) || t.Elem().PkgPath()!="" ||
+        t.Elem().Kind()!=reflect.Slice || t.Elem().Elem().PkgPath()!="" || t.Elem().Elem().Kind()!=reflect.Pointer {
+        return false
+    }
+    child:=t.Elem().Elem().Elem()
+    if child.Kind()!=reflect.Struct || child.Size()==0 || child.NumField()>32 {return false}
+    if _,ok:=reflect.PointerTo(child).MethodByName("InitDefault");ok{return false}
+    for i:=0;i<child.NumField();i++{
+        field:=child.Field(i)
+        if field.PkgPath!="" || field.Anonymous {return false}
+        switch field.Type.Kind(){
+        case reflect.Bool,reflect.Int8,reflect.Uint8,reflect.Int16,reflect.Int32,reflect.Int64,reflect.Float64,reflect.String:
+        default: return false
+        }
+    }
+    return true
+}
+
+// Store unique pointers inside their own slices. The map type is the
+// private key for these loaned rows. The only consumer verifies all fields
+// before using old storage, and resets an object on every slow-path miss.
+func harvestLeafRows(p *reusePlan,root unsafe.Pointer,s *reuseStash) {
+    f:=&p.fields[0]
+    raw:=*(*unsafe.Pointer)(unsafe.Add(root,f.offset))
+    if raw==nil || !s.markSeen(raw) {return}
+    m:=*(*map[int32][]unsafe.Pointer)(unsafe.Pointer(&raw))
+    budget:=maxStashStructs
+    if len(m)<=maxStashSlices {
+        for _,row:= range m{
+            n:=len(row)
+            data:=unsafe.Pointer(unsafe.SliceData(row))
+            if n==0 || n>budget || cap(row)>maxStashStructs || !s.markSeen(data) || !s.reserve(data,cap(row),unsafe.Sizeof(data)) {continue}
+            budget-=n
+            for j,ptr:=range row {
+                if ptr!=nil && !s.markSeen(ptr) {row[j]=nil}
+            }
+            s.pushSlice(f.mapInfo.rtKey,data,n)
+        }
+    }
+    clearMap(m)
+    s.pushMap(f.mapInfo.rtKey,raw)
+}
+

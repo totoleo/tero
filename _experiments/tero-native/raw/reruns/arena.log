@@ -1,0 +1,15 @@
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built accepted
+verified arena64 1656bb24a59d34cd7bfc44ea1ae93d55ab8d1ba051bf21d28cabbb08ce58ebbf
+built arena64
+verified arena256 b7a6dca2d97c230f50fd3bbbb3649040aa0c08a9ab715d2e4c40f04e01c1a353
+built arena256
+verified arenaAdaptive 533da514b206576ad39321dee82fdd19e18c8758f8d37d005d6c36361f60c002
+built arenaAdaptive
+start 1361 Fleet accepted arena64 arena256 arenaAdaptive
+done 1361 Fleet 2.0 s
+Checked 1 batches, 12 comparisons.
+Fleet Reuse accepted -> arenaAdaptive wall 0.707 1 / 2
+Fleet ReuseEdit accepted -> arenaAdaptive wall 1.088 2 / 2
+Verified inputs for 1 batches.
+Smoke run only. Do not use these timings to claim a speedup.

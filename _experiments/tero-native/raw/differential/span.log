@@ -1,0 +1,7 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestDifferentialWire
+DIFF reuse=false total=29399 success=1145 sha=63a0767e2d1de4e6c14ed9121724b5b7089fc70c161ac48f9794ae60aa70d272
+DIFF reuse=true total=29399 success=1145 sha=863d8c5a0ba40ec800fe46c1ca9abbf0378b3a0fcf4f0e4be914332a33b2684c
+--- PASS: TestDifferentialWire (0.63s)
+PASS

@@ -1,0 +1,11 @@
+=== RUN   TestAdaptiveMapDirectWriter
+--- PASS: TestAdaptiveMapDirectWriter (0.00s)
+=== RUN   TestFlatRowWires
+FLAT 129 12178 12 f514bf398fbc3b300594e61858fd35ccf766ab74197616a65e832c62c530aa9c
+--- PASS: TestFlatRowWires (0.03s)
+=== RUN   TestFlatMapMutation
+--- PASS: TestFlatMapMutation (0.01s)
+=== RUN   TestMapListCursor
+--- PASS: TestMapListCursor (0.00s)
+PASS
+ok  	github.com/cloudwego/frugal/internal/jit/codec	0.048s

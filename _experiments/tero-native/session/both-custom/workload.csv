@@ -1,0 +1,5 @@
+seed,group,name,messages,input_B,message_pct,byte_pct
+4201,ByType,GroupedMaps,16,58016,33.333333,28.246475
+4201,ByType,ShortI32,16,90784,33.333333,44.200358
+4201,ByType,TenLists,16,56592,33.333333,27.553167
+4201,ByService,Nested,48,205392,100.0,100.0

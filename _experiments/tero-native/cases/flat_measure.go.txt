@@ -1,0 +1,23 @@
+// A compiled child with no optional values and at most one variable
+// length has a single formula. Move the decision outside all map rows.
+// The caller only selects a previously resolved program, never forcing
+// the compilation of a value for all-empty or all-nil input.
+func simpleRowLength(p *encProg) bool {
+    return p!=nil && p.flatMeasure && len(p.flatLists)==0 && (len(p.flatTerms)==0 ||
+        len(p.flatTerms)==1 && p.flatTerms[0].mult==1 && p.flatTerms[0].lenOff!=0)
+}
+
+func measureFlatRows[K int32|int64|string](m map[K][]unsafe.Pointer,size int,p *encProg) int{
+    base:=p.flatBase
+    var offset uintptr
+    if len(p.flatTerms)!=0{offset=p.flatTerms[0].lenOff}
+    for k,row:=range m{
+        if key,ok:=any(k).(string);ok{size+=len(key)}
+        size+=base*len(row)
+        for _,el:=range row{
+            if el==nil{size-=base-1
+            }else if offset!=0{size+=*(*int)(unsafe.Add(el,offset))}
+        }
+    }
+    return size
+}

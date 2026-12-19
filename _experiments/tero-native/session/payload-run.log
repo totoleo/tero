@@ -1,0 +1,55 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS ['FLAT 129 12178 12 f514bf398fbc3b300594e61858fd35ccf766ab74197616a65e832c62c530aa9c', 'PAYLOAD 60 7790 80df4071a30a92839a07dce5fd955de98d177bb626248250015bbc2525ed509a']
+built release8
+built flatCalls
+built sharedRows
+built directRowsWrite
+start 807319 OneI32Varied
+PASS 4 versions and equal timed inputs
+PASS payload rows ['FLAT 129 12178 12 f514bf398fbc3b300594e61858fd35ccf766ab74197616a65e832c62c530aa9c', 'PAYLOAD 60 7790 80df4071a30a92839a07dce5fd955de98d177bb626248250015bbc2525ed509a']
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS ['FLAT 129 12178 12 f514bf398fbc3b300594e61858fd35ccf766ab74197616a65e832c62c530aa9c', 'PAYLOAD 60 7790 80df4071a30a92839a07dce5fd955de98d177bb626248250015bbc2525ed509a']
+built release8
+built flatCalls
+built sharedRows
+built directRowsWrite
+start 807319 OneI32Varied
+start 807319 OneI32Even
+start 807319 OneI32
+start 807319 OneI32Wide
+start 807319 Matrix
+start 807319 Plan10
+start 807319 Plus20Drift
+start 807319 Fleet
+start 807319 GroupsWide
+start 834733 OneI32Varied
+start 834733 GroupsWide
+start 834733 Fleet
+start 834733 Plus20Drift
+start 834733 Plan10
+start 834733 Matrix
+start 834733 OneI32Wide
+start 834733 OneI32
+start 834733 OneI32Even
+start 857683 OneI32
+start 857683 OneI32Wide
+start 857683 Matrix
+start 857683 Plan10
+start 857683 Plus20Drift
+start 857683 Fleet
+start 857683 GroupsWide
+start 857683 OneI32Varied
+start 857683 OneI32Even
+start 873509 OneI32
+start 873509 OneI32Even
+start 873509 OneI32Varied
+start 873509 GroupsWide
+start 873509 Fleet
+start 873509 Plus20Drift
+start 873509 Plan10
+start 873509 Matrix
+start 873509 OneI32Wide
+PASS 4 versions and equal timed inputs
+PASS payload rows ['FLAT 129 12178 12 f514bf398fbc3b300594e61858fd35ccf766ab74197616a65e832c62c530aa9c', 'PAYLOAD 60 7790 80df4071a30a92839a07dce5fd955de98d177bb626248250015bbc2525ed509a']

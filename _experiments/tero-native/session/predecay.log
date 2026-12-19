@@ -1,0 +1,11 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+counting append8 AfterSpike
+Traceback (most recent call last):
+  File "/workspace/tero-native/fresh_append.py", line 102, in <module>
+    if not p.check_only:launch(p.folder,p.order,p.cpu,p.resume,p.decay)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/tero-native/fresh_append.py", line 63, in launch
+    if resp.returncode:raise RuntimeError((name,profile,seed,resp.stdout[-1700:]))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: ('append8', 'AfterSpike', 1921919, '=== RUN   TestAPIContract_Backend\n--- PASS: TestAPIContract_Backend (0.01s)\n=== RUN   TestAppendAccount\n    append_account_test.go:25: unexpected encoded size 3537\n--- FAIL: TestAppendAccount (1.65s)\nFAIL\n')

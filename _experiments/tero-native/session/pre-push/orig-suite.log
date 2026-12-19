@@ -1,0 +1,158 @@
+RUN 1
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 2
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 3
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 4
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 5
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 6
+--- FAIL: TestEmptyHintOutput (0.02s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 7
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 8
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 9
+--- FAIL: TestEmptyHintOutput (0.00s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 10
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 11
+--- FAIL: TestEmptyHintOutput (0.02s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 12
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 13
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 14
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 15
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 16
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 17
+--- FAIL: TestEmptyHintOutput (0.03s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 18
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 19
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 20
+--- FAIL: TestEmptyHintOutput (0.02s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 21
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 22
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 23
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 24
+PASS
+RUN 25
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 26
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 27
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 28
+--- FAIL: TestEmptyHintOutput (0.00s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 29
+--- FAIL: TestEmptyHintOutput (0.00s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 30
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 31
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 32
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 33
+--- FAIL: TestEmptyHintOutput (0.00s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 34
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 35
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 36
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 37
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 38
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 39
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+RUN 40
+--- FAIL: TestEmptyHintOutput (0.01s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL

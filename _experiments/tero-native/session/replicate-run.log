@@ -1,0 +1,236 @@
+PASS release8 28672
+PASS accepted 28672
+PASS release8 28672
+PASS accepted 28672
+built release8g127
+built acceptedg127
+Checked 48 batches, 40 comparisons.
+Groups Encode release8g127 -> acceptedg127 wall 0.919 17 / 36
+Groups Decode release8g127 -> acceptedg127 wall 1.076 22 / 36
+Groups Reuse release8g127 -> acceptedg127 wall 2.645 35 / 36
+Groups EditWrite release8g127 -> acceptedg127 wall 1.03 20 / 36
+Groups ReuseEdit release8g127 -> acceptedg127 wall 1.472 29 / 36
+Ten Encode release8g127 -> acceptedg127 wall 0.982 17 / 36
+Ten Decode release8g127 -> acceptedg127 wall 1.017 19 / 36
+Ten Reuse release8g127 -> acceptedg127 wall 2.73 34 / 36
+Ten EditWrite release8g127 -> acceptedg127 wall 1.027 20 / 36
+Ten ReuseEdit release8g127 -> acceptedg127 wall 1.828 33 / 36
+OneI32 Encode release8g127 -> acceptedg127 wall 1.083 23 / 36
+OneI32 Decode release8g127 -> acceptedg127 wall 1.001 18 / 36
+OneI32 Reuse release8g127 -> acceptedg127 wall 1.374 30 / 36
+OneI32 EditWrite release8g127 -> acceptedg127 wall 0.907 16 / 36
+OneI32 ReuseEdit release8g127 -> acceptedg127 wall 1.419 28 / 36
+Fleet Encode release8g127 -> acceptedg127 wall 0.959 16 / 36
+Fleet Decode release8g127 -> acceptedg127 wall 1.132 22 / 36
+Fleet Reuse release8g127 -> acceptedg127 wall 1.061 20 / 36
+Fleet EditWrite release8g127 -> acceptedg127 wall 0.958 15 / 36
+Fleet ReuseEdit release8g127 -> acceptedg127 wall 1.048 20 / 36
+Plus5 Encode release8g127 -> acceptedg127 wall 1.005 18 / 36
+Plus5 Decode release8g127 -> acceptedg127 wall 1.12 21 / 36
+Plus5 Reuse release8g127 -> acceptedg127 wall 1.167 28 / 36
+Plus5 EditWrite release8g127 -> acceptedg127 wall 1.02 22 / 36
+Plus5 ReuseEdit release8g127 -> acceptedg127 wall 1.171 27 / 36
+Plus20 Encode release8g127 -> acceptedg127 wall 1.03 22 / 36
+Plus20 Decode release8g127 -> acceptedg127 wall 0.991 17 / 36
+Plus20 Reuse release8g127 -> acceptedg127 wall 1.379 30 / 36
+Plus20 EditWrite release8g127 -> acceptedg127 wall 0.984 17 / 36
+Plus20 ReuseEdit release8g127 -> acceptedg127 wall 1.369 28 / 36
+Long Encode release8g127 -> acceptedg127 wall 0.98 16 / 36
+Long Decode release8g127 -> acceptedg127 wall 0.946 16 / 36
+Long Reuse release8g127 -> acceptedg127 wall 1.074 22 / 36
+Long EditWrite release8g127 -> acceptedg127 wall 1.05 21 / 36
+Long ReuseEdit release8g127 -> acceptedg127 wall 1.033 19 / 36
+Matrix Encode release8g127 -> acceptedg127 wall 0.981 16 / 36
+Matrix Decode release8g127 -> acceptedg127 wall 0.986 18 / 36
+Matrix Reuse release8g127 -> acceptedg127 wall 1.009 19 / 36
+Matrix EditWrite release8g127 -> acceptedg127 wall 1.004 19 / 36
+Matrix ReuseEdit release8g127 -> acceptedg127 wall 1.055 21 / 36
+built geometry8
+built geometryAccepted
+Checked 80 batches, 100 comparisons.
+GroupsEven Encode geometry8 -> geometryAccepted wall 1.06 14 / 24
+GroupsEven Decode geometry8 -> geometryAccepted wall 1.016 13 / 24
+GroupsEven Reuse geometry8 -> geometryAccepted wall 3.0 24 / 24
+GroupsEven EditWrite geometry8 -> geometryAccepted wall 0.986 11 / 24
+GroupsEven ReuseEdit geometry8 -> geometryAccepted wall 1.994 24 / 24
+GroupsVaried Encode geometry8 -> geometryAccepted wall 0.972 9 / 24
+GroupsVaried Decode geometry8 -> geometryAccepted wall 0.969 9 / 24
+GroupsVaried Reuse geometry8 -> geometryAccepted wall 1.501 22 / 24
+GroupsVaried EditWrite geometry8 -> geometryAccepted wall 0.99 9 / 24
+GroupsVaried ReuseEdit geometry8 -> geometryAccepted wall 1.43 22 / 24
+GroupsWide Encode geometry8 -> geometryAccepted wall 0.971 9 / 24
+GroupsWide Decode geometry8 -> geometryAccepted wall 0.971 10 / 24
+GroupsWide Reuse geometry8 -> geometryAccepted wall 0.771 3 / 24
+GroupsWide EditWrite geometry8 -> geometryAccepted wall 0.999 12 / 24
+GroupsWide ReuseEdit geometry8 -> geometryAccepted wall 0.89 6 / 24
+GroupsSkew Encode geometry8 -> geometryAccepted wall 0.963 10 / 24
+GroupsSkew Decode geometry8 -> geometryAccepted wall 0.93 8 / 24
+GroupsSkew Reuse geometry8 -> geometryAccepted wall 0.824 4 / 24
+GroupsSkew EditWrite geometry8 -> geometryAccepted wall 0.956 10 / 24
+GroupsSkew ReuseEdit geometry8 -> geometryAccepted wall 0.874 8 / 24
+TenEven Encode geometry8 -> geometryAccepted wall 1.042 14 / 24
+TenEven Decode geometry8 -> geometryAccepted wall 1.005 13 / 24
+TenEven Reuse geometry8 -> geometryAccepted wall 2.562 24 / 24
+TenEven EditWrite geometry8 -> geometryAccepted wall 1.008 13 / 24
+TenEven ReuseEdit geometry8 -> geometryAccepted wall 1.877 23 / 24
+TenVaried Encode geometry8 -> geometryAccepted wall 1.036 13 / 24
+TenVaried Decode geometry8 -> geometryAccepted wall 0.983 12 / 24
+TenVaried Reuse geometry8 -> geometryAccepted wall 1.526 24 / 24
+TenVaried EditWrite geometry8 -> geometryAccepted wall 0.985 11 / 24
+TenVaried ReuseEdit geometry8 -> geometryAccepted wall 1.298 23 / 24
+TenWide Encode geometry8 -> geometryAccepted wall 1.014 13 / 24
+TenWide Decode geometry8 -> geometryAccepted wall 1.062 16 / 24
+TenWide Reuse geometry8 -> geometryAccepted wall 0.789 4 / 24
+TenWide EditWrite geometry8 -> geometryAccepted wall 0.996 12 / 24
+TenWide ReuseEdit geometry8 -> geometryAccepted wall 0.859 3 / 24
+TenSkew Encode geometry8 -> geometryAccepted wall 1.037 15 / 24
+TenSkew Decode geometry8 -> geometryAccepted wall 0.978 10 / 24
+TenSkew Reuse geometry8 -> geometryAccepted wall 0.817 4 / 24
+TenSkew EditWrite geometry8 -> geometryAccepted wall 1.035 13 / 24
+TenSkew ReuseEdit geometry8 -> geometryAccepted wall 0.881 4 / 24
+OneI32Even Encode geometry8 -> geometryAccepted wall 1.036 14 / 24
+OneI32Even Decode geometry8 -> geometryAccepted wall 0.988 11 / 24
+OneI32Even Reuse geometry8 -> geometryAccepted wall 1.539 23 / 24
+OneI32Even EditWrite geometry8 -> geometryAccepted wall 0.974 11 / 24
+OneI32Even ReuseEdit geometry8 -> geometryAccepted wall 1.269 23 / 24
+OneI32Varied Encode geometry8 -> geometryAccepted wall 0.987 11 / 24
+OneI32Varied Decode geometry8 -> geometryAccepted wall 1.038 13 / 24
+OneI32Varied Reuse geometry8 -> geometryAccepted wall 0.931 4 / 24
+OneI32Varied EditWrite geometry8 -> geometryAccepted wall 0.961 8 / 24
+OneI32Varied ReuseEdit geometry8 -> geometryAccepted wall 0.903 4 / 24
+OneI32Wide Encode geometry8 -> geometryAccepted wall 0.981 11 / 24
+OneI32Wide Decode geometry8 -> geometryAccepted wall 1.059 13 / 24
+OneI32Wide Reuse geometry8 -> geometryAccepted wall 0.934 7 / 24
+OneI32Wide EditWrite geometry8 -> geometryAccepted wall 1.013 13 / 24
+OneI32Wide ReuseEdit geometry8 -> geometryAccepted wall 0.899 6 / 24
+OneI32Skew Encode geometry8 -> geometryAccepted wall 1.038 14 / 24
+OneI32Skew Decode geometry8 -> geometryAccepted wall 0.97 9 / 24
+OneI32Skew Reuse geometry8 -> geometryAccepted wall 0.952 9 / 24
+OneI32Skew EditWrite geometry8 -> geometryAccepted wall 1.027 15 / 24
+OneI32Skew ReuseEdit geometry8 -> geometryAccepted wall 0.91 2 / 24
+Plus5Even Encode geometry8 -> geometryAccepted wall 0.998 12 / 24
+Plus5Even Decode geometry8 -> geometryAccepted wall 0.997 12 / 24
+Plus5Even Reuse geometry8 -> geometryAccepted wall 1.363 24 / 24
+Plus5Even EditWrite geometry8 -> geometryAccepted wall 1.033 15 / 24
+Plus5Even ReuseEdit geometry8 -> geometryAccepted wall 1.082 18 / 24
+Plus5Varied Encode geometry8 -> geometryAccepted wall 0.992 11 / 24
+Plus5Varied Decode geometry8 -> geometryAccepted wall 1.032 17 / 24
+Plus5Varied Reuse geometry8 -> geometryAccepted wall 1.065 14 / 24
+Plus5Varied EditWrite geometry8 -> geometryAccepted wall 1.04 13 / 24
+Plus5Varied ReuseEdit geometry8 -> geometryAccepted wall 1.012 14 / 24
+Plus5Wide Encode geometry8 -> geometryAccepted wall 0.966 9 / 24
+Plus5Wide Decode geometry8 -> geometryAccepted wall 0.994 11 / 24
+Plus5Wide Reuse geometry8 -> geometryAccepted wall 0.891 8 / 24
+Plus5Wide EditWrite geometry8 -> geometryAccepted wall 0.984 10 / 24
+Plus5Wide ReuseEdit geometry8 -> geometryAccepted wall 1.1 17 / 24
+Plus5Skew Encode geometry8 -> geometryAccepted wall 0.998 12 / 24
+Plus5Skew Decode geometry8 -> geometryAccepted wall 0.99 9 / 24
+Plus5Skew Reuse geometry8 -> geometryAccepted wall 0.987 11 / 24
+Plus5Skew EditWrite geometry8 -> geometryAccepted wall 1.073 14 / 24
+Plus5Skew ReuseEdit geometry8 -> geometryAccepted wall 1.033 13 / 24
+Plus20Even Encode geometry8 -> geometryAccepted wall 0.988 12 / 24
+Plus20Even Decode geometry8 -> geometryAccepted wall 1.028 14 / 24
+Plus20Even Reuse geometry8 -> geometryAccepted wall 1.694 22 / 24
+Plus20Even EditWrite geometry8 -> geometryAccepted wall 1.015 14 / 24
+Plus20Even ReuseEdit geometry8 -> geometryAccepted wall 1.153 17 / 24
+Plus20Varied Encode geometry8 -> geometryAccepted wall 1.03 14 / 24
+Plus20Varied Decode geometry8 -> geometryAccepted wall 0.938 6 / 24
+Plus20Varied Reuse geometry8 -> geometryAccepted wall 0.961 10 / 24
+Plus20Varied EditWrite geometry8 -> geometryAccepted wall 0.974 11 / 24
+Plus20Varied ReuseEdit geometry8 -> geometryAccepted wall 1.064 18 / 24
+Plus20Wide Encode geometry8 -> geometryAccepted wall 1.01 12 / 24
+Plus20Wide Decode geometry8 -> geometryAccepted wall 0.98 11 / 24
+Plus20Wide Reuse geometry8 -> geometryAccepted wall 0.955 7 / 24
+Plus20Wide EditWrite geometry8 -> geometryAccepted wall 0.967 11 / 24
+Plus20Wide ReuseEdit geometry8 -> geometryAccepted wall 0.985 11 / 24
+Plus20Skew Encode geometry8 -> geometryAccepted wall 0.987 8 / 24
+Plus20Skew Decode geometry8 -> geometryAccepted wall 1.019 15 / 24
+Plus20Skew Reuse geometry8 -> geometryAccepted wall 0.932 7 / 24
+Plus20Skew EditWrite geometry8 -> geometryAccepted wall 1.054 14 / 24
+Plus20Skew ReuseEdit geometry8 -> geometryAccepted wall 0.951 7 / 24
+equal-volume comparisons 80
+built release8
+built accepted
+built append8
+built appendAccepted
+Checked 24 batches, 72 comparisons.
+Fleet Server release8 -> appendAccepted wall 1.229 23 / 24
+Fleet Client release8 -> appendAccepted wall 1.052 17 / 24
+Plus5 Server release8 -> appendAccepted wall 1.212 23 / 24
+Plus5 Client release8 -> appendAccepted wall 1.008 14 / 24
+Plus20 Server release8 -> appendAccepted wall 1.315 23 / 24
+Plus20 Client release8 -> appendAccepted wall 1.035 15 / 24
+Groups Server release8 -> appendAccepted wall 1.433 19 / 24
+Groups Client release8 -> appendAccepted wall 0.968 10 / 24
+Ten Server release8 -> appendAccepted wall 1.691 20 / 24
+Ten Client release8 -> appendAccepted wall 1.049 16 / 24
+Long Server release8 -> appendAccepted wall 1.491 21 / 24
+Long Client release8 -> appendAccepted wall 1.097 17 / 24
+Saved 150 source trees
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built accepted
+start 7251 TrialR0 release8 accepted
+done 7251 TrialR0 2.4 s
+start 7251 TrialR35 release8 accepted
+done 7251 TrialR35 2.2 s
+start 7251 TrialR100 release8 accepted
+done 7251 TrialR100 2.6 s
+start 7251 TrialOnlyNested release8 accepted
+done 7251 TrialOnlyNested 2.2 s
+start 7251 TrialOnlyGroups release8 accepted
+done 7251 TrialOnlyGroups 2.1 s
+start 7251 TrialEscapeNested release8 accepted
+done 7251 TrialEscapeNested 2.1 s
+Checked 6 batches, 18 comparisons.
+TrialR0 Encode release8 -> accepted wall 1.211 2 / 2
+TrialR0 Reuse release8 -> accepted wall 0.972 1 / 2
+TrialR0 ReuseEdit release8 -> accepted wall 0.961 1 / 2
+TrialR35 Encode release8 -> accepted wall 1.281 2 / 2
+TrialR35 Reuse release8 -> accepted wall 1.023 2 / 2
+TrialR35 ReuseEdit release8 -> accepted wall 0.956 1 / 2
+TrialR100 Encode release8 -> accepted wall 0.891 0 / 2
+TrialR100 Reuse release8 -> accepted wall 0.827 1 / 2
+TrialR100 ReuseEdit release8 -> accepted wall 0.527 0 / 2
+TrialOnlyNested Encode release8 -> accepted wall 1.129 2 / 2
+TrialOnlyNested Reuse release8 -> accepted wall 0.612 0 / 2
+TrialOnlyNested ReuseEdit release8 -> accepted wall 0.92 0 / 2
+TrialOnlyGroups Encode release8 -> accepted wall 0.969 1 / 2
+TrialOnlyGroups Reuse release8 -> accepted wall 0.985 1 / 2
+TrialOnlyGroups ReuseEdit release8 -> accepted wall 1.131 1 / 2
+TrialEscapeNested Encode release8 -> accepted wall 2.663 2 / 2
+TrialEscapeNested Reuse release8 -> accepted wall 1.258 1 / 2
+TrialEscapeNested ReuseEdit release8 -> accepted wall 1.034 1 / 2
+策略 / 操作 / 基线 → 候选 / 复用条数与字节占比 / 配对吞吐倍率 / 胜出轮次
+-             编码  release8 → accepted  —   1.211×  2/2
+R0            解码  release8 → accepted  0.00% / 0.00%   0.972×  1/2
+R0            读改写  release8 → accepted  0.00% / 0.00%   0.961×  1/2
+R35           解码  release8 → accepted  35.00% / 35.60%   1.023×  2/2
+R35           读改写  release8 → accepted  35.00% / 35.60%   0.956×  1/2
+R100          解码  release8 → accepted  100.00% / 100.00%   0.827×  1/2
+R100          读改写  release8 → accepted  100.00% / 100.00%   0.527×  0/2
+OnlyNested    解码  release8 → accepted  20.00% / 42.85%   0.612×  0/2
+OnlyNested    读改写  release8 → accepted  20.00% / 42.85%   0.920×  0/2
+OnlyGroups    解码  release8 → accepted  8.00% / 12.69%   0.985×  1/2
+OnlyGroups    读改写  release8 → accepted  8.00% / 12.69%   1.131×  1/2
+EscapeNested  解码  release8 → accepted  80.00% / 57.15%   1.258×  1/2
+EscapeNested  读改写  release8 → accepted  80.00% / 57.15%   1.034×  1/2
+/dev/shm/tero-native/custom-skew/comparison.csv
+Traceback (most recent call last):
+  File "/workspace/tero-native/simulate.py", line 246, in <module>
+    main()
+  File "/workspace/tero-native/simulate.py", line 240, in main
+    print(generate(out))
+          ^^^^^^^^^^^^^
+  File "/workspace/tero-native/client_report.py", line 148, in generate
+    target.write_text(html(folder),encoding='utf-8')
+                      ^^^^^^^^^^^^
+  File "/workspace/tero-native/client_report.py", line 59, in html
+    p,c,e,cols,data=load(folder)
+                    ^^^^^^^^^^^^
+  File "/workspace/tero-native/client_report.py", line 39, in load
+    need(m['info']['Digests']==raw[first][seed][0]['info']['Digests'],(profile,seed))
+                               ~~~~~~~~~~^^^^^^
+KeyError: 7251
+compressed and verified 152 runs

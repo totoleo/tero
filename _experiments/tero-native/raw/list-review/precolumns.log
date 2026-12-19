@@ -1,0 +1,4 @@
+=== RUN   TestListSizing
+--- PASS: TestListSizing (0.07s)
+PASS
+ok  	github.com/cloudwego/frugal/internal/jit/codec	0.076s

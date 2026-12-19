@@ -1,0 +1,68 @@
+verified base 6ee00cc9ac233b78561ccb8782bf8fa82a276ff099a3feb3e599d27fd9958875
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+countRows ['DIFF reuse=false total=29399 success=1145 sha=63a0767e2d1de4e6c14ed9121724b5b7089fc70c161ac48f9794ae60aa70d272', 'DIFF reuse=true total=29399 success=1145 sha=863d8c5a0ba40ec800fe46c1ca9abbf0378b3a0fcf4f0e4be914332a33b2684c']
+base ROWS mixed reuse=false count=894 success=32 sha=3790dd87c9ad5ba8a35e9f49818c1de66ca3786c3890a40e3b32704d53391e69 ROWS mixed reuse=true count=6258 success=224 sha=afaae0fe881217d41214be0e47aa2dfacd07ee501ef575c3085435a503f96459 ROWS tables reuse=false count=550 success=12 sha=7e8f7cd2238b10e833b240bcdad470ddd31ced78b2bf7f24204863c45f8e1213 ROWS tables reuse=true count=3300 success=72 sha=c4e18321f1dac0a26a89701de5b8955a94b3fd58c20ef71fe45d37c6d40008a1
+countRows ROWS mixed reuse=false count=894 success=32 sha=3790dd87c9ad5ba8a35e9f49818c1de66ca3786c3890a40e3b32704d53391e69 ROWS mixed reuse=true count=6258 success=224 sha=afaae0fe881217d41214be0e47aa2dfacd07ee501ef575c3085435a503f96459 ROWS tables reuse=false count=550 success=12 sha=7e8f7cd2238b10e833b240bcdad470ddd31ced78b2bf7f24204863c45f8e1213 ROWS tables reuse=true count=3300 success=72 sha=c4e18321f1dac0a26a89701de5b8955a94b3fd58c20ef71fe45d37c6d40008a1
+release8 ROWS rows reuse=false count=396 success=54 sha=c426f7e14e8bc43dd12b9b432380a630b14d648381e62ffe1ee9b5afae03bf57 ROWS rows reuse=true count=2376 success=324 sha=61ab85870079865773c57ee2145ce38d6b47c1ded17ea980f78e9da27a72c2da
+countRows ROWS rows reuse=false count=396 success=54 sha=c426f7e14e8bc43dd12b9b432380a630b14d648381e62ffe1ee9b5afae03bf57 ROWS rows reuse=true count=2376 success=324 sha=61ab85870079865773c57ee2145ce38d6b47c1ded17ea980f78e9da27a72c2da
+countRows ['STREAM reuse=false total=4375 passed=149 sha=290b49bd0a32827d356892670a8980648f8adea6b387153507a6e91b94dabef2', 'STREAM reuse=true total=4375 passed=149 sha=290b49bd0a32827d356892670a8980648f8adea6b387153507a6e91b94dabef2']
+PASS countRows jit
+PASS countRows reflect
+PASS release8 28672
+PASS countRows 28672
+PASS release8 32768 successes 16384 rejections
+PASS accepted 32768 successes 16384 rejections
+PASS countRows 32768 successes 16384 rejections
+countRows ['SIZE decoder=18320 stash=17216 newBytes=22528.00 newAlloc=2.00', 'SIZE decoder=18320 stash=17216 newBytes=22528.00 newAlloc=2.00']
+accepted duplicates 28672 427
+accepted n8192 28672 399
+accepted prealloc 553257 961
+countRows duplicates 28672 426
+countRows n8192 28672 406
+countRows prealloc 573748 1059
+release8 duplicates 28672 399
+release8 n8192 28672 381
+release8 prealloc 0 446
+accepted control 0 0
+accepted leaf-crop 131088 0
+accepted leaf-interior 262120 0
+accepted map-crop 131400 0
+accepted nested-crop 131400 0
+accepted nested-outer 262464 0
+countRows control 0 0
+countRows leaf-crop 131088 0
+countRows leaf-interior 262120 0
+countRows map-crop 131400 0
+countRows nested-crop 131400 0
+countRows nested-outer 262464 0
+release8 control 0 0
+release8 leaf-crop 0 0
+release8 leaf-interior 0 0
+release8 map-crop 0 0
+release8 nested-crop 0 0
+release8 nested-outer 262464 262464
+accepted 1 0
+accepted 2 0
+accepted 8 0
+accepted 64 0
+accepted 65 0
+accepted 67 0
+accepted 128 0
+accepted 131 0
+countRows 1 0
+countRows 2 0
+countRows 8 0
+countRows 64 0
+countRows 65 0
+countRows 67 0
+countRows 128 0
+countRows 131 0
+release8 1 0
+release8 2 0
+release8 8 0
+release8 64 0
+release8 65 0
+release8 67 0
+release8 128 0
+release8 131 0

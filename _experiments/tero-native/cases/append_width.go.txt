@@ -1,0 +1,38 @@
+// Separate capacity estimates for different cardinalities of the first
+// directly encoded container. A prediction is only an allocation hint.
+// The ordinary writer still bounds-checks and retries any short buffer.
+// Offsets come from the same field resolver as the encoder. No field values,
+// input addresses, slice storage or map storage are cached.
+type appendHints struct {
+    offset uintptr
+    mapType reflect.Type
+    sizes [16]atomic.Uint32
+}
+
+func newAppendHints(vt reflect.Type) *appendHints {
+    if vt.Kind()!=reflect.Struct {return nil}
+    fields,err:=defs.ResolveFields(vt)
+    if err!=nil{return nil}
+    for _,f:=range fields {
+        switch f.Type.T {
+        case defs.T_list,defs.T_set,defs.T_binary:
+            if f.Type.S.Kind()==reflect.Slice{return &appendHints{offset:uintptr(f.F)}}
+        case defs.T_map:
+            if f.Type.S.Kind()==reflect.Map{return &appendHints{offset:uintptr(f.F),mapType:f.Type.S}}
+        }
+    }
+    return nil
+}
+
+func (h *appendHints) slot(p unsafe.Pointer) *atomic.Uint32 {
+    src:=unsafe.Add(p,h.offset)
+    var n int
+    if h.mapType!=nil {
+        n=reflect.NewAt(h.mapType,src).Elem().Len()
+    } else {
+        n=(*sliceHeader)(src).len
+    }
+    i:=bits.Len(uint(n))
+    if i>=len(h.sizes){i=len(h.sizes)-1}
+    return &h.sizes[i]
+}

@@ -1,0 +1,230 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built accepted
+built revised
+start 11027 GroupsWide
+done 11027 GroupsWide 64.9 s
+start 11027 TenWide
+done 11027 TenWide 55.9 s
+start 11027 OneI32Varied
+done 11027 OneI32Varied 35.0 s
+start 11027 Plus20Skew
+done 11027 Plus20Skew 36.2 s
+start 11027 OneI32Wide
+done 11027 OneI32Wide 39.8 s
+start 11027 GroupsSkew
+done 11027 GroupsSkew 70.5 s
+start 11027 TenSkew
+done 11027 TenSkew 62.4 s
+start 11027 Plus20Wide
+done 11027 Plus20Wide 29.2 s
+start 11027 Plus20Varied
+done 11027 Plus20Varied 28.9 s
+start 11027 GroupsVaried
+done 11027 GroupsVaried 53.8 s
+start 11027 TenVaried
+done 11027 TenVaried 52.4 s
+start 11027 GroupsEven
+done 11027 GroupsEven 36.2 s
+start 11027 TenEven
+done 11027 TenEven 33.8 s
+start 11027 OneI32Even
+done 11027 OneI32Even 24.3 s
+start 11027 OneI32Skew
+done 11027 OneI32Skew 36.9 s
+start 11027 Plus5Wide
+done 11027 Plus5Wide 28.2 s
+start 11027 Plus5Varied
+done 11027 Plus5Varied 28.1 s
+start 11027 Plan10
+done 11027 Plan10 29.4 s
+start 11027 Fleet
+done 11027 Fleet 32.7 s
+start 11027 Plus5
+done 11027 Plus5 27.2 s
+start 11027 Plus20
+done 11027 Plus20 29.1 s
+start 11027 Groups
+done 11027 Groups 42.8 s
+start 11027 Ten
+done 11027 Ten 40.5 s
+start 11027 OneI32
+done 11027 OneI32 38.2 s
+start 11027 GroupsWideBlock
+done 11027 GroupsWideBlock 56.8 s
+start 11027 TenWideBlock
+done 11027 TenWideBlock 52.6 s
+start 11027 Plus20WideBlock
+done 11027 Plus20WideBlock 26.4 s
+start 11027 Plus20Drift
+done 11027 Plus20Drift 27.4 s
+start 13043 GroupsWide
+done 13043 GroupsWide 57.6 s
+start 13043 Plus20Drift
+done 13043 Plus20Drift 29.5 s
+start 13043 Plus20WideBlock
+done 13043 Plus20WideBlock 28.2 s
+start 13043 TenWideBlock
+done 13043 TenWideBlock 57.6 s
+start 13043 GroupsWideBlock
+done 13043 GroupsWideBlock 64.0 s
+start 13043 OneI32
+done 13043 OneI32 47.7 s
+start 13043 Ten
+done 13043 Ten 46.6 s
+start 13043 Groups
+done 13043 Groups 45.7 s
+start 13043 Plus20
+done 13043 Plus20 30.9 s
+start 13043 Plus5
+done 13043 Plus5 30.0 s
+start 13043 Fleet
+done 13043 Fleet 31.8 s
+start 13043 Plan10
+done 13043 Plan10 24.8 s
+start 13043 Plus5Varied
+done 13043 Plus5Varied 34.6 s
+start 13043 Plus5Wide
+done 13043 Plus5Wide 33.8 s
+start 13043 OneI32Skew
+done 13043 OneI32Skew 47.6 s
+start 13043 OneI32Even
+done 13043 OneI32Even 28.4 s
+start 13043 TenEven
+done 13043 TenEven 39.2 s
+start 13043 GroupsEven
+done 13043 GroupsEven 39.8 s
+start 13043 TenVaried
+done 13043 TenVaried 62.5 s
+start 13043 GroupsVaried
+done 13043 GroupsVaried 65.0 s
+start 13043 Plus20Varied
+done 13043 Plus20Varied 32.2 s
+start 13043 Plus20Wide
+done 13043 Plus20Wide 33.1 s
+start 13043 TenSkew
+done 13043 TenSkew 72.7 s
+start 13043 GroupsSkew
+done 13043 GroupsSkew 70.3 s
+start 13043 OneI32Wide
+done 13043 OneI32Wide 40.3 s
+start 13043 Plus20Skew
+done 13043 Plus20Skew 33.3 s
+start 13043 OneI32Varied
+done 13043 OneI32Varied 36.4 s
+start 13043 TenWide
+done 13043 TenWide 55.6 s
+start 15413 OneI32Varied
+done 15413 OneI32Varied 35.3 s
+start 15413 Plus20Skew
+done 15413 Plus20Skew 33.0 s
+start 15413 OneI32Wide
+done 15413 OneI32Wide 36.3 s
+start 15413 GroupsSkew
+done 15413 GroupsSkew 67.4 s
+start 15413 TenSkew
+done 15413 TenSkew 63.5 s
+start 15413 Plus20Wide
+done 15413 Plus20Wide 30.9 s
+start 15413 Plus20Varied
+done 15413 Plus20Varied 28.8 s
+start 15413 GroupsVaried
+done 15413 GroupsVaried 56.1 s
+start 15413 TenVaried
+done 15413 TenVaried 56.0 s
+start 15413 GroupsEven
+done 15413 GroupsEven 35.1 s
+start 15413 TenEven
+done 15413 TenEven 37.5 s
+start 15413 OneI32Even
+done 15413 OneI32Even 27.0 s
+start 15413 OneI32Skew
+done 15413 OneI32Skew 43.8 s
+start 15413 Plus5Wide
+done 15413 Plus5Wide 30.5 s
+start 15413 Plus5Varied
+done 15413 Plus5Varied 28.6 s
+start 15413 Plan10
+done 15413 Plan10 22.0 s
+start 15413 Fleet
+done 15413 Fleet 25.2 s
+start 15413 Plus5
+done 15413 Plus5 26.9 s
+start 15413 Plus20
+done 15413 Plus20 27.2 s
+start 15413 Groups
+done 15413 Groups 40.4 s
+start 15413 Ten
+done 15413 Ten 43.4 s
+start 15413 OneI32
+done 15413 OneI32 40.2 s
+start 15413 GroupsWideBlock
+done 15413 GroupsWideBlock 54.7 s
+start 15413 TenWideBlock
+done 15413 TenWideBlock 49.3 s
+start 15413 Plus20WideBlock
+done 15413 Plus20WideBlock 24.5 s
+start 15413 Plus20Drift
+done 15413 Plus20Drift 27.5 s
+start 15413 GroupsWide
+done 15413 GroupsWide 55.3 s
+start 15413 TenWide
+done 15413 TenWide 54.8 s
+start 17257 OneI32Varied
+done 17257 OneI32Varied 41.6 s
+start 17257 TenWide
+done 17257 TenWide 54.8 s
+start 17257 GroupsWide
+done 17257 GroupsWide 53.3 s
+start 17257 Plus20Drift
+done 17257 Plus20Drift 24.5 s
+start 17257 Plus20WideBlock
+done 17257 Plus20WideBlock 25.0 s
+start 17257 TenWideBlock
+done 17257 TenWideBlock 47.6 s
+start 17257 GroupsWideBlock
+done 17257 GroupsWideBlock 49.3 s
+start 17257 OneI32
+done 17257 OneI32 40.4 s
+start 17257 Ten
+done 17257 Ten 43.0 s
+start 17257 Groups
+done 17257 Groups 38.0 s
+start 17257 Plus20
+done 17257 Plus20 29.5 s
+start 17257 Plus5
+done 17257 Plus5 27.1 s
+start 17257 Fleet
+done 17257 Fleet 23.8 s
+start 17257 Plan10
+done 17257 Plan10 20.6 s
+start 17257 Plus5Varied
+done 17257 Plus5Varied 24.7 s
+start 17257 Plus5Wide
+done 17257 Plus5Wide 24.8 s
+start 17257 OneI32Skew
+done 17257 OneI32Skew 33.2 s
+start 17257 OneI32Even
+done 17257 OneI32Even 21.4 s
+start 17257 TenEven
+done 17257 TenEven 30.9 s
+start 17257 GroupsEven
+done 17257 GroupsEven 29.3 s
+start 17257 TenVaried
+done 17257 TenVaried 47.1 s
+start 17257 GroupsVaried
+done 17257 GroupsVaried 47.2 s
+start 17257 Plus20Varied
+done 17257 Plus20Varied 25.0 s
+start 17257 Plus20Wide
+done 17257 Plus20Wide 25.9 s
+start 17257 TenSkew
+done 17257 TenSkew 54.4 s
+start 17257 GroupsSkew
+done 17257 GroupsSkew 60.6 s
+start 17257 OneI32Wide
+done 17257 OneI32Wide 42.3 s
+start 17257 Plus20Skew
+done 17257 Plus20Skew 28.3 s
+PASS three code identities, completed work and frame multiset checks

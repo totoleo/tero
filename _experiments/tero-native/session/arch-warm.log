@@ -1,0 +1,9 @@
+go version go1.26.12 linux/amd64 release8
+go version go1.26.12 linux/amd64 safeClean
+go version go1.26.12 linux/amd64 guardClean
+go version go1.26.12 linux/amd64 countClean
+go version go1.26.12 linux/amd64 emptyOnly
+go version go1.26.12 linux/amd64 both
+round 1 release8 safeClean both guardClean emptyOnly countClean
+PASS measurements 360
+PASS summary 512

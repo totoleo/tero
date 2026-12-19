@@ -1,0 +1,14 @@
+seed,group,name,messages,input_B,message_pct,byte_pct
+642371,ByType,BinaryPayload_4KB,32,138785,2.0,2.932935
+642371,ByType,DeepStructTree,64,60853,4.0,1.286003
+642371,ByType,ListOfPtrStructs_64,320,2817262,20.0,59.537032
+642371,ByType,ListOfPtrStructs_8,480,554205,30.0,11.711982
+642371,ByType,NestedContainersAndSets,48,22409,3.0,0.473568
+642371,ByType,PrimAndStringSlices_256,32,401209,2.0,8.478726
+642371,ByType,PrimAndStringSlices_32,112,176090,7.0,3.7213
+642371,ByType,ProdMapMatrix,160,478633,10.0,10.114923
+642371,ByType,SmallRPCEnvelope,160,29967,10.0,0.633291
+642371,ByType,StringHeavyOptional_Dense,96,43715,6.0,0.923827
+642371,ByType,StringHeavyOptional_Sparse,80,7990,5.0,0.168852
+642371,ByType,UnionLike,16,831,1.0,0.017561
+642371,ByService,Feed,1600,4731949,100.0,100.0

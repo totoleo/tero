@@ -1,0 +1,172 @@
+diff --git a/internal/jit/codec/enc_append.go b/internal/jit/codec/enc_append.go
+index 39002060287180e27ba3305be08a8f889fc80120..6f81e5da95c2ff1a33ed26016297a044a002346d 100644
+--- a/internal/jit/codec/enc_append.go
++++ b/internal/jit/codec/enc_append.go
+@@ -73,12 +73,52 @@ func selectAppendField(t reflect.Type, fields []defs.Field) appendField {
+ // Allocate the size hints on the first append into a zero-capacity slice.
+ // A stale size can only change the initial allocation. The normal writer
+ // still checks its bounds, validates sets and retries with the exact size.
+-type appendSizes [16]atomic.Uint32
++type appendSizes [16]appendEstimate
+ 
+-func (p *encProg) emptyHint(val any) *atomic.Uint32 {
++type appendEstimate struct {
++	atomic.Uint32
++	pending atomic.Uint32
++}
++
++func (s *appendEstimate) resetWindow() {
++	if s.pending.Load() != 0 {
++		s.pending.Store(0)
++	}
++}
++
++// A previous large record in this class can otherwise double the capacity
++// requested by all later calls. Wait for eight consecutive writes using
++// less than 7/8 of the estimate before trimming it to their largest size.
++// A single smaller message is poor evidence of a change in distribution.
++// These samples are approximate under concurrency and only affect allocation.
++func (s *appendEstimate) observe(n, hint int) {
++	if n <= 0 || n >= hint-(hint>>3) || n < hint>>1 {
++		s.resetWindow()
++		return
++	}
++	// The encoded sizes we remember are bounded by 1 MiB. Use the upper
++	// byte for the sample count. No input or backing array is retained.
++	const shift = 24
++	sample := s.pending.Load()
++	count := sample >> shift
++	largest := sample & ((1 << shift) - 1)
++	if uint32(n) > largest {
++		largest = uint32(n)
++	}
++	if count == 7 {
++		s.pending.Store(0)
++		if next := roundEncHint(int(largest)); next < uint32(hint) {
++			s.CompareAndSwap(uint32(hint), next)
++		}
++		return
++	}
++	s.pending.Store((count+1)<<shift | largest)
++}
++
++func (p *encProg) emptyHint(val any) *appendEstimate {
+ 	root := reflect.Indirect(reflect.ValueOf(val))
+ 	if root.Kind() != reflect.Struct || root.Type() != p.vt {
+-		return &p.encSizeHint
++		return nil
+ 	}
+ 	field := root.Field(int(p.appendField.index) - 1)
+ 	for depth := p.appendField.wrappers; depth > 0 && field.Len() == 1; depth-- {
+diff --git a/internal/jit/codec/enc_append_test.go b/internal/jit/codec/enc_append_test.go
+index 5fd2f9f1fb952f360e108a622eb346df2332bfa5..5712d5ad7aef04034423e6a570766ed32f1b4ac8 100644
+--- a/internal/jit/codec/enc_append_test.go
++++ b/internal/jit/codec/enc_append_test.go
+@@ -139,7 +139,7 @@ func TestEmptyHintBoundaries(t *testing.T) {
+ 		if ptr := p.emptyHint(tc.v); ptr != &p.emptySizes.Load()[tc.slot] {
+ 			t.Fatalf("%T expected class %d", tc.v, tc.slot)
+ 		}
+-		if p.emptyHint((*record)(nil)) != &p.encSizeHint || p.emptyHint(&tc.v) != &p.encSizeHint {
++		if p.emptyHint((*record)(nil)) != nil || p.emptyHint(&tc.v) != nil {
+ 			t.Fatal("did not fall back")
+ 		}
+ 	}
+@@ -234,3 +234,53 @@ func TestEmptyHintConcurrent(t *testing.T) {
+ 		}
+ 	}
+ }
++
++func TestEmptyHintDecay(t *testing.T) {
++	type payload struct {
++		Items []string `frugal:"1,default,list<string>"`
++	}
++	v := &payload{Items: []string{""}}
++	p := appendProgram(t, payload{})
++	group := p.emptyHint(v)
++	group.Store(0)
++	group.resetWindow()
++	put := func(size int) int {
++		t.Helper()
++		v.Items[0] = strings.Repeat("x", size)
++		b, err := AppendObject(nil, v)
++		if err != nil || len(b) != EncodedSize(v) || !bytes.Equal(b[len(b)-1-size:len(b)-1], []byte(v.Items[0])) {
++			t.Fatal("invalid output", size, len(b), err)
++		}
++		return len(b)
++	}
++	large := roundEncHint(put(5500))
++	for i := 0; i < 7; i++ {
++		put(3500)
++	}
++	if group.Load() != large {
++		t.Fatal("trimmed before enough samples", group.Load(), large)
++	}
++	put(5500)
++	middle := put(3800)
++	for i := 0; i < 6; i++ {
++		put(3500)
++	}
++	if group.Load() != large {
++		t.Fatal("ignored interruption")
++	}
++	put(3500)
++	if got := group.Load(); got != roundEncHint(middle) {
++		t.Fatal("missed recent peak", got, middle)
++	}
++	for i := 0; i < 32; i++ {
++		put(5500)
++		put(3500)
++	}
++	if got := group.Load(); got != large {
++		t.Fatal("oscillating size", got)
++	}
++	small := put(16)
++	if group.Load() != roundEncHint(small) {
++		t.Fatal("missed original large drop")
++	}
++}
+diff --git a/internal/jit/codec/enc_runtime.go b/internal/jit/codec/enc_runtime.go
+index 1e9ee104f0ad3d9f047eca958e54818144c69afb..0b2c0a6e02b98868819ac6533a52908833984da5 100644
+--- a/internal/jit/codec/enc_runtime.go
++++ b/internal/jit/codec/enc_runtime.go
+@@ -378,14 +378,18 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
+ 
+ 	base := len(dst)
+ 	avail := cap(dst) - base
++	var estimate *appendEstimate
+ 	hintSlot := &prog.encSizeHint
+ 	hint := int(hintSlot.Load())
+ 	if avail == 0 || (base > 0 && hint > 0 && avail < hint) {
+ 		// Only choose a size class when the caller has no storage at all.
+ 		// Keep the existing behavior for prefixes and reusable buffers.
+ 		if base == 0 && prog.appendField.index != 0 {
+-			hintSlot = prog.emptyHint(val)
+-			hint = int(hintSlot.Load())
++			estimate = prog.emptyHint(val)
++			if estimate != nil {
++				hintSlot = &estimate.Uint32
++				hint = int(hintSlot.Load())
++			}
+ 		}
+ 		need := hint
+ 		if need == 0 {
+@@ -420,6 +424,9 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
+ 	out := dst[base:cap(dst)]
+ 	n, err := runEncode(prog, out, nil, wp)
+ 	if err == nil {
++		if estimate != nil {
++			estimate.observe(n, hint)
++		}
+ 		if n <= maxAdaptiveEncHint && (n > hint || (hint > 0 && n < hint>>1)) {
+ 			hintSlot.Store(roundEncHint(n))
+ 		}
+@@ -429,6 +436,9 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
+ 	}
+ 
+ 	if errors.Is(err, errNoMem) {
++		if estimate != nil {
++			estimate.resetWindow()
++		}
+ 		exact, merr := runEncode(prog, nil, nil, wp)
+ 		if merr != nil {
+ 			runtime.KeepAlive(val)

@@ -1,0 +1,46 @@
+built sizeNil
+built appendNil
+built size1K
+built append1K
+built splitNil
+built split1K
+built check1K
+built both1K
+PASS splitNil jit
+PASS both1K jit
+PASS accepted 28672
+PASS splitNil 28672
+PASS both1K 28672
+Checked 28 batches, 84 comparisons.
+Fleet Encode sizeNil -> append1K wall 0.986 9 / 24
+Fleet ReuseEdit sizeNil -> append1K wall 0.975 10 / 24
+Plus5 Encode sizeNil -> append1K wall 0.973 10 / 24
+Plus5 ReuseEdit sizeNil -> append1K wall 1.029 14 / 24
+Plus20 Encode sizeNil -> append1K wall 0.931 6 / 24
+Plus20 ReuseEdit sizeNil -> append1K wall 1.004 14 / 24
+Long Encode sizeNil -> append1K wall 1.008 13 / 24
+Long ReuseEdit sizeNil -> append1K wall 0.989 11 / 24
+Groups Encode sizeNil -> append1K wall 0.843 0 / 24
+Groups ReuseEdit sizeNil -> append1K wall 0.941 4 / 24
+Ten Encode sizeNil -> append1K wall 0.888 5 / 24
+Ten ReuseEdit sizeNil -> append1K wall 0.889 3 / 24
+OneI32 Encode sizeNil -> append1K wall 0.926 2 / 24
+OneI32 ReuseEdit sizeNil -> append1K wall 0.947 8 / 24
+Checked 28 batches, 7 comparisons.
+Fleet Encode appendNil -> splitNil wall 1.333 24 / 24
+Plus5 Encode appendNil -> splitNil wall 1.218 20 / 24
+Plus20 Encode appendNil -> splitNil wall 1.1 17 / 24
+Long Encode appendNil -> splitNil wall 1.039 17 / 24
+Groups Encode appendNil -> splitNil wall 1.008 13 / 24
+Ten Encode appendNil -> splitNil wall 0.991 9 / 24
+OneI32 Encode appendNil -> splitNil wall 0.979 11 / 24
+Checked 28 batches, 42 comparisons.
+Fleet Encode append1K -> both1K wall 1.055 19 / 24
+Plus5 Encode append1K -> both1K wall 1.061 20 / 24
+Plus20 Encode append1K -> both1K wall 1.05 18 / 24
+Long Encode append1K -> both1K wall 1.106 22 / 24
+Groups Encode append1K -> both1K wall 1.164 21 / 24
+Ten Encode append1K -> both1K wall 1.128 22 / 24
+OneI32 Encode append1K -> both1K wall 1.072 23 / 24
+Saved 164 source trees
+compressed and verified 84 runs

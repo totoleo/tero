@@ -1,0 +1,99 @@
+{
+  "settings": {
+    "orders": [
+      [
+        "release8",
+        "safeClean",
+        "both",
+        "guardClean",
+        "emptyOnly",
+        "countClean"
+      ]
+    ],
+    "workers": 1,
+    "gogc": 100,
+    "benchtime": "1x",
+    "run": "^Test(APIContract_Backend|APIContract_AppendObjectApacheRead|Archetypes_EncodeDecodeParity)$",
+    "bench": "^BenchmarkArchetypes_",
+    "smoke": true
+  },
+  "compiler": "go version go1.26.12 linux/amd64",
+  "base": "64e56ed263431dbca9890ab63ac633bf843f7ed8",
+  "sources": {
+    "release8": {
+      "full": "966d8dc9c6646fb75b184c92cdb188e95141775609baa6394ea3d542321783c0",
+      "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772",
+      "tested": {
+        "archetypes_bench_test.go": "eb7b51a2da444b3d30df6e7d16665682ac9e05bfeeb2d8152cf6a8316d1ec963",
+        "archetypes_test.go": "f344795116a81d7d164b9156df8336d413b3d202da2e1d87f216113a753a996d",
+        "api_contract_test.go": "78f440f61dde92bfbb68a8ccbd9ae0e79938e3099c50659c8e7f62c595aa0b65"
+      },
+      "patches": []
+    },
+    "safeClean": {
+      "full": "75da4b70ad240b8b6f199899abc18fcdf384308546bd1265957297c6069bbaa2",
+      "library": "c184dc973c098b313efedab0139c090f75f676849ad79286f4f2a1a3b5bf2b19",
+      "tested": {
+        "archetypes_bench_test.go": "eb7b51a2da444b3d30df6e7d16665682ac9e05bfeeb2d8152cf6a8316d1ec963",
+        "archetypes_test.go": "f344795116a81d7d164b9156df8336d413b3d202da2e1d87f216113a753a996d",
+        "api_contract_test.go": "78f440f61dde92bfbb68a8ccbd9ae0e79938e3099c50659c8e7f62c595aa0b65"
+      },
+      "patches": [
+        "review-ready"
+      ]
+    },
+    "guardClean": {
+      "full": "d833aaccfa3e65bfc93fb7b860bb3281676e496b1ae305578d8f99da4b695120",
+      "library": "f50d7355316addf5957804f2b30be6ea2ca64587263dd7020db14841e1fa450e",
+      "tested": {
+        "archetypes_bench_test.go": "eb7b51a2da444b3d30df6e7d16665682ac9e05bfeeb2d8152cf6a8316d1ec963",
+        "archetypes_test.go": "f344795116a81d7d164b9156df8336d413b3d202da2e1d87f216113a753a996d",
+        "api_contract_test.go": "78f440f61dde92bfbb68a8ccbd9ae0e79938e3099c50659c8e7f62c595aa0b65"
+      },
+      "patches": [
+        "review-ready",
+        "performance-guarded"
+      ]
+    },
+    "countClean": {
+      "full": "2e0170f2824d71170bc08d321ddc7d0326f6405b343610027cfe54c2217fd4bc",
+      "library": "0c4fc65b5828d9615ba8b481238cd8ca99aa1f4a9583c04b54b0c487ce2bc745",
+      "tested": {
+        "archetypes_bench_test.go": "eb7b51a2da444b3d30df6e7d16665682ac9e05bfeeb2d8152cf6a8316d1ec963",
+        "archetypes_test.go": "f344795116a81d7d164b9156df8336d413b3d202da2e1d87f216113a753a996d",
+        "api_contract_test.go": "78f440f61dde92bfbb68a8ccbd9ae0e79938e3099c50659c8e7f62c595aa0b65"
+      },
+      "patches": [
+        "review-ready",
+        "performance-counted"
+      ]
+    },
+    "emptyOnly": {
+      "full": "db7d2d1af85d68f05df5bed97102dbf0525b88e9e78ace1df05dc02fe5ce7941",
+      "library": "b03bf59f6d21f39e480b37a14d191d197d68274e6d111a9db7ec76c7106a3ce1",
+      "tested": {
+        "archetypes_bench_test.go": "eb7b51a2da444b3d30df6e7d16665682ac9e05bfeeb2d8152cf6a8316d1ec963",
+        "archetypes_test.go": "f344795116a81d7d164b9156df8336d413b3d202da2e1d87f216113a753a996d",
+        "api_contract_test.go": "78f440f61dde92bfbb68a8ccbd9ae0e79938e3099c50659c8e7f62c595aa0b65"
+      },
+      "patches": [
+        "empty-append"
+      ]
+    },
+    "both": {
+      "full": "82958093a5abf25ad773b09e7d07d4fde62e2baa9844e649c16671ab125f1994",
+      "library": "af236b26f942006f5bef8fd659b5a3fadae917f631cffad7b4246fe7614369ac",
+      "tested": {
+        "archetypes_bench_test.go": "eb7b51a2da444b3d30df6e7d16665682ac9e05bfeeb2d8152cf6a8316d1ec963",
+        "archetypes_test.go": "f344795116a81d7d164b9156df8336d413b3d202da2e1d87f216113a753a996d",
+        "api_contract_test.go": "78f440f61dde92bfbb68a8ccbd9ae0e79938e3099c50659c8e7f62c595aa0b65"
+      },
+      "patches": [
+        "review-ready",
+        "performance-guarded",
+        "empty-append"
+      ]
+    }
+  },
+  "cpu": 2
+}

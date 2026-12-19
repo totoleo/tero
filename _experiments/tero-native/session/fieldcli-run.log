@@ -1,0 +1,186 @@
+Archive /dev/shm/tero-native/tmp/tmpqsmizuw1/cli.zip 1de64edf1cc26c06253c25acf722334176c5b30466ebaecd9acc0ef143ab86de 462463 bytes 35 files
+CHECK even
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built revised
+start 37547 TrialR0 release8 revised
+done 37547 TrialR0 2.0 s
+start 37547 TrialR100 release8 revised
+done 37547 TrialR100 1.8 s
+Checked 2 batches, 6 comparisons.
+TrialR0 Encode release8 -> revised wall 0.796 0 / 2
+TrialR0 Reuse release8 -> revised wall 1.101 1 / 2
+TrialR0 ReuseEdit release8 -> revised wall 0.9 0 / 2
+TrialR100 Encode release8 -> revised wall 0.941 1 / 2
+TrialR100 Reuse release8 -> revised wall 1.467 2 / 2
+TrialR100 ReuseEdit release8 -> revised wall 3.37 2 / 2
+策略 / 操作 / 基线 → 候选 / 复用条数与字节占比 / 配对吞吐倍率 / 胜出轮次
+-             编码  release8 → revised  —   0.796×  0/2
+R0            解码  release8 → revised  0.00% / 0.00%   1.101×  1/2
+R0            读改写  release8 → revised  0.00% / 0.00%   0.900×  0/2
+R100          解码  release8 → revised  100.00% / 100.00%   1.467×  2/2
+R100          读改写  release8 → revised  100.00% / 100.00%   3.370×  2/2
+/dev/shm/tero-native/tmp/tmpqsmizuw1/records/even/comparison.csv
+/dev/shm/tero-native/tmp/tmpqsmizuw1/records/even/result.html
+本次只验证了构建和输入一致性，短测倍率不足以判断性能。
+CHECK pad
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built revised
+start 37547 TrialR0 release8 revised
+done 37547 TrialR0 1.9 s
+start 37547 TrialR100 release8 revised
+done 37547 TrialR100 1.8 s
+Checked 2 batches, 6 comparisons.
+TrialR0 Encode release8 -> revised wall 0.866 0 / 2
+TrialR0 Reuse release8 -> revised wall 1.072 1 / 2
+TrialR0 ReuseEdit release8 -> revised wall 1.15 2 / 2
+TrialR100 Encode release8 -> revised wall 0.971 0 / 2
+TrialR100 Reuse release8 -> revised wall 1.271 2 / 2
+TrialR100 ReuseEdit release8 -> revised wall 1.301 2 / 2
+策略 / 操作 / 基线 → 候选 / 复用条数与字节占比 / 配对吞吐倍率 / 胜出轮次
+-             编码  release8 → revised  —   0.866×  0/2
+R0            解码  release8 → revised  0.00% / 0.00%   1.072×  1/2
+R0            读改写  release8 → revised  0.00% / 0.00%   1.150×  2/2
+R100          解码  release8 → revised  100.00% / 100.00%   1.271×  2/2
+R100          读改写  release8 → revised  100.00% / 100.00%   1.301×  2/2
+/dev/shm/tero-native/tmp/tmpqsmizuw1/records/pad/comparison.csv
+/dev/shm/tero-native/tmp/tmpqsmizuw1/records/pad/result.html
+本次只验证了构建和输入一致性，短测倍率不足以判断性能。
+CHECK tail
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built revised
+start 46663 TrialR0 release8 revised
+done 46663 TrialR0 2.0 s
+start 46663 TrialR100 release8 revised
+done 46663 TrialR100 1.8 s
+Checked 2 batches, 6 comparisons.
+TrialR0 Encode release8 -> revised wall 1.104 2 / 2
+TrialR0 Reuse release8 -> revised wall 0.984 1 / 2
+TrialR0 ReuseEdit release8 -> revised wall 1.063 1 / 2
+TrialR100 Encode release8 -> revised wall 0.949 0 / 2
+TrialR100 Reuse release8 -> revised wall 1.193 2 / 2
+TrialR100 ReuseEdit release8 -> revised wall 1.038 1 / 2
+策略 / 操作 / 基线 → 候选 / 复用条数与字节占比 / 配对吞吐倍率 / 胜出轮次
+-             编码  release8 → revised  —   1.104×  2/2
+R0            解码  release8 → revised  0.00% / 0.00%   0.984×  1/2
+R0            读改写  release8 → revised  0.00% / 0.00%   1.063×  1/2
+R100          解码  release8 → revised  100.00% / 100.00%   1.193×  2/2
+R100          读改写  release8 → revised  100.00% / 100.00%   1.038×  1/2
+/dev/shm/tero-native/tmp/tmpqsmizuw1/records/tail/comparison.csv
+/dev/shm/tero-native/tmp/tmpqsmizuw1/records/tail/result.html
+本次只验证了构建和输入一致性，短测倍率不足以判断性能。
+CHECK front
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built countRows
+built append8
+built appendCount
+start 46663 TrialR0 release8 countRows append8 appendCount
+done 46663 TrialR0 5.3 s
+start 46663 TrialR100 release8 countRows append8 appendCount
+done 46663 TrialR100 4.5 s
+Checked 2 batches, 36 comparisons.
+TrialR0 Encode release8 -> appendCount wall 1.417 2 / 2
+TrialR0 Reuse release8 -> appendCount wall 1.31 2 / 2
+TrialR0 ReuseEdit release8 -> appendCount wall 1.337 1 / 2
+TrialR100 Encode release8 -> appendCount wall 1.222 2 / 2
+TrialR100 Reuse release8 -> appendCount wall 1.467 2 / 2
+TrialR100 ReuseEdit release8 -> appendCount wall 1.141 2 / 2
+策略 / 操作 / 基线 → 候选 / 复用条数与字节占比 / 配对吞吐倍率 / 胜出轮次
+-             编码  release8 → countRows  —   0.999×  1/2
+-             编码  release8 → append8  —   1.595×  2/2
+-             编码  release8 → appendCount  —   1.417×  2/2
+-             编码  countRows → appendCount  —   1.449×  2/2
+-             编码  append8 → appendCount  —   0.891×  0/2
+R0            解码  release8 → countRows  0.00% / 0.00%   1.085×  2/2
+R0            读改写  release8 → countRows  0.00% / 0.00%   1.305×  2/2
+R0            读改写  release8 → append8  0.00% / 0.00%   1.086×  1/2
+R0            读改写  release8 → appendCount  0.00% / 0.00%   1.337×  1/2
+R0            读改写  countRows → appendCount  0.00% / 0.00%   1.007×  1/2
+R0            读改写  append8 → appendCount  0.00% / 0.00%   1.214×  1/2
+R100          解码  release8 → countRows  100.00% / 100.00%   1.387×  2/2
+R100          读改写  release8 → countRows  100.00% / 100.00%   1.074×  1/2
+R100          读改写  release8 → append8  100.00% / 100.00%   1.172×  2/2
+R100          读改写  release8 → appendCount  100.00% / 100.00%   1.141×  2/2
+R100          读改写  countRows → appendCount  100.00% / 100.00%   1.065×  2/2
+R100          读改写  append8 → appendCount  100.00% / 100.00%   0.972×  1/2
+/dev/shm/tero-native/tmp/tmpqsmizuw1/records/front/comparison.csv
+/dev/shm/tero-native/tmp/tmpqsmizuw1/records/front/result.html
+本次只验证了构建和输入一致性，短测倍率不足以判断性能。
+CHECK two
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built append8
+built appendAccepted
+start 4201 TrialR0 append8 appendAccepted
+done 4201 TrialR0 0.8 s
+start 4201 TrialR75 append8 appendAccepted
+done 4201 TrialR75 0.8 s
+Checked 2 batches, 6 comparisons.
+TrialR0 Encode append8 -> appendAccepted wall 0.893 0 / 2
+TrialR0 Reuse append8 -> appendAccepted wall 0.692 1 / 2
+TrialR0 ReuseEdit append8 -> appendAccepted wall 1.12 1 / 2
+TrialR75 Encode append8 -> appendAccepted wall 0.381 0 / 2
+TrialR75 Reuse append8 -> appendAccepted wall 1.314 2 / 2
+TrialR75 ReuseEdit append8 -> appendAccepted wall 3.223 2 / 2
+策略 / 操作 / 基线 → 候选 / 复用条数与字节占比 / 配对吞吐倍率 / 胜出轮次
+-             编码  append8 → appendAccepted  —   0.893×  0/2
+R0            解码  append8 → appendAccepted  0.00% / 0.00%   0.692×  1/2
+R0            读改写  append8 → appendAccepted  0.00% / 0.00%   1.120×  1/2
+R75           解码  append8 → appendAccepted  74.34% / 80.80%   1.314×  2/2
+R75           读改写  append8 → appendAccepted  74.34% / 80.80%   3.223×  2/2
+/dev/shm/tero-native/tmp/tmpqsmizuw1/records/two/comparison.csv
+/dev/shm/tero-native/tmp/tmpqsmizuw1/records/two/result.html
+本次只验证了构建和输入一致性，短测倍率不足以判断性能。
+CHECK seeds
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built countRows
+built append8
+built appendCount
+start 95141 TrialR100 release8 countRows append8 appendCount
+done 95141 TrialR100 0.6 s
+start 95311 TrialR100 release8 countRows append8 appendCount
+done 95311 TrialR100 0.6 s
+start 96823 TrialR100 release8 countRows append8 appendCount
+done 96823 TrialR100 0.5 s
+start 97771 TrialR100 release8 countRows append8 appendCount
+done 97771 TrialR100 0.5 s
+start 98243 TrialR100 release8 countRows append8 appendCount
+done 98243 TrialR100 0.6 s
+start 99523 TrialR100 release8 countRows append8 appendCount
+done 99523 TrialR100 0.7 s
+Checked 6 batches, 18 comparisons.
+TrialR100 Encode release8 -> appendCount wall 1.62 10 / 12
+TrialR100 Reuse release8 -> appendCount wall 0.798 5 / 12
+TrialR100 ReuseEdit release8 -> appendCount wall 1.028 7 / 12
+策略 / 操作 / 基线 → 候选 / 复用条数与字节占比 / 配对吞吐倍率 / 胜出轮次
+-             编码  release8 → countRows  —   1.009×  7/12
+-             编码  release8 → append8  —   1.697×  11/12
+-             编码  release8 → appendCount  —   1.620×  10/12
+-             编码  countRows → appendCount  —   1.459×  9/12
+-             编码  append8 → appendCount  —   1.000×  6/12
+R100          解码  release8 → countRows  100.00% / 100.00%   0.867×  3/12
+R100          读改写  release8 → countRows  100.00% / 100.00%   1.093×  8/12
+R100          读改写  release8 → append8  100.00% / 100.00%   1.172×  9/12
+R100          读改写  release8 → appendCount  100.00% / 100.00%   1.028×  7/12
+R100          读改写  countRows → appendCount  100.00% / 100.00%   0.988×  6/12
+R100          读改写  append8 → appendCount  100.00% / 100.00%   0.961×  4/12
+/dev/shm/tero-native/tmp/tmpqsmizuw1/records/seeds/comparison.csv
+/dev/shm/tero-native/tmp/tmpqsmizuw1/records/seeds/result.html
+PASS three optional field-order modes and one additional rejected mode
+PASS 15 invalid configurations, two deterministic generations and existing-path protection
+PASS even sized 2 profiles, 5 comparisons
+PASS pad sized 2 profiles, 5 comparisons
+PASS tail sized 2 profiles, 5 comparisons
+PASS front both 2 profiles, 17 comparisons
+PASS two append 2 profiles, 5 comparisons
+PASS seeds both 1 profiles, 11 comparisons
+PASS 4 matching input hashes, two workers with odd counts, interruption and six-seed summaries

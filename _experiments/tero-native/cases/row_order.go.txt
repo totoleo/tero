@@ -1,0 +1,23 @@
+// Move the same seven unknown bytes between the front of the message
+// and its last field. Keep length, data and large padding exactly matched.
+if strings.HasSuffix(name,"Tail") || strings.HasSuffix(name,"Front"){
+    index:=map[string]int{}
+    for i:=range trace.frames{
+        f:=&trace.frames[i]
+        switch f.kind{case "ShortI32","GroupedMaps","TenLists":default:continue}
+        index[f.kind]++
+        w:=f.wire
+        if len(w)==0||w[len(w)-1]!=0{panic("missing STOP")}
+        b:=make([]byte,0,len(w)+7+16391)
+        lead:=[]byte{8,0x75,0x30,0,0,0,9}
+        if strings.HasSuffix(name,"Front"){b=append(b,lead...)}
+        b=append(b,w[:len(w)-1]...)
+        if index[f.kind]%2==0{
+            b=append(b,11,0x7f,0xf9,0,0,0x40,0)
+            b=append(b,make([]byte,16384)...)
+        }
+        if strings.HasSuffix(name,"Tail"){b=append(b,lead...)}
+        f.wire=append(b,0)
+        f.evolved=true
+    }
+}

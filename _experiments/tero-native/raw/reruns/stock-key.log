@@ -1,0 +1,16 @@
+verified longAccepted c671b2b4fd13e7233baace4c1da4abcdc9140486beb99f2cb6fdc08301e933fe
+built longAccepted
+verified longLoopFold 3fb1298ea8721a383994694d16c5b78bec7e854edb01fae3a4b128467132a979
+built longLoopFold
+verified longLoopPacked 51cd0a8c34a3c6eee7691c03a8363da1707b820f8037849a86a542a9c6cecd8a
+built longLoopPacked
+verified longLoopRows 4f3afc96a7f46e5259c195d9e4cfa3d3c99b8a4ac39822b580e462f34e51eb16
+built longLoopRows
+start 1223 Groups longAccepted longLoopFold longLoopPacked longLoopRows
+done 1223 Groups 7.1 s
+Checked 1 batches, 18 comparisons.
+Groups Encode longAccepted -> longLoopRows wall 0.878 0 / 2
+Groups EditWrite longAccepted -> longLoopRows wall 0.931 0 / 2
+Groups ReuseEdit longAccepted -> longLoopRows wall 1.082 2 / 2
+Verified inputs for 1 batches.
+Smoke run only. Do not use these timings to claim a speedup.

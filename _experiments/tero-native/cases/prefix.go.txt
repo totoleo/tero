@@ -1,0 +1,47 @@
+
+// fillStringPrefix completes a prefix of an owning list. On a miss the
+// original decoder resumes at the first unconsumed element, including its
+// length word. This preserves the partial result and error position.
+func fillStringPrefix(src []byte, dst []string, slab *noscanSlab) (int, int) {
+    used, done := 0, 0
+    rest := slab.buf[slab.pos:]
+    for ; done < len(dst); done++ {
+        if len(src)-used < 4 {break}
+        n := int(binary.BigEndian.Uint32(src[used:]))
+        data := src[used+4:]
+        if n==0 {
+            dst[done]=""
+            used+=4
+            continue
+        }
+        // Every following element has at least four length bytes. On
+        // valid input the bounded read stays inside this list, even if
+        // all remaining elements are empty. Check both slices as well.
+        // Reserve only n bytes and never touch a previously owned byte.
+        if n <= WIDTH && len(dst)-done > TAIL && len(data)>=WIDTH && len(rest)>=WIDTH {
+            copy(rest[:WIDTH],data[:WIDTH])
+        } else {
+            if n>defaultSlabSize/2 || n>len(data) {break}
+            if n>len(rest) {
+                wipeStringTail(rest)
+                slab.pos=len(slab.buf)-len(rest)
+                slab.ensure(n,1)
+                rest=slab.buf[slab.pos:]
+            }
+            copy(rest[:n],data[:n])
+        }
+        dst[done]=unsafe.String(unsafe.SliceData(rest),n)
+        rest=rest[n:]
+        used+=4+n
+    }
+    wipeStringTail(rest)
+    slab.pos=len(slab.buf)-len(rest)
+    return used,done
+}
+
+// The next slab allocation must never inherit bytes read ahead by this
+// loop. At most WIDTH-1 uncommitted bytes may have been touched.
+func wipeStringTail(rest []byte) {
+    if len(rest)>WIDTH-1{rest=rest[:WIDTH-1]}
+    clearSlice(rest)
+}

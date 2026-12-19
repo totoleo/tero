@@ -1,0 +1,57 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built append8
+built bands8
+built deep8
+start 1021003 TenWide
+PASS 3 versions and equal timed inputs
+PASS by-seed 6
+PASS seed-summary 6
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built append8
+built bands8
+built deep8
+start 1021003 TenWide
+start 1021003 TenEven
+start 1021003 Ten
+start 1021003 GroupsWide
+start 1021003 Plan10
+start 1045231 TenWide
+start 1045231 Plan10
+start 1045231 GroupsWide
+start 1045231 Ten
+start 1045231 TenEven
+start 1063661 Ten
+start 1063661 GroupsWide
+start 1063661 Plan10
+start 1063661 TenWide
+start 1063661 TenEven
+start 1084037 Ten
+start 1084037 TenEven
+start 1084037 TenWide
+start 1084037 Plan10
+start 1084037 GroupsWide
+start 1102067 Plan10
+start 1102067 TenWide
+start 1102067 TenEven
+start 1102067 Ten
+start 1102067 GroupsWide
+start 1121041 Plan10
+start 1121041 GroupsWide
+start 1121041 Ten
+start 1121041 TenEven
+start 1121041 TenWide
+start 1148267 TenEven
+start 1148267 Ten
+start 1148267 GroupsWide
+start 1148267 Plan10
+start 1148267 TenWide
+start 1168279 TenEven
+start 1168279 TenWide
+start 1168279 Plan10
+start 1168279 GroupsWide
+start 1168279 Ten
+PASS 3 versions and equal timed inputs
+PASS by-seed 240
+PASS seed-summary 30

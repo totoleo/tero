@@ -1,0 +1,100 @@
+{
+  "root": "/dev/shm/tero-native/tmp/tero-sim-1mazmu_w",
+  "out": "/dev/shm/tero-native/tmp/tmpnwmlpn9w/checks/rpc",
+  "workers": 2,
+  "cpu": "1,2",
+  "seeds": "4201",
+  "rounds": 2,
+  "tail": 0,
+  "scale": 0.2,
+  "rpc": false,
+  "ops": [
+    "Encode",
+    "Reuse",
+    "ReuseEdit"
+  ],
+  "profiles": "TrialR0,TrialR75",
+  "versions": "append8,appendCount",
+  "config": {
+    "batch": 113,
+    "services": {
+      "Gateway": {
+        "SmallRPCEnvelope": 54,
+        "StringHeavyOptional_Sparse": 16,
+        "StringHeavyOptional_Dense": 5,
+        "ScalarAndRequiredDense": 10,
+        "DeepStructTree": 3,
+        "ListOfPtrStructs_8": 3,
+        "ProdMapMatrix": 2,
+        "UltraWideSparse_136F": 1,
+        "NestedContainersAndSets": 1,
+        "BinaryPayload_4KB": 1,
+        "UnionLike": 3,
+        "EmptyStruct": 1
+      },
+      "Feed": {
+        "SmallRPCEnvelope": 10,
+        "StringHeavyOptional_Sparse": 5,
+        "StringHeavyOptional_Dense": 6,
+        "DeepStructTree": 4,
+        "ListOfPtrStructs_8": 30,
+        "ListOfPtrStructs_64": 20,
+        "PrimAndStringSlices_32": 7,
+        "PrimAndStringSlices_256": 2,
+        "ProdMapMatrix": 10,
+        "NestedContainersAndSets": 3,
+        "BinaryPayload_4KB": 2,
+        "UnionLike": 1
+      },
+      "Batch": {
+        "SmallRPCEnvelope": 5,
+        "StringHeavyOptional_Dense": 3,
+        "DeepStructTree": 5,
+        "ListOfPtrStructs_8": 5,
+        "ListOfPtrStructs_64": 8,
+        "PrimAndStringSlices_32": 10,
+        "PrimAndStringSlices_256": 25,
+        "ProdMapMatrix": 20,
+        "UltraWideSparse_136F": 5,
+        "NestedContainersAndSets": 7,
+        "BinaryPayload_4KB": 7
+      },
+      "Nested": {
+        "ShortI32": 1,
+        "GroupedMaps": 1,
+        "TenLists": 1
+      }
+    },
+    "profiles": {
+      "TrialR0": {
+        "weights": {
+          "Gateway": 51,
+          "Feed": 28,
+          "Batch": 11,
+          "Nested": 10
+        },
+        "keys": "mixed",
+        "burst": 4,
+        "evolve": 68,
+        "spread_attrs": false,
+        "view": "rpc",
+        "unknown": "tail"
+      },
+      "TrialR75": {
+        "weights": {
+          "Gateway": 51,
+          "Feed": 28,
+          "Batch": 11,
+          "Nested": 10
+        },
+        "keys": "mixed",
+        "burst": 4,
+        "evolve": 68,
+        "spread_attrs": false,
+        "view": "rpc",
+        "unknown": "tail"
+      }
+    }
+  },
+  "identity": "be369d87d4bb9bf768011927f81a09246f6ab0412218c1f0a6f0813a6cc020d8"
+}

@@ -1,0 +1,5 @@
+--- FAIL: TestEmptyHintOutput (0.00s)
+    enc_append_test.go:197: *codec.appendOnlySet prefix 0 room 0 err <nil>
+FAIL
+FAIL	github.com/cloudwego/frugal/internal/jit/codec	0.473s
+FAIL

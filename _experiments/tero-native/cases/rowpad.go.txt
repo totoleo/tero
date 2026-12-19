@@ -1,0 +1,20 @@
+// Insert an unknown 16 KiB STRING field before STOP, every other message
+// of each affected kind. The other fields and the expected Go value are
+// identical to the corresponding Even profile.
+if strings.HasSuffix(name,"Extra"){
+ count:=map[string]int{}
+ for i:=range trace.frames {
+    f:=&trace.frames[i]
+    switch f.kind {case "GroupedMaps","TenLists","ShortI32":default:continue}
+    count[f.kind]++
+    if count[f.kind]%2!=0 {continue}
+    w:=f.wire
+    if len(w)==0||w[len(w)-1]!=0 {panic("missing STOP")}
+    extra:=make([]byte,len(w)+7+16384)
+    copy(extra,w[:len(w)-1])
+    pos:=len(w)-1
+    copy(extra[pos:],[]byte{11,0x7f,0xf9,0,0,0x40,0})
+    f.wire=extra
+    f.evolved=true
+ }
+}

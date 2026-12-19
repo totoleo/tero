@@ -1,0 +1,27 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestPointerLive
+HEADER,2048,drop,256,0.0000,4153.0312,2.0430
+HEADER,2048,whole,256,4132.0000,4153.0312,2.0430
+HEADER,2048,keep,256,4132.0000,4153.0312,2.0430
+HEADER,2048,next,256,4132.0000,4169.0312,3.0430
+HEADER,2049,drop,256,0.0000,2379.5312,3.0352
+HEADER,2049,whole,256,2354.0000,2379.5312,3.0352
+HEADER,2049,keep,256,34.0000,2379.5312,3.0352
+HEADER,2049,next,256,34.0000,2395.5312,4.0352
+HEADER,65536,drop,256,0.0000,65611.5312,3.0352
+HEADER,65536,whole,256,65586.0000,65611.5312,3.0352
+HEADER,65536,keep,256,34.0000,65611.5312,3.0352
+HEADER,65536,next,256,34.0000,65627.5312,4.0352
+--- PASS: TestPointerLive (0.05s)
+goos: linux
+goarch: amd64
+cpu: INTEL(R) XEON(R) PLATINUM 8573C
+BenchmarkPointerText
+BenchmarkPointerText/2048
+BenchmarkPointerText/2048         	  312490	       816.9 ns/op	    4148 B/op	       2 allocs/op
+BenchmarkPointerText/2049
+BenchmarkPointerText/2049         	  461696	       478.1 ns/op	    2357 B/op	       3 allocs/op
+BenchmarkPointerText/65536
+BenchmarkPointerText/65536        	   28930	      7158 ns/op	   65589 B/op	       3 allocs/op
+PASS

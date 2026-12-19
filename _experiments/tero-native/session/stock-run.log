@@ -1,0 +1,86 @@
+built accepted
+built longAccepted
+built volumeAccepted
+built loopFold
+built longLoopFold
+built volumeLoopFold
+built loopPacked
+built longLoopPacked
+built volumeLoopPacked
+built loopRows
+built longLoopRows
+built volumeLoopRows
+PASS loopRows jit
+PASS loopFold jit
+PASS loopPacked jit
+Checked 28 batches, 126 comparisons.
+Groups Encode accepted -> loopRows wall 1.044 22 / 24
+Groups EditWrite accepted -> loopRows wall 1.029 17 / 24
+Groups ReuseEdit accepted -> loopRows wall 1.002 14 / 24
+GroupsStable Encode accepted -> loopRows wall 1.054 20 / 24
+GroupsStable EditWrite accepted -> loopRows wall 1.038 15 / 24
+GroupsStable ReuseEdit accepted -> loopRows wall 1.022 16 / 24
+GroupsChurn Encode accepted -> loopRows wall 0.982 9 / 24
+GroupsChurn EditWrite accepted -> loopRows wall 0.986 10 / 24
+GroupsChurn ReuseEdit accepted -> loopRows wall 0.994 9 / 24
+Ten Encode accepted -> loopRows wall 1.051 18 / 24
+Ten EditWrite accepted -> loopRows wall 1.02 17 / 24
+Ten ReuseEdit accepted -> loopRows wall 1.019 16 / 24
+Long Encode accepted -> loopRows wall 1.023 14 / 24
+Long EditWrite accepted -> loopRows wall 1.016 15 / 24
+Long ReuseEdit accepted -> loopRows wall 1.007 14 / 24
+Fleet Encode accepted -> loopRows wall 1.011 15 / 24
+Fleet EditWrite accepted -> loopRows wall 1.03 14 / 24
+Fleet ReuseEdit accepted -> loopRows wall 0.998 11 / 24
+Plus20 Encode accepted -> loopRows wall 1.016 15 / 24
+Plus20 EditWrite accepted -> loopRows wall 0.989 11 / 24
+Plus20 ReuseEdit accepted -> loopRows wall 1.038 15 / 24
+Checked 28 batches, 126 comparisons.
+Groups Encode longAccepted -> longLoopRows wall 0.983 6 / 24
+Groups EditWrite longAccepted -> longLoopRows wall 1.003 14 / 24
+Groups ReuseEdit longAccepted -> longLoopRows wall 1.017 15 / 24
+GroupsStable Encode longAccepted -> longLoopRows wall 0.986 10 / 24
+GroupsStable EditWrite longAccepted -> longLoopRows wall 1.006 13 / 24
+GroupsStable ReuseEdit longAccepted -> longLoopRows wall 0.991 9 / 24
+GroupsChurn Encode longAccepted -> longLoopRows wall 0.974 9 / 24
+GroupsChurn EditWrite longAccepted -> longLoopRows wall 1.047 15 / 24
+GroupsChurn ReuseEdit longAccepted -> longLoopRows wall 0.993 11 / 24
+Ten Encode longAccepted -> longLoopRows wall 1.0 12 / 24
+Ten EditWrite longAccepted -> longLoopRows wall 1.018 13 / 24
+Ten ReuseEdit longAccepted -> longLoopRows wall 1.002 13 / 24
+Long Encode longAccepted -> longLoopRows wall 0.996 11 / 24
+Long EditWrite longAccepted -> longLoopRows wall 1.039 15 / 24
+Long ReuseEdit longAccepted -> longLoopRows wall 1.001 12 / 24
+Fleet Encode longAccepted -> longLoopRows wall 0.994 11 / 24
+Fleet EditWrite longAccepted -> longLoopRows wall 1.015 14 / 24
+Fleet ReuseEdit longAccepted -> longLoopRows wall 0.991 11 / 24
+Plus20 Encode longAccepted -> longLoopRows wall 0.979 8 / 24
+Plus20 EditWrite longAccepted -> longLoopRows wall 0.985 9 / 24
+Plus20 ReuseEdit longAccepted -> longLoopRows wall 0.965 10 / 24
+Checked 32 batches, 144 comparisons.
+GroupsEven Encode volumeAccepted -> volumeLoopRows wall 1.057 17 / 24
+GroupsEven EditWrite volumeAccepted -> volumeLoopRows wall 1.011 13 / 24
+GroupsEven ReuseEdit volumeAccepted -> volumeLoopRows wall 1.04 15 / 24
+GroupsVaried Encode volumeAccepted -> volumeLoopRows wall 1.024 19 / 24
+GroupsVaried EditWrite volumeAccepted -> volumeLoopRows wall 1.0 12 / 24
+GroupsVaried ReuseEdit volumeAccepted -> volumeLoopRows wall 1.005 14 / 24
+GroupsWide Encode volumeAccepted -> volumeLoopRows wall 0.997 12 / 24
+GroupsWide EditWrite volumeAccepted -> volumeLoopRows wall 0.986 11 / 24
+GroupsWide ReuseEdit volumeAccepted -> volumeLoopRows wall 1.013 16 / 24
+GroupsSkew Encode volumeAccepted -> volumeLoopRows wall 1.035 16 / 24
+GroupsSkew EditWrite volumeAccepted -> volumeLoopRows wall 0.98 9 / 24
+GroupsSkew ReuseEdit volumeAccepted -> volumeLoopRows wall 1.042 17 / 24
+TenEven Encode volumeAccepted -> volumeLoopRows wall 1.081 21 / 24
+TenEven EditWrite volumeAccepted -> volumeLoopRows wall 1.009 15 / 24
+TenEven ReuseEdit volumeAccepted -> volumeLoopRows wall 1.029 17 / 24
+TenSkew Encode volumeAccepted -> volumeLoopRows wall 1.013 13 / 24
+TenSkew EditWrite volumeAccepted -> volumeLoopRows wall 1.017 17 / 24
+TenSkew ReuseEdit volumeAccepted -> volumeLoopRows wall 1.008 14 / 24
+Plus20Even Encode volumeAccepted -> volumeLoopRows wall 1.021 13 / 24
+Plus20Even EditWrite volumeAccepted -> volumeLoopRows wall 1.027 14 / 24
+Plus20Even ReuseEdit volumeAccepted -> volumeLoopRows wall 0.988 10 / 24
+Plus20Skew Encode volumeAccepted -> volumeLoopRows wall 1.031 16 / 24
+Plus20Skew EditWrite volumeAccepted -> volumeLoopRows wall 1.012 13 / 24
+Plus20Skew ReuseEdit volumeAccepted -> volumeLoopRows wall 0.981 10 / 24
+Saved 179 source trees
+compressed and verified 88 runs

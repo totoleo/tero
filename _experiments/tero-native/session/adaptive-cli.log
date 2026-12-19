@@ -1,0 +1,59 @@
+Archive /dev/shm/tero-native/tmp/tmp.7LmAACpkE9/example.zip f6acc65d77cdb7b1381dadb64798642506bd391480449ace1cebd44d11135a83 567640 bytes 55 files
+PASS three optional field-order modes and one additional rejected mode
+PASS 16 invalid configurations, two deterministic generations and existing-path protection
+PASS original append 3 profiles, 7 comparisons
+PASS reverse append 3 profiles, 7 comparisons
+PASS shuffle append 3 profiles, 7 comparisons
+PASS 3 matching batches, 3 with three distinct orders
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built adaptive
+built append8
+built appendAdaptive
+start 4201 TrialR0 release8 adaptive append8 appendAdaptive
+done 4201 TrialR0 37.1 s
+start 4201 TrialR50 release8 adaptive append8 appendAdaptive
+done 4201 TrialR50 40.5 s
+start 4201 TrialR100 release8 adaptive append8 appendAdaptive
+done 4201 TrialR100 31.5 s
+Checked 3 batches, 54 comparisons.
+TrialR0 Encode release8 -> appendAdaptive wall 1.063 1 / 2
+TrialR0 Reuse release8 -> appendAdaptive wall 0.744 0 / 2
+TrialR0 ReuseEdit release8 -> appendAdaptive wall 1.13 1 / 2
+TrialR50 Encode release8 -> appendAdaptive wall 1.343 2 / 2
+TrialR50 Reuse release8 -> appendAdaptive wall 1.329 2 / 2
+TrialR50 ReuseEdit release8 -> appendAdaptive wall 1.119 2 / 2
+TrialR100 Encode release8 -> appendAdaptive wall 1.94 2 / 2
+TrialR100 Reuse release8 -> appendAdaptive wall 1.298 2 / 2
+TrialR100 ReuseEdit release8 -> appendAdaptive wall 1.037 1 / 2
+策略 / 操作 / 基线 → 候选 / 复用条数与字节占比 / 配对吞吐倍率 / 胜出轮次
+-             编码  release8 → adaptive  —   1.214×  2/2
+-             编码  release8 → append8  —   0.887×  1/2
+-             编码  release8 → appendAdaptive  —   1.063×  1/2
+-             编码  adaptive → appendAdaptive  —   0.876×  1/2
+-             编码  append8 → appendAdaptive  —   1.276×  1/2
+R0            解码  release8 → adaptive  0.00% / 0.00%   0.852×  1/2
+R0            读改写  release8 → adaptive  0.00% / 0.00%   0.811×  0/2
+R0            读改写  release8 → append8  0.00% / 0.00%   1.010×  1/2
+R0            读改写  release8 → appendAdaptive  0.00% / 0.00%   1.130×  1/2
+R0            读改写  adaptive → appendAdaptive  0.00% / 0.00%   1.370×  2/2
+R0            读改写  append8 → appendAdaptive  0.00% / 0.00%   1.168×  1/2
+R50           解码  release8 → adaptive  50.00% / 51.74%   1.194×  2/2
+R50           读改写  release8 → adaptive  50.00% / 51.74%   0.830×  0/2
+R50           读改写  release8 → append8  50.00% / 51.74%   1.077×  1/2
+R50           读改写  release8 → appendAdaptive  50.00% / 51.74%   1.119×  2/2
+R50           读改写  adaptive → appendAdaptive  50.00% / 51.74%   1.347×  2/2
+R50           读改写  append8 → appendAdaptive  50.00% / 51.74%   1.070×  1/2
+R100          解码  release8 → adaptive  100.00% / 100.00%   0.971×  1/2
+R100          读改写  release8 → adaptive  100.00% / 100.00%   1.000×  1/2
+R100          读改写  release8 → append8  100.00% / 100.00%   1.212×  1/2
+R100          读改写  release8 → appendAdaptive  100.00% / 100.00%   1.037×  1/2
+R100          读改写  adaptive → appendAdaptive  100.00% / 100.00%   1.035×  1/2
+R100          读改写  append8 → appendAdaptive  100.00% / 100.00%   1.087×  1/2
+/workspace/tero-native/raw/controls/arrival-cli/adaptive/comparison.csv
+/workspace/tero-native/raw/controls/arrival-cli/adaptive/result.html
+本次只验证了构建和输入一致性，短测倍率不足以判断性能。
+PASS three optional field-order modes and one additional rejected mode
+PASS 16 invalid configurations, two deterministic generations and existing-path protection
+PASS adaptive both 3 profiles, 23 comparisons

@@ -1,0 +1,22 @@
+built test8
+built safe8
+built full8
+start 1657 Fleet test8 safe8 full8
+done 1657 Fleet 31.9 s
+start 1657 Plus20 test8 safe8 full8
+done 1657 Plus20 34.3 s
+start 1657 Groups test8 safe8 full8
+done 1657 Groups 54.6 s
+start 1657 Ten test8 safe8 full8
+done 1657 Ten 52.9 s
+start 1657 OneI32 test8 safe8 full8
+done 1657 OneI32 47.8 s
+start 3727 Fleet test8 safe8 full8
+done 3727 Fleet 28.8 s
+start 3727 OneI32 test8 safe8 full8
+done 3727 OneI32 44.6 s
+start 3727 Ten test8 safe8 full8
+done 3727 Ten 52.6 s
+start 3727 Groups test8 safe8 full8
+done 3727 Groups 53.2 s
+start 3727 Plus20 test8 safe8 full8

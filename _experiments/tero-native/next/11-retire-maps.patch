@@ -1,0 +1,81 @@
+From 1745ec53e85e16c8b1761463995f0355c14a5607 Mon Sep 17 00:00:00 2001
+From: Dusting Dee <dust1977.dee@gmail.com>
+Date: Fri, 18 Dec 2026 02:16:14 +0000
+Subject: [PATCH] perf(jit): periodically replace retained inner maps with
+ hidden spare capacity
+
+---
+ internal/jit/codec/dec_reuse_rows.go  |  8 ++++++-
+ internal/jit/codec/reuse_rows_test.go | 33 +++++++++++++++++++++++++++
+ 2 files changed, 40 insertions(+), 1 deletion(-)
+
+diff --git a/internal/jit/codec/dec_reuse_rows.go b/internal/jit/codec/dec_reuse_rows.go
+index 4eaa257..3400bb4 100644
+--- a/internal/jit/codec/dec_reuse_rows.go
++++ b/internal/jit/codec/dec_reuse_rows.go
+@@ -28,6 +28,12 @@ import (
+ // the capacity of an externally preallocated or manually shrunk map.
+ const maxRowMapEntries = 64
+ 
++// Periodically stop lending inner maps as a backstop for preallocated
++// or manually shrunk tables. There is no portable way to see their
++// capacity. This period counts container decodes on the decoder, not
++// visits to an individual map.
++const rowMapRenewalPeriod = 64
++
+ // A []*T field can use either the native loop or a per-child decoder,
+ // depending on the struct pointers in the stash. This affects partial
+ // results and error offsets on malformed input. For such roots keep the
+@@ -107,7 +113,7 @@ func (r *reuseRow) harvest(s *reuseStash, data unsafe.Pointer, n, capacity, dept
+ 		return
+ 	}
+ 	tables := unsafe.Slice((*map[string]string)(data), n)
+-	if depth+1 < maxHarvestDepth {
++	if depth+1 < maxHarvestDepth && s.gen%rowMapRenewalPeriod != 0 {
+ 		for i, m := range tables {
+ 			if s.totalMaps >= maxStashMaps {
+ 				break
+diff --git a/internal/jit/codec/reuse_rows_test.go b/internal/jit/codec/reuse_rows_test.go
+index fc5e91e..df9e816 100644
+--- a/internal/jit/codec/reuse_rows_test.go
++++ b/internal/jit/codec/reuse_rows_test.go
+@@ -265,3 +265,36 @@ func TestReuseRowsDropLargeTable(t *testing.T) {
+ 	require.Len(t, large, maxRowMapEntries+1)
+ 	require.False(t, *(*unsafe.Pointer)(unsafe.Pointer(&large)) == *(*unsafe.Pointer)(unsafe.Pointer(&dst.Tables[1][0])))
+ }
++
++func TestReuseRowsRetireShrunkTables(t *testing.T) {
++	src := rowReuseMaps{Tables: map[int32][]map[string]string{1: {{"a": "b", "c": "d"}}}}
++	wire := rowWire(t, &src)
++	for _, fill := range []bool{false, true} {
++		old := make(map[string]string, 8192)
++		if fill {
++			for i := 0; i < 8192; i++ {
++				old[fmt.Sprint(i)] = "v"
++			}
++			for k := range old {
++				delete(old, k)
++			}
++		}
++		old["a"], old["c"] = "b", "d"
++		dst := rowReuseMaps{Tables: map[int32][]map[string]string{1: {old}}}
++		d := NewReusableDecoder()
++		for i := 0; i < rowMapRenewalPeriod+4; i++ {
++			n, err := d.DecodeObject(wire, &dst)
++			require.NoError(t, err)
++			require.Equal(t, len(wire), n)
++			require.Equal(t, src, dst)
++			same := *(*unsafe.Pointer)(unsafe.Pointer(&old)) == *(*unsafe.Pointer)(unsafe.Pointer(&dst.Tables[1][0]))
++			if i == 0 {
++				require.True(t, same)
++			}
++			if i >= rowMapRenewalPeriod-1 {
++				require.False(t, same)
++			}
++		}
++		runtime.KeepAlive(old)
++	}
++}
+-- 
+2.56.1
+

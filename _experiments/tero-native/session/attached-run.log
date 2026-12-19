@@ -1,0 +1,96 @@
+built linkedRows
+built directRows
+built pairedRows
+linkedRows ['DIFF reuse=false total=29399 success=1145 sha=63a0767e2d1de4e6c14ed9121724b5b7089fc70c161ac48f9794ae60aa70d272', 'DIFF reuse=true total=29399 success=1145 sha=863d8c5a0ba40ec800fe46c1ca9abbf0378b3a0fcf4f0e4be914332a33b2684c']
+directRows ['DIFF reuse=false total=29399 success=1145 sha=63a0767e2d1de4e6c14ed9121724b5b7089fc70c161ac48f9794ae60aa70d272', 'DIFF reuse=true total=29399 success=1145 sha=863d8c5a0ba40ec800fe46c1ca9abbf0378b3a0fcf4f0e4be914332a33b2684c']
+pairedRows ['DIFF reuse=false total=29399 success=1145 sha=63a0767e2d1de4e6c14ed9121724b5b7089fc70c161ac48f9794ae60aa70d272', 'DIFF reuse=true total=29399 success=1145 sha=863d8c5a0ba40ec800fe46c1ca9abbf0378b3a0fcf4f0e4be914332a33b2684c']
+base ROWS mixed reuse=false count=894 success=32 sha=3790dd87c9ad5ba8a35e9f49818c1de66ca3786c3890a40e3b32704d53391e69 ROWS mixed reuse=true count=6258 success=224 sha=afaae0fe881217d41214be0e47aa2dfacd07ee501ef575c3085435a503f96459 ROWS tables reuse=false count=550 success=12 sha=7e8f7cd2238b10e833b240bcdad470ddd31ced78b2bf7f24204863c45f8e1213 ROWS tables reuse=true count=3300 success=72 sha=c4e18321f1dac0a26a89701de5b8955a94b3fd58c20ef71fe45d37c6d40008a1
+linkedRows ROWS mixed reuse=false count=894 success=32 sha=3790dd87c9ad5ba8a35e9f49818c1de66ca3786c3890a40e3b32704d53391e69 ROWS mixed reuse=true count=6258 success=224 sha=afaae0fe881217d41214be0e47aa2dfacd07ee501ef575c3085435a503f96459 ROWS tables reuse=false count=550 success=12 sha=7e8f7cd2238b10e833b240bcdad470ddd31ced78b2bf7f24204863c45f8e1213 ROWS tables reuse=true count=3300 success=72 sha=c4e18321f1dac0a26a89701de5b8955a94b3fd58c20ef71fe45d37c6d40008a1
+directRows ROWS mixed reuse=false count=894 success=32 sha=3790dd87c9ad5ba8a35e9f49818c1de66ca3786c3890a40e3b32704d53391e69 ROWS mixed reuse=true count=6258 success=224 sha=afaae0fe881217d41214be0e47aa2dfacd07ee501ef575c3085435a503f96459 ROWS tables reuse=false count=550 success=12 sha=7e8f7cd2238b10e833b240bcdad470ddd31ced78b2bf7f24204863c45f8e1213 ROWS tables reuse=true count=3300 success=72 sha=c4e18321f1dac0a26a89701de5b8955a94b3fd58c20ef71fe45d37c6d40008a1
+pairedRows ROWS mixed reuse=false count=894 success=32 sha=3790dd87c9ad5ba8a35e9f49818c1de66ca3786c3890a40e3b32704d53391e69 ROWS mixed reuse=true count=6258 success=224 sha=afaae0fe881217d41214be0e47aa2dfacd07ee501ef575c3085435a503f96459 ROWS tables reuse=false count=550 success=12 sha=7e8f7cd2238b10e833b240bcdad470ddd31ced78b2bf7f24204863c45f8e1213 ROWS tables reuse=true count=3300 success=72 sha=c4e18321f1dac0a26a89701de5b8955a94b3fd58c20ef71fe45d37c6d40008a1
+release8 ROWS rows reuse=false count=396 success=54 sha=c426f7e14e8bc43dd12b9b432380a630b14d648381e62ffe1ee9b5afae03bf57 ROWS rows reuse=true count=2376 success=324 sha=61ab85870079865773c57ee2145ce38d6b47c1ded17ea980f78e9da27a72c2da
+linkedRows ROWS rows reuse=false count=396 success=54 sha=c426f7e14e8bc43dd12b9b432380a630b14d648381e62ffe1ee9b5afae03bf57 ROWS rows reuse=true count=2376 success=324 sha=61ab85870079865773c57ee2145ce38d6b47c1ded17ea980f78e9da27a72c2da
+directRows ROWS rows reuse=false count=396 success=54 sha=c426f7e14e8bc43dd12b9b432380a630b14d648381e62ffe1ee9b5afae03bf57 ROWS rows reuse=true count=2376 success=324 sha=61ab85870079865773c57ee2145ce38d6b47c1ded17ea980f78e9da27a72c2da
+pairedRows ROWS rows reuse=false count=396 success=54 sha=c426f7e14e8bc43dd12b9b432380a630b14d648381e62ffe1ee9b5afae03bf57 ROWS rows reuse=true count=2376 success=324 sha=61ab85870079865773c57ee2145ce38d6b47c1ded17ea980f78e9da27a72c2da
+PASS linkedRows jit
+PASS directRows jit
+PASS pairedRows jit
+PASS accepted 28672
+PASS linkedRows 28672
+PASS directRows 28672
+PASS pairedRows 28672
+linkedRows ['SIZE decoder=18288 stash=17184 newBytes=22528.00 newAlloc=2.00', 'SIZE decoder=18288 stash=17184 newBytes=22528.00 newAlloc=2.00']
+directRows ['SIZE decoder=18264 stash=17160 newBytes=22528.00 newAlloc=2.00', 'SIZE decoder=18264 stash=17160 newBytes=22528.00 newAlloc=2.00']
+pairedRows ['SIZE decoder=18288 stash=17184 newBytes=22528.00 newAlloc=2.00', 'SIZE decoder=18288 stash=17184 newBytes=22528.00 newAlloc=2.00']
+linkedRows duplicates 28712 411
+linkedRows n8192 28760 504
+linkedRows prealloc 553268 978
+pairedRows duplicates 28721 398
+pairedRows n8192 28760 413
+pairedRows prealloc 573756 1007
+linkedRows control 0 0
+linkedRows leaf-crop 131088 0
+linkedRows leaf-interior 262120 0
+linkedRows map-crop 131400 88
+linkedRows nested-crop 131400 88
+linkedRows nested-outer 262464 88
+pairedRows control 0 0
+pairedRows leaf-crop 131088 0
+pairedRows leaf-interior 262120 0
+pairedRows map-crop 131400 88
+pairedRows nested-crop 131400 88
+pairedRows nested-outer 262464 88
+linkedRows 1 0
+linkedRows 2 0
+linkedRows 8 0
+linkedRows 64 0
+linkedRows 65 0
+linkedRows 67 0
+linkedRows 128 0
+linkedRows 131 0
+pairedRows 1 0
+pairedRows 2 0
+pairedRows 8 0
+pairedRows 64 0
+pairedRows 65 0
+pairedRows 67 0
+pairedRows 128 0
+pairedRows 131 0
+Checked 20 batches, 90 comparisons.
+Groups Decode accepted -> pairedRows wall 1.013 13 / 24
+Groups Reuse accepted -> pairedRows wall 1.179 22 / 24
+Groups ReuseEdit accepted -> pairedRows wall 1.069 21 / 24
+Ten Decode accepted -> pairedRows wall 1.057 15 / 24
+Ten Reuse accepted -> pairedRows wall 1.166 23 / 24
+Ten ReuseEdit accepted -> pairedRows wall 1.1 20 / 24
+Plus20 Decode accepted -> pairedRows wall 1.014 14 / 24
+Plus20 Reuse accepted -> pairedRows wall 1.066 21 / 24
+Plus20 ReuseEdit accepted -> pairedRows wall 1.007 13 / 24
+Long Decode accepted -> pairedRows wall 1.013 13 / 24
+Long Reuse accepted -> pairedRows wall 1.019 14 / 24
+Long ReuseEdit accepted -> pairedRows wall 1.021 15 / 24
+Fleet Decode accepted -> pairedRows wall 0.992 11 / 24
+Fleet Reuse accepted -> pairedRows wall 0.964 8 / 24
+Fleet ReuseEdit accepted -> pairedRows wall 0.965 7 / 24
+built shapeLinkedRows
+built shapeDirectRows
+built shapePairedRows
+Checked 32 batches, 96 comparisons.
+GroupsEven Reuse geometryAccepted -> shapePairedRows wall 1.01 13 / 24
+GroupsEven ReuseEdit geometryAccepted -> shapePairedRows wall 1.005 14 / 24
+GroupsVaried Reuse geometryAccepted -> shapePairedRows wall 1.006 12 / 24
+GroupsVaried ReuseEdit geometryAccepted -> shapePairedRows wall 0.97 10 / 24
+GroupsWide Reuse geometryAccepted -> shapePairedRows wall 1.033 16 / 24
+GroupsWide ReuseEdit geometryAccepted -> shapePairedRows wall 0.973 10 / 24
+GroupsSkew Reuse geometryAccepted -> shapePairedRows wall 1.056 17 / 24
+GroupsSkew ReuseEdit geometryAccepted -> shapePairedRows wall 1.004 13 / 24
+TenEven Reuse geometryAccepted -> shapePairedRows wall 0.999 11 / 24
+TenEven ReuseEdit geometryAccepted -> shapePairedRows wall 1.029 15 / 24
+TenVaried Reuse geometryAccepted -> shapePairedRows wall 1.025 14 / 24
+TenVaried ReuseEdit geometryAccepted -> shapePairedRows wall 1.022 14 / 24
+TenSkew Reuse geometryAccepted -> shapePairedRows wall 0.989 10 / 24
+TenSkew ReuseEdit geometryAccepted -> shapePairedRows wall 1.02 13 / 24
+Plus20Skew Reuse geometryAccepted -> shapePairedRows wall 0.98 11 / 24
+Plus20Skew ReuseEdit geometryAccepted -> shapePairedRows wall 0.981 8 / 24
+Saved 156 source trees
+compressed and verified 52 runs

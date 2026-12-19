@@ -1,0 +1,27 @@
+// Probe only. Keep numeric history, no aliases of older requests.
+type arenaAge struct {
+    peak int
+    quiet uint16
+    watch uint16
+    shift uint8
+}
+
+func (d *ReusableDecoder) checkArena(frame int) {
+    a:=&d.age
+    n:=len(d.slab.buf)
+    MONITOR
+    if n<8*defaultSlabSize || frame>n/8 {
+        a.quiet=0
+        a.peak=0
+        return
+    }
+    if frame>a.peak{a.peak=frame}
+    a.quiet++
+    if a.quiet < LIMIT {return}
+    size:=defaultSlabSize
+    for size < a.peak*2{size*=2}
+    d.slab.buf=make([]byte,size)
+    AFTER
+    a.peak=0
+    a.quiet=0
+}

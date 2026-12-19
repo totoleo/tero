@@ -1,0 +1,535 @@
+{
+  "cpu": "2",
+  "workers": 1,
+  "seeds": "352371,363041,381623,399251",
+  "rounds": 6,
+  "scale": 3,
+  "tail": 0,
+  "rpc": false,
+  "smoke": false,
+  "profiles": "Plan10Solo,Plan10Scalar,Plan10Init,Plan10Rpc,GroupsWideSolo,GroupsWideScalar,GroupsWideInit,GroupsWideRpc,TenFrontSolo,TenFrontScalar,TenFrontInit,TenFrontRpc,GroupsFrontSolo,GroupsFrontScalar,GroupsFrontInit,GroupsFrontRpc,TenWideSolo,TenWideScalar,TenWideInit,TenWideRpc,OneI32WideSolo,OneI32WideScalar,OneI32WideInit,OneI32WideRpc",
+  "ops": [
+    "Reuse",
+    "ReuseEdit"
+  ],
+  "versions": "release8,revised,countRows,scalarRows",
+  "config": {
+    "batch": 800,
+    "services": {
+      "Gateway": {
+        "SmallRPCEnvelope": 54,
+        "StringHeavyOptional_Sparse": 16,
+        "StringHeavyOptional_Dense": 5,
+        "ScalarAndRequiredDense": 10,
+        "DeepStructTree": 3,
+        "ListOfPtrStructs_8": 3,
+        "ProdMapMatrix": 2,
+        "UltraWideSparse_136F": 1,
+        "NestedContainersAndSets": 1,
+        "BinaryPayload_4KB": 1,
+        "UnionLike": 3,
+        "EmptyStruct": 1
+      },
+      "Feed": {
+        "SmallRPCEnvelope": 10,
+        "StringHeavyOptional_Sparse": 5,
+        "StringHeavyOptional_Dense": 6,
+        "DeepStructTree": 4,
+        "ListOfPtrStructs_8": 30,
+        "ListOfPtrStructs_64": 20,
+        "PrimAndStringSlices_32": 7,
+        "PrimAndStringSlices_256": 2,
+        "ProdMapMatrix": 10,
+        "NestedContainersAndSets": 3,
+        "BinaryPayload_4KB": 2,
+        "UnionLike": 1
+      },
+      "Batch": {
+        "SmallRPCEnvelope": 5,
+        "StringHeavyOptional_Dense": 3,
+        "DeepStructTree": 5,
+        "ListOfPtrStructs_8": 5,
+        "ListOfPtrStructs_64": 8,
+        "PrimAndStringSlices_32": 10,
+        "PrimAndStringSlices_256": 25,
+        "ProdMapMatrix": 20,
+        "UltraWideSparse_136F": 5,
+        "NestedContainersAndSets": 7,
+        "BinaryPayload_4KB": 7
+      },
+      "Nested": {
+        "ShortI32": 60,
+        "GroupedMaps": 20,
+        "TenLists": 20
+      },
+      "Keys": {
+        "GroupedMaps": 50,
+        "TenLists": 50
+      },
+      "Long": {
+        "ListOfPtrStructs_64": 1
+      },
+      "Short": {
+        "ListOfPtrStructs_8": 1
+      },
+      "Matrix": {
+        "ProdMapMatrix": 1
+      },
+      "Groups": {
+        "GroupedMaps": 1
+      },
+      "Ten": {
+        "TenLists": 1
+      },
+      "Small": {
+        "SmallRPCEnvelope": 1
+      },
+      "OneI32": {
+        "ShortI32": 1
+      },
+      "Nested10": {
+        "ShortI32": 50,
+        "GroupedMaps": 30,
+        "TenLists": 20
+      }
+    },
+    "profiles": {
+      "GroupsEven": {
+        "weights": {
+          "Groups": 1
+        },
+        "geometry": "even"
+      },
+      "GroupsVaried": {
+        "weights": {
+          "Groups": 1
+        },
+        "geometry": "varied"
+      },
+      "GroupsWide": {
+        "weights": {
+          "Groups": 1
+        },
+        "geometry": "wide"
+      },
+      "GroupsSkew": {
+        "weights": {
+          "Groups": 1
+        },
+        "geometry": "skew"
+      },
+      "TenEven": {
+        "weights": {
+          "Ten": 1
+        },
+        "geometry": "even"
+      },
+      "TenVaried": {
+        "weights": {
+          "Ten": 1
+        },
+        "geometry": "varied"
+      },
+      "TenWide": {
+        "weights": {
+          "Ten": 1
+        },
+        "geometry": "wide"
+      },
+      "TenSkew": {
+        "weights": {
+          "Ten": 1
+        },
+        "geometry": "skew"
+      },
+      "OneI32Even": {
+        "weights": {
+          "OneI32": 1
+        },
+        "geometry": "even"
+      },
+      "OneI32Varied": {
+        "weights": {
+          "OneI32": 1
+        },
+        "geometry": "varied"
+      },
+      "OneI32Wide": {
+        "weights": {
+          "OneI32": 1
+        },
+        "geometry": "wide"
+      },
+      "OneI32Skew": {
+        "weights": {
+          "OneI32": 1
+        },
+        "geometry": "skew"
+      },
+      "Plus5Even": {
+        "weights": {
+          "Gateway": 114,
+          "Feed": 57,
+          "Batch": 19,
+          "Nested": 10
+        },
+        "geometry": "even"
+      },
+      "Plus5Varied": {
+        "weights": {
+          "Gateway": 114,
+          "Feed": 57,
+          "Batch": 19,
+          "Nested": 10
+        },
+        "geometry": "varied"
+      },
+      "Plus5Wide": {
+        "weights": {
+          "Gateway": 114,
+          "Feed": 57,
+          "Batch": 19,
+          "Nested": 10
+        },
+        "geometry": "wide"
+      },
+      "Plus5Skew": {
+        "weights": {
+          "Gateway": 114,
+          "Feed": 57,
+          "Batch": 19,
+          "Nested": 10
+        },
+        "geometry": "skew"
+      },
+      "Plus20Even": {
+        "weights": {
+          "Gateway": 48,
+          "Feed": 24,
+          "Batch": 8,
+          "Nested": 20
+        },
+        "geometry": "even"
+      },
+      "Plus20Varied": {
+        "weights": {
+          "Gateway": 48,
+          "Feed": 24,
+          "Batch": 8,
+          "Nested": 20
+        },
+        "geometry": "varied"
+      },
+      "Plus20Wide": {
+        "weights": {
+          "Gateway": 48,
+          "Feed": 24,
+          "Batch": 8,
+          "Nested": 20
+        },
+        "geometry": "wide"
+      },
+      "Plus20Skew": {
+        "weights": {
+          "Gateway": 48,
+          "Feed": 24,
+          "Batch": 8,
+          "Nested": 20
+        },
+        "geometry": "skew"
+      },
+      "Fleet": {
+        "weights": {
+          "Gateway": 60,
+          "Feed": 30,
+          "Batch": 10
+        }
+      },
+      "Plus5": {
+        "weights": {
+          "Gateway": 114,
+          "Feed": 57,
+          "Batch": 19,
+          "Nested": 10
+        }
+      },
+      "Plus20": {
+        "weights": {
+          "Gateway": 48,
+          "Feed": 24,
+          "Batch": 8,
+          "Nested": 20
+        }
+      },
+      "Groups": {
+        "weights": {
+          "Groups": 1
+        }
+      },
+      "Ten": {
+        "weights": {
+          "Ten": 1
+        }
+      },
+      "OneI32": {
+        "weights": {
+          "OneI32": 1
+        }
+      },
+      "GroupsWideBlock": {
+        "weights": {
+          "Groups": 1
+        },
+        "geometry": "wide",
+        "burst": 16
+      },
+      "TenWideBlock": {
+        "weights": {
+          "Ten": 1
+        },
+        "geometry": "wide",
+        "burst": 16
+      },
+      "Plus20WideBlock": {
+        "weights": {
+          "Gateway": 48,
+          "Feed": 24,
+          "Batch": 8,
+          "Nested": 20
+        },
+        "geometry": "wide",
+        "burst": 16
+      },
+      "Plus20Drift": {
+        "weights": {
+          "Gateway": 48,
+          "Feed": 24,
+          "Batch": 8,
+          "Nested": 20
+        },
+        "geometry": "wide",
+        "burst": 8,
+        "evolve": 20,
+        "keys": "churn",
+        "spread_attrs": true
+      },
+      "Plan10": {
+        "weights": {
+          "Gateway": 51,
+          "Feed": 28,
+          "Batch": 11,
+          "Nested10": 10
+        },
+        "geometry": "varied",
+        "keys": "mixed",
+        "burst": 8,
+        "spread_attrs": true,
+        "evolve": 10
+      },
+      "Plan10Solo": {
+        "weights": {
+          "Gateway": 51,
+          "Feed": 28,
+          "Batch": 11,
+          "Nested10": 10
+        },
+        "geometry": "varied",
+        "keys": "mixed",
+        "burst": 8,
+        "spread_attrs": true,
+        "evolve": 10,
+        "view": "solo"
+      },
+      "Plan10Scalar": {
+        "weights": {
+          "Gateway": 51,
+          "Feed": 28,
+          "Batch": 11,
+          "Nested10": 10
+        },
+        "geometry": "varied",
+        "keys": "mixed",
+        "burst": 8,
+        "spread_attrs": true,
+        "evolve": 10,
+        "view": "scalar"
+      },
+      "Plan10Init": {
+        "weights": {
+          "Gateway": 51,
+          "Feed": 28,
+          "Batch": 11,
+          "Nested10": 10
+        },
+        "geometry": "varied",
+        "keys": "mixed",
+        "burst": 8,
+        "spread_attrs": true,
+        "evolve": 10,
+        "view": "init"
+      },
+      "Plan10Rpc": {
+        "weights": {
+          "Gateway": 51,
+          "Feed": 28,
+          "Batch": 11,
+          "Nested10": 10
+        },
+        "geometry": "varied",
+        "keys": "mixed",
+        "burst": 8,
+        "spread_attrs": true,
+        "evolve": 10,
+        "view": "rpc"
+      },
+      "GroupsWideSolo": {
+        "weights": {
+          "Groups": 1
+        },
+        "geometry": "wide",
+        "view": "solo"
+      },
+      "GroupsWideScalar": {
+        "weights": {
+          "Groups": 1
+        },
+        "geometry": "wide",
+        "view": "scalar"
+      },
+      "GroupsWideInit": {
+        "weights": {
+          "Groups": 1
+        },
+        "geometry": "wide",
+        "view": "init"
+      },
+      "GroupsWideRpc": {
+        "weights": {
+          "Groups": 1
+        },
+        "geometry": "wide",
+        "view": "rpc"
+      },
+      "TenFrontSolo": {
+        "weights": {
+          "Ten": 1
+        },
+        "geometry": "even",
+        "view": "solo",
+        "unknown": "front"
+      },
+      "TenFrontScalar": {
+        "weights": {
+          "Ten": 1
+        },
+        "geometry": "even",
+        "view": "scalar",
+        "unknown": "front"
+      },
+      "TenFrontInit": {
+        "weights": {
+          "Ten": 1
+        },
+        "geometry": "even",
+        "view": "init",
+        "unknown": "front"
+      },
+      "TenFrontRpc": {
+        "weights": {
+          "Ten": 1
+        },
+        "geometry": "even",
+        "view": "rpc",
+        "unknown": "front"
+      },
+      "GroupsFrontSolo": {
+        "weights": {
+          "Groups": 1
+        },
+        "geometry": "even",
+        "view": "solo",
+        "unknown": "front"
+      },
+      "GroupsFrontScalar": {
+        "weights": {
+          "Groups": 1
+        },
+        "geometry": "even",
+        "view": "scalar",
+        "unknown": "front"
+      },
+      "GroupsFrontInit": {
+        "weights": {
+          "Groups": 1
+        },
+        "geometry": "even",
+        "view": "init",
+        "unknown": "front"
+      },
+      "GroupsFrontRpc": {
+        "weights": {
+          "Groups": 1
+        },
+        "geometry": "even",
+        "view": "rpc",
+        "unknown": "front"
+      },
+      "TenWideSolo": {
+        "weights": {
+          "Ten": 1
+        },
+        "geometry": "wide",
+        "view": "solo"
+      },
+      "TenWideScalar": {
+        "weights": {
+          "Ten": 1
+        },
+        "geometry": "wide",
+        "view": "scalar"
+      },
+      "TenWideInit": {
+        "weights": {
+          "Ten": 1
+        },
+        "geometry": "wide",
+        "view": "init"
+      },
+      "TenWideRpc": {
+        "weights": {
+          "Ten": 1
+        },
+        "geometry": "wide",
+        "view": "rpc"
+      },
+      "OneI32WideSolo": {
+        "weights": {
+          "OneI32": 1
+        },
+        "geometry": "wide",
+        "view": "solo"
+      },
+      "OneI32WideScalar": {
+        "weights": {
+          "OneI32": 1
+        },
+        "geometry": "wide",
+        "view": "scalar"
+      },
+      "OneI32WideInit": {
+        "weights": {
+          "OneI32": 1
+        },
+        "geometry": "wide",
+        "view": "init"
+      },
+      "OneI32WideRpc": {
+        "weights": {
+          "OneI32": 1
+        },
+        "geometry": "wide",
+        "view": "rpc"
+      }
+    }
+  }
+}

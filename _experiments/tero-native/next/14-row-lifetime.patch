@@ -1,0 +1,297 @@
+From b74890fb9553a9a39119a7663894a2dbc064e211 Mon Sep 17 00:00:00 2001
+From: Dusting Dee <dust1977.dee@gmail.com>
+Date: Fri, 18 Dec 2026 03:00:56 +0000
+Subject: [PATCH] fix(jit): retire hidden row backing arrays per destination
+
+---
+ internal/jit/codec/dec_reuse.go           | 42 +++++++++--
+ internal/jit/codec/dec_reuse_leaf_rows.go |  4 +-
+ internal/jit/codec/dec_reuse_rows.go      | 46 ++++++------
+ internal/jit/codec/reuse_rows_test.go     | 92 +++++++++++++++++++++++
+ 4 files changed, 156 insertions(+), 28 deletions(-)
+
+diff --git a/internal/jit/codec/dec_reuse.go b/internal/jit/codec/dec_reuse.go
+index 243550e..14a8625 100644
+--- a/internal/jit/codec/dec_reuse.go
++++ b/internal/jit/codec/dec_reuse.go
+@@ -62,14 +62,16 @@ type structBucket struct {
+ }
+ 
+ type seenEntry struct {
+-	ptr uintptr
+-	gen uint32
++	ptr      uintptr
++	gen      uint32
++	rowPhase uint8 // 1..64 for a destination, zero for non-root entries
+ }
+ 
+ type reuseStash struct {
+ 	trackStructRanges bool
+ 	skipRows          bool
+ 	leafRows          bool
++	renewGroup        uint8 // zero between scheduled row replacements
+ 	bits              [64]uint64
+ 	ranges            []reuseRange
+ 	maps              []mapBucket
+@@ -93,16 +95,44 @@ func (s *reuseStash) nextGen() {
+ 	}
+ }
+ 
++func reuseHash(u uintptr) uintptr {
++	return (u >> 4) ^ (u >> 13)
++}
++
++// The root is always the first address claimed in a generation. Keep
++// its replacement phase in the existing seen slot, so round-robin
++// destinations cannot miss a global schedule. The old address is
++// compared as an integer only. It never grants permission to reuse.
++func (s *reuseStash) markRoot(p unsafe.Pointer) {
++	u := uintptr(p)
++	h := reuseHash(u)
++	e := &s.seen[h&(seenTableSize-1)]
++	phase := uint8(1)
++	s.renewGroup = 0
++	switch {
++	case e.gen == 0:
++		// First visit to this slot.
++	case e.ptr == u && e.rowPhase != 0:
++		phase = e.rowPhase%rowMapRenewalPeriod + 1
++		if phase%rowMapRenewalStep == 0 {
++			s.renewGroup = phase / rowMapRenewalStep
++		}
++	default:
++		// A collision lost the previous phase. Skip row reuse this time.
++		s.renewGroup = renewEveryGroup
++	}
++	*e = seenEntry{ptr: u, gen: s.gen, rowPhase: phase}
++}
++
+ func (s *reuseStash) markSeen(p unsafe.Pointer) bool {
+ 	u := uintptr(p)
+-	h := (u >> 4) ^ (u >> 13)
++	h := reuseHash(u)
+ 	g := s.gen
+ 	for probe := uintptr(0); probe < 8; probe++ {
+ 		idx := (h + probe) & (seenTableSize - 1)
+ 		e := &s.seen[idx]
+ 		if e.gen != g {
+-			e.ptr = u
+-			e.gen = g
++			*e = seenEntry{ptr: u, gen: g}
+ 			return true
+ 		}
+ 		if e.ptr == u {
+@@ -1120,7 +1150,7 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
+ }
+ 
+ func harvestAndZeroRoot(plan *reusePlan, root unsafe.Pointer, stash *reuseStash) {
+-	stash.markSeen(root)
++	stash.markRoot(root)
+ 	stash.trackStructRanges = plan.trackStructRanges
+ 	stash.skipRows = plan.skipRows
+ 	stash.leafRows = plan.leafRows
+diff --git a/internal/jit/codec/dec_reuse_leaf_rows.go b/internal/jit/codec/dec_reuse_leaf_rows.go
+index 6a83833..220548a 100644
+--- a/internal/jit/codec/dec_reuse_leaf_rows.go
++++ b/internal/jit/codec/dec_reuse_leaf_rows.go
+@@ -91,7 +91,9 @@ func harvestLeafRows[K int32 | int64 | string](raw unsafe.Pointer, key uintptr,
+ 				continue
+ 			}
+ 			data := unsafe.Pointer(unsafe.SliceData(row))
+-			if !s.markSeen(data) || !s.reserve(data, cap(row), unsafe.Sizeof(data)) {
++			// A retained row also owns its child pointers, which may point
++			// inside unrelated large arrays supplied by the caller.
++			if s.renewStorage(data) || !s.markSeen(data) || !s.reserve(data, cap(row), unsafe.Sizeof(data)) {
+ 				continue
+ 			}
+ 			budget -= n
+diff --git a/internal/jit/codec/dec_reuse_rows.go b/internal/jit/codec/dec_reuse_rows.go
+index 309ae02..354c7ec 100644
+--- a/internal/jit/codec/dec_reuse_rows.go
++++ b/internal/jit/codec/dec_reuse_rows.go
+@@ -28,15 +28,25 @@ import (
+ // the capacity of an externally preallocated or manually shrunk map.
+ const maxRowMapEntries = 64
+ 
+-// Periodically stop lending inner maps as a backstop for preallocated
+-// or manually shrunk tables. There is no portable way to see their
+-// capacity. This period counts container decodes on the decoder, not
+-// visits to an individual map.
++// Neither a Go map's length nor a slice's capacity reveals the size
++// of a hidden backing allocation. Renew a fraction of row storage on
++// each scheduled visit without keeping the original objects alive.
+ const (
+ 	rowMapRenewalPeriod = 64
+ 	rowMapRenewalStep   = 8
++	renewalGroups       = rowMapRenewalPeriod / rowMapRenewalStep
++	renewEveryGroup     = renewalGroups + 1
+ )
+ 
++func (s *reuseStash) renewStorage(p unsafe.Pointer) bool {
++	if s.renewGroup == 0 {
++		return false
++	}
++	u := uintptr(p)
++	group := uint8(reuseHash(u)%renewalGroups) + 1
++	return s.renewGroup == renewEveryGroup || s.renewGroup == group
++}
++
+ // A []*T field can use either the native loop or a per-child decoder,
+ // depending on the struct pointers in the stash. This affects partial
+ // results and error offsets on malformed input. For such roots keep the
+@@ -96,17 +106,19 @@ func buildMapRowLocked(t reflect.Type, depth int) *reuseRow {
+ }
+ 
+ func (r *reuseRow) harvest(s *reuseStash, data unsafe.Pointer, n, capacity, depth int) {
+-	// Never scan or keep an unbounded old destination. The entire
+-	// reusable capacity is claimed before any child is visited.
++	// Bound the number of rows visited, including those we retire.
++	// Reserve all visible capacity before visiting any children.
+ 	if depth >= maxHarvestDepth || data == nil || n <= 0 || capacity > maxStashStructs ||
+-		s.totalSlices >= maxStashSlices ||
++		len(s.ranges) >= maxStashSlices || s.totalSlices >= maxStashSlices ||
+ 		!s.markSeen(data) || !s.reserve(data, capacity, r.width) {
+ 		return
+ 	}
+-	// Do not clear or return the hidden tail of a subslice. It may
+-	// still be in use outside the old destination. Claim its entire
+-	// capacity for alias checks, but lend only the visible prefix.
+-	s.pushSlice(r.key, data, n)
++	// Only lend the visible prefix. Do not read or clear the hidden
++	// tail. A retired slice can still contribute its children,
++	// whose replacement schedule is independent of the parent.
++	if !s.renewStorage(data) {
++		s.pushSlice(r.key, data, n)
++	}
+ 	if r.next != nil {
+ 		children := unsafe.Slice((*sliceHeader)(data), n)
+ 		for _, ch := range children {
+@@ -125,16 +137,8 @@ func (r *reuseRow) harvest(s *reuseStash, data unsafe.Pointer, n, capacity, dept
+ 				continue
+ 			}
+ 			raw := *(*unsafe.Pointer)(unsafe.Pointer(&tables[i]))
+-			// Replace one cohort at a time to avoid allocating a whole
+-			// frame of new maps at once. Use the same address hash as
+-			// markSeen, without retaining anything across calls.
+-			if s.gen%rowMapRenewalStep == 0 {
+-				const cohorts = rowMapRenewalPeriod / rowMapRenewalStep
+-				x := uintptr(raw)
+-				group := ((x >> 4) ^ (x >> 13)) % cohorts
+-				if group == uintptr(s.gen/rowMapRenewalStep)%cohorts {
+-					continue
+-				}
++			if s.renewStorage(raw) {
++				continue
+ 			}
+ 			harvestMap(r.table, raw, s, depth+1)
+ 		}
+diff --git a/internal/jit/codec/reuse_rows_test.go b/internal/jit/codec/reuse_rows_test.go
+index df9e816..53fcd9a 100644
+--- a/internal/jit/codec/reuse_rows_test.go
++++ b/internal/jit/codec/reuse_rows_test.go
+@@ -21,6 +21,7 @@ package codec
+ import (
+ 	"bytes"
+ 	"fmt"
++	"reflect"
+ 	"runtime"
+ 	"testing"
+ 	"unsafe"
+@@ -298,3 +299,94 @@ func TestReuseRowsRetireShrunkTables(t *testing.T) {
+ 		runtime.KeepAlive(old)
+ 	}
+ }
++
++// A value with cap == len == 1 may keep a much larger backing array
++// alive. An individual pointer may keep an entire []T alive as well.
++func TestReuseRowsDropHiddenStorage(t *testing.T) {
++	input := leafI32Group{Rows: map[int32][]*leafRow{7: {{42, "v", 3}}}}
++	wire := rowWire(t, &input)
++	var dst leafI32Group
++	d := NewReusableDecoder()
++	for _, start := range []int{0, 1, 3, 7, 8, 29, 62, 63, 127} {
++		for i := 0; i < start; i++ {
++			_, err := d.DecodeObject(wire, &dst)
++			require.NoError(t, err)
++		}
++		backing := make([]leafRow, 8192)
++		pointers := make([]*leafRow, len(backing))
++		pointers[0] = &backing[4096]
++		pointers[4097] = &backing[8191]
++		backing[8191].Text = "tail"
++		dst.Rows = map[int32][]*leafRow{7: pointers[:1:1]}
++		for i := 0; i < rowMapRenewalPeriod; i++ {
++			n, err := d.DecodeObject(wire, &dst)
++			require.NoError(t, err)
++			require.Equal(t, len(wire), n)
++			require.Equal(t, input, dst)
++		}
++		require.NotSame(t, &backing[4096], dst.Rows[7][0])
++		require.False(t, unsafe.SliceData(pointers) == unsafe.SliceData(dst.Rows[7]))
++		require.Same(t, &backing[8191], pointers[4097])
++		require.Equal(t, "tail", backing[8191].Text)
++	}
++	runtime.KeepAlive(dst)
++}
++
++func TestReuseRowsInterleave(t *testing.T) {
++	src := rowReuseMaps{Tables: map[int32][]map[string]string{2: {{"x": "1", "y": "2"}}}}
++	wire := rowWire(t, &src)
++	for _, width := range []int{1, 2, 8, 64, 65, 67, 128, 131} {
++		t.Run(fmt.Sprint(width), func(t *testing.T) {
++			dst := make([]rowReuseMaps, width)
++			old := make([]map[string]string, width)
++			buffers := make([][]map[string]string, width)
++			d := NewReusableDecoder()
++			for i := range dst {
++				old[i] = make(map[string]string, 512)
++				old[i]["x"] = "old"
++				backing := make([]map[string]string, 256)
++				backing[0] = old[i]
++				backing[255] = map[string]string{"tail": "intact"}
++				buffers[i] = backing
++				dst[i].Tables = map[int32][]map[string]string{2: backing[:1:1]}
++			}
++			for k := 0; k < rowMapRenewalPeriod; k++ {
++				for i := range dst {
++					n, err := d.DecodeObject(wire, &dst[i])
++					if err != nil || n != len(wire) || len(dst[i].Tables[2]) != 1 || dst[i].Tables[2][0]["x"] != "1" || dst[i].Tables[2][0]["y"] != "2" {
++						t.Fatalf("target %d pass %d failed at %d: %v", i, k, n, err)
++					}
++				}
++			}
++			for i := range dst {
++				row := dst[i].Tables[2]
++				require.False(t, unsafe.SliceData(row) == unsafe.SliceData(buffers[i]))
++				require.NotEqual(t, reflect.ValueOf(old[i]).Pointer(), reflect.ValueOf(row[0]).Pointer())
++				require.Equal(t, "intact", buffers[i][255]["tail"])
++			}
++			runtime.KeepAlive(old)
++		})
++	}
++}
++
++func TestReuseRowsRootSlot(t *testing.T) {
++	d := NewReusableDecoder()
++	dst := new(rowReuseMaps)
++	s := &d.stash
++	s.nextGen()
++	addr := unsafe.Pointer(dst)
++	h := (uintptr(addr) >> 4) ^ (uintptr(addr) >> 13)
++	slot := &s.seen[h&(seenTableSize-1)]
++	slot.ptr, slot.gen, slot.rowPhase = uintptr(addr)^1, 1, 7
++	s.nextGen()
++	s.markRoot(addr)
++	require.True(t, s.renewStorage(addr))
++	require.False(t, s.markSeen(addr))
++	require.Equal(t, uint8(1), slot.rowPhase)
++	s.gen = ^uint32(0)
++	s.nextGen()
++	s.markRoot(addr)
++	require.Equal(t, uint8(1), slot.rowPhase)
++	require.False(t, s.renewStorage(addr))
++	runtime.KeepAlive(dst)
++}
+-- 
+2.56.1
+

@@ -1,0 +1,55 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS equal outputs, direct writer and partial writes FLAT 129 12178 12 f514bf398fbc3b300594e61858fd35ccf766ab74197616a65e832c62c530aa9c
+built release8
+built flatSize
+built flatCalls
+built flatLoop
+start 405021 OneI32Varied
+PASS 4 versions and equal timed inputs
+PASS FLAT 129 12178 12 f514bf398fbc3b300594e61858fd35ccf766ab74197616a65e832c62c530aa9c
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS equal outputs, direct writer and partial writes FLAT 129 12178 12 f514bf398fbc3b300594e61858fd35ccf766ab74197616a65e832c62c530aa9c
+built release8
+built flatSize
+built flatCalls
+built flatLoop
+start 405021 OneI32Varied
+start 405021 OneI32
+start 405021 OneI32Even
+start 405021 OneI32Wide
+start 405021 Plan10
+start 405021 Plus20Drift
+start 405021 Plus20
+start 405021 Fleet
+start 405021 GroupsWide
+start 421369 OneI32Varied
+start 421369 GroupsWide
+start 421369 Fleet
+start 421369 Plus20
+start 421369 Plus20Drift
+start 421369 Plan10
+start 421369 OneI32Wide
+start 421369 OneI32Even
+start 421369 OneI32
+start 444993 OneI32Even
+start 444993 OneI32Wide
+start 444993 Plan10
+start 444993 Plus20Drift
+start 444993 Plus20
+start 444993 Fleet
+start 444993 GroupsWide
+start 444993 OneI32Varied
+start 444993 OneI32
+start 456911 OneI32Even
+start 456911 OneI32
+start 456911 OneI32Varied
+start 456911 GroupsWide
+start 456911 Fleet
+start 456911 Plus20
+start 456911 Plus20Drift
+start 456911 Plan10
+start 456911 OneI32Wide
+PASS 4 versions and equal timed inputs
+PASS FLAT 129 12178 12 f514bf398fbc3b300594e61858fd35ccf766ab74197616a65e832c62c530aa9c

@@ -1,0 +1,27 @@
+=== RUN   TestRejectedStorageHeap
+OLD 0 1 0
+OLD 0 1 0
+OLD 2097152 1 0
+LIVE 1 0 469616 469744 128
+OLD 2097152 1 0
+OLD 0 1 0
+LIVE 1 1 469856 469744 -112
+OLD 0 1 0
+OLD 2097152 1 0
+LIVE 1 2 469856 469856 0
+OLD 0 68 0
+OLD 2097152 68 0
+LIVE 68 0 475544 475544 0
+OLD 2097152 68 0
+OLD 0 68 0
+LIVE 68 1 475656 475656 0
+OLD 0 68 0
+OLD 2097152 68 0
+LIVE 68 2 475656 475656 0
+--- PASS: TestRejectedStorageHeap (0.05s)
+=== RUN   TestRejectedStorageOwnership
+--- PASS: TestRejectedStorageOwnership (0.00s)
+=== RUN   TestReuseRejectedStringRows
+--- PASS: TestReuseRejectedStringRows (0.01s)
+PASS
+ok  	github.com/cloudwego/frugal/internal/jit/codec	0.071s

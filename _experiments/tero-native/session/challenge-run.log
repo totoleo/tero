@@ -1,0 +1,76 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS 32 byte and count contrasts
+built release8
+built revised
+built scaledRows
+built countRows
+start 57037 GroupsWide
+start 57037 GroupsBlock64
+PASS 4 versions and equal timed inputs
+PASS 1 matched checks
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS 32 byte and count contrasts
+built release8
+built revised
+built scaledRows
+built countRows
+start 57037 GroupsWide
+start 57037 GroupsBlock64
+start 57037 GroupsEven
+start 57037 GroupsText
+start 57037 GroupsThin
+start 57037 TenWide
+start 57037 TenBlock64
+start 57037 TenEven
+start 57037 TenText
+start 57037 TenThin
+start 57037 OneI32Wide
+start 57037 OneI32Block64
+start 57037 OneI32Even
+start 57037 OneI32Text
+start 59557 GroupsWide
+start 59557 OneI32Text
+start 59557 OneI32Even
+start 59557 OneI32Block64
+start 59557 OneI32Wide
+start 59557 TenThin
+start 59557 TenText
+start 59557 TenEven
+start 59557 TenBlock64
+start 59557 TenWide
+start 59557 GroupsThin
+start 59557 GroupsText
+start 59557 GroupsEven
+start 59557 GroupsBlock64
+start 61843 GroupsEven
+start 61843 GroupsText
+start 61843 GroupsThin
+start 61843 TenWide
+start 61843 TenBlock64
+start 61843 TenEven
+start 61843 TenText
+start 61843 TenThin
+start 61843 OneI32Wide
+start 61843 OneI32Block64
+start 61843 OneI32Even
+start 61843 OneI32Text
+start 61843 GroupsWide
+start 61843 GroupsBlock64
+start 63929 GroupsEven
+start 63929 GroupsBlock64
+start 63929 GroupsWide
+start 63929 OneI32Text
+start 63929 OneI32Even
+start 63929 OneI32Block64
+start 63929 OneI32Wide
+start 63929 TenThin
+start 63929 TenText
+start 63929 TenEven
+start 63929 TenBlock64
+start 63929 TenWide
+start 63929 GroupsThin
+start 63929 GroupsText
+PASS 4 versions and equal timed inputs
+PASS 32 matched checks

@@ -1,0 +1,8 @@
+=== RUN   TestDecoderResidentSize
+SIZE decoder=18320 stash=17216 newBytes=22528.00 newAlloc=2.00
+--- PASS: TestDecoderResidentSize (0.00s)
+=== RUN   TestDecoderResidentSize
+SIZE decoder=18320 stash=17216 newBytes=22528.00 newAlloc=2.00
+--- PASS: TestDecoderResidentSize (0.01s)
+PASS
+ok  	github.com/cloudwego/frugal/internal/jit/codec	0.021s

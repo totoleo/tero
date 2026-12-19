@@ -1,0 +1,70 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built accepted
+built revised
+start 11027 Fleet
+done 11027 Fleet 28.3 s
+start 11027 Plus5
+done 11027 Plus5 27.6 s
+start 11027 Plus20
+done 11027 Plus20 32.2 s
+start 11027 GroupsWide
+done 11027 GroupsWide 55.0 s
+start 11027 TenWide
+done 11027 TenWide 52.3 s
+start 11027 OneI32Varied
+done 11027 OneI32Varied 50.7 s
+start 11027 Plus20Drift
+done 11027 Plus20Drift 52.0 s
+start 11027 Plan10
+done 11027 Plan10 46.1 s
+start 13043 Fleet
+done 13043 Fleet 38.6 s
+start 13043 Plan10
+done 13043 Plan10 31.8 s
+start 13043 Plus20Drift
+done 13043 Plus20Drift 35.8 s
+start 13043 OneI32Varied
+done 13043 OneI32Varied 43.5 s
+start 13043 TenWide
+done 13043 TenWide 79.6 s
+start 13043 GroupsWide
+done 13043 GroupsWide 80.0 s
+start 13043 Plus20
+done 13043 Plus20 40.3 s
+start 13043 Plus5
+done 13043 Plus5 40.8 s
+start 15413 Plus20
+done 15413 Plus20 48.1 s
+start 15413 GroupsWide
+done 15413 GroupsWide 75.3 s
+start 15413 TenWide
+done 15413 TenWide 77.1 s
+start 15413 OneI32Varied
+done 15413 OneI32Varied 53.2 s
+start 15413 Plus20Drift
+done 15413 Plus20Drift 37.3 s
+start 15413 Plan10
+done 15413 Plan10 39.4 s
+start 15413 Fleet
+done 15413 Fleet 31.8 s
+start 15413 Plus5
+done 15413 Plus5 28.9 s
+start 17257 Plus20
+done 17257 Plus20 32.3 s
+start 17257 Plus5
+done 17257 Plus5 31.0 s
+start 17257 Fleet
+done 17257 Fleet 28.5 s
+start 17257 Plan10
+done 17257 Plan10 25.2 s
+start 17257 Plus20Drift
+done 17257 Plus20Drift 29.8 s
+start 17257 OneI32Varied
+done 17257 OneI32Varied 32.9 s
+start 17257 TenWide
+done 17257 TenWide 49.6 s
+start 17257 GroupsWide
+done 17257 GroupsWide 57.9 s
+PASS three code identities, completed work and frame multiset checks

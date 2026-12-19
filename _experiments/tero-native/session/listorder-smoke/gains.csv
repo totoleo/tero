@@ -1,0 +1,9 @@
+profile,op,base,candidate,pairs,gain,low,high,wins,seed_wins,seeds,seed_min,seed_max,wall_gain,wall_low,wall_high,wall_wins,wall_seed_wins,wall_seed_min,wall_seed_max,gc_gain,p99_gain
+Feed,Reuse,oneList,countList,2,1.383725,,,2,1,1,1.383725,1.383725,1.383671,,,2,1,1.383671,1.383671,1.182763,
+Feed,ReuseEdit,oneList,countList,2,0.858207,,,0,0,1,0.858207,0.858207,0.858592,,,0,0,0.858592,0.858592,0.868051,
+FeedCycle1,Reuse,oneList,countList,2,1.440618,,,2,1,1,1.440618,1.440618,1.440309,,,2,1,1.440309,1.440309,0.986752,
+FeedCycle1,ReuseEdit,oneList,countList,2,1.151505,,,1,1,1,1.151505,1.151505,1.152175,,,1,1,1.152175,1.152175,1.098121,
+FeedCycle8,Reuse,oneList,countList,2,0.869019,,,1,0,1,0.869019,0.869019,0.869094,,,1,0,0.869094,0.869094,0.937567,
+FeedCycle8,ReuseEdit,oneList,countList,2,1.229951,,,1,1,1,1.229951,1.229951,1.230076,,,1,1,1.230076,1.230076,1.397283,
+FeedCycle64,Reuse,oneList,countList,2,1.334048,,,1,1,1,1.334048,1.334048,1.333817,,,1,1,1.333817,1.333817,1.104957,
+FeedCycle64,ReuseEdit,oneList,countList,2,1.628219,,,2,1,1,1.628219,1.628219,1.628077,,,2,1,1.628077,1.628077,1.571181,

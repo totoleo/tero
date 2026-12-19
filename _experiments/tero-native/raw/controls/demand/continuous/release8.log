@@ -1,0 +1,13 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestContinuousRows
+STATE width=1 count=4096 sha=645dd7d89ef89d86cfbcab9edfa1782efe9dd773de5a14cdfbc2d2aa84d1cff8
+STATE width=2 count=4096 sha=e794fb84afd8c58036384e6a7d8bc16074f4bf6dfeb6751b2cf62b9d0b010a4b
+STATE width=8 count=4096 sha=e8c3c93a3831e5985e5154f269ab93d7c142ed384fddae64e97c95d9987ee972
+STATE width=64 count=4096 sha=71e1eeede067857a0d40761ec9140f8bd241dab557f305ea078a57d7ce67de8f
+STATE width=65 count=4096 sha=baf1f4dc26074eb8f83cec9fc73870021cc62cc71a0d648ce38e894ee74d4c87
+STATE width=128 count=4096 sha=0ca05d0bdaf91355764a8a33f396b8329b361f032412e84898a1b5f6331cb8f3
+STATE width=131 count=4096 sha=8879900027e5ac6754bebb19c38355e38ab6e17aa59bdab680cacc7aae51d047
+--- PASS: TestContinuousRows (1.37s)
+PASS
+ok  	command-line-arguments	1.390s

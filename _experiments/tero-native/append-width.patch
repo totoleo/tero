@@ -1,0 +1,268 @@
+diff --git a/internal/jit/codec/append_width_test.go b/internal/jit/codec/append_width_test.go
+new file mode 100644
+index 0000000..6964255
+--- /dev/null
++++ b/internal/jit/codec/append_width_test.go
+@@ -0,0 +1,134 @@
++//go:build (amd64 || arm64) && !race && !appengine
++
++package codec
++
++import (
++	"bytes"
++	"fmt"
++	"reflect"
++	"strings"
++	"testing"
++	"unsafe"
++)
++
++type widthList struct {
++	Ignored []string
++	Head    int64    `frugal:"1,default,i64"`
++	Items   []string `frugal:"2,default,list<string>"`
++	Label   string   `frugal:"3,default,string"`
++}
++type widthMap struct {
++	Rows map[int32]string `frugal:"2,default,map<i32:string>"`
++}
++
++func TestWidthHints(t *testing.T) {
++	v := widthList{Ignored: make([]string, 8)}
++	h := newAppendHints(reflect.TypeOf(v))
++	if h == nil || h.offset != unsafe.Offsetof(v.Items) || h.mapType != nil {
++		t.Fatal("unmapped data affected the prediction")
++	}
++	p := unsafe.Pointer(&v)
++	for _, x := range [][2]int{{0, 0}, {1, 1}, {2, 2}, {3, 2}, {7, 3}, {8, 4}, {64, 7}, {32768, 15}, {65537, 15}} {
++		v.Items = make([]string, x[0])
++		if h.slot(p) != &h.sizes[x[1]] {
++			t.Fatalf("length %d", x[0])
++		}
++	}
++	var m widthMap
++	h = newAppendHints(reflect.TypeOf(m))
++	if h == nil || h.mapType != reflect.TypeOf(m.Rows) {
++		t.Fatal("map")
++	}
++	if h.slot(unsafe.Pointer(&m)) != &h.sizes[0] {
++		t.Fatal("nil map")
++	}
++	m.Rows = map[int32]string{3: "x", 4: "y"}
++	if h.slot(unsafe.Pointer(&m)) != &h.sizes[2] {
++		t.Fatal("map cardinality")
++	}
++	delete(m.Rows, 3)
++	if h.slot(unsafe.Pointer(&m)) != &h.sizes[1] {
++		t.Fatal("map shrank")
++	}
++	for _, n := range []int{1, 64, 1, 0, 128, 2} {
++		want := widthMap{Rows: map[int32]string{}}
++		for i := 0; i < n; i++ {
++			want.Rows[int32(i)] = strings.Repeat("v", i%9)
++		}
++		for _, val := range []any{want, &want} {
++			out, err := AppendObject(nil, val)
++			if err != nil || len(out) != EncodedSize(val) {
++				t.Fatal("map size", n, err)
++			}
++			var got widthMap
++			if end, e := DecodeObject(out, &got); e != nil || end != len(out) || !reflect.DeepEqual(want, got) {
++				t.Fatal("map contents", n, end, e)
++			}
++		}
++	}
++	type single struct {
++		X int64 `frugal:"1,required,i64"`
++	}
++	if newAppendHints(reflect.TypeOf(single{})) != nil {
++		t.Fatal("unnecessary table")
++	}
++}
++
++func TestWidthConcurrentAppend(t *testing.T) {
++	for id := 0; id < 6; id++ {
++		id := id
++		t.Run(fmt.Sprint(id), func(t *testing.T) {
++			t.Parallel()
++			v := &widthList{Head: int64(id)}
++			for i := 0; i < 80; i++ {
++				n := []int{64, 2, 3, 64, 0, 8, 8}[(id+i)%7]
++				v.Items = make([]string, n)
++				for j := range v.Items {
++					v.Items[j] = strings.Repeat("t", (i*17+j+id)%31)
++				}
++				v.Label = strings.Repeat("x", []int{6, 9000, 1, 10}[(id+3*i)%4])
++				size := EncodedSize(v)
++				want := make([]byte, size)
++				if k, e := EncodeObject(want, nil, v); e != nil || k != size {
++					t.Fatal(i, k, e)
++				}
++				for _, prefix := range []int{0, 11} {
++					for _, space := range []int{0, 1, size - 1, size, size + 127} {
++						buf := bytes.Repeat([]byte{0xa6}, prefix+space+1)
++						out, err := AppendObject(buf[:prefix:prefix+space], v)
++						if err != nil || len(out) != prefix+size || buf[len(buf)-1] != 0xa6 ||
++							!bytes.Equal(out[:prefix], bytes.Repeat([]byte{0xa6}, prefix)) || !bytes.Equal(out[prefix:], want) {
++							t.Fatal(id, i, prefix, space, len(out), err)
++						}
++					}
++				}
++			}
++		})
++	}
++}
++
++func TestWidthStaleHint(t *testing.T) {
++	v := &widthList{Items: []string{"a"}, Label: strings.Repeat("b", maxAdaptiveEncHint+1)}
++	out, e := AppendObject(nil, v)
++	if e != nil || len(out) != EncodedSize(v) {
++		t.Fatal(e)
++	}
++	v.Label = "c"
++	out, e = AppendObject(nil, v)
++	if e != nil || len(out) != EncodedSize(v) || cap(out) > maxAdaptiveEncHint {
++		t.Fatal("unbounded", cap(out), e)
++	}
++	type listSet struct {
++		S []string `frugal:"1,default,set<string>"`
++	}
++	s := &listSet{S: []string{"a", strings.Repeat("c", 8000)}}
++	if _, err := AppendObject(nil, s); err != nil {
++		t.Fatal(err)
++	}
++	s.S[1] = "a"
++	for _, cap := range []int{0, 1, 1024, 8192} {
++		if _, err := AppendObject(make([]byte, 0, cap), s); err == nil {
++			t.Fatal("accepted duplicate set element")
++		}
++	}
++}
+diff --git a/internal/jit/codec/enc_runtime.go b/internal/jit/codec/enc_runtime.go
+index 34c6282..cbd466f 100644
+--- a/internal/jit/codec/enc_runtime.go
++++ b/internal/jit/codec/enc_runtime.go
+@@ -23,6 +23,7 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"math"
++	"math/bits"
+ 	"reflect"
+ 	"runtime"
+ 	"sync/atomic"
+@@ -61,6 +62,7 @@ type encProg struct {
+ 	strLit      [][]byte // keep pinned while entryPC is live
+ 	opts        opts.Options
+ 	encSizeHint atomic.Uint32
++	appendSizes *appendHints
+ 	flatLists   []payloadListTerm
+ }
+ 
+@@ -98,6 +100,7 @@ func loadEncoder(ir *encIR, vt reflect.Type, o opts.Options) (*encProg, error) {
+ 	}
+ 	atomic.AddUint64(&EncTypeCount, 1)
+ 	return &encProg{
++		appendSizes: newAppendHints(vt),
+ 		entryPC:     pc,
+ 		leafPC:      leafPC,
+ 		vt:          vt,
+@@ -375,7 +378,18 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
+ 
+ 	base := len(dst)
+ 	avail := cap(dst) - base
+-	hint := int(prog.encSizeHint.Load())
++	hintSlot := &prog.encSizeHint
++	if base == 0 && prog.appendSizes != nil {
++		hintSlot = prog.appendSizes.slot(dataPtr)
++	}
++	hint := int(hintSlot.Load())
++	// A large predicted shortage is a reason to measure, never to skip
++	// validation. Keep the caller's storage when the message actually fits.
++	if base == 0 && avail > 0 && avail < hint/2 {
++		if exact, e := runEncode(prog, nil, nil, wp); e == nil && exact > avail {
++			dst = make([]byte, 0, exact)
++		}
++	}
+ 	if avail == 0 || (base > 0 && hint > 0 && avail < hint) {
+ 		need := hint
+ 		if need == 0 {
+@@ -390,7 +404,7 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
+ 				need = sz
+ 				if sz > 0 && sz <= maxAdaptiveEncHint {
+ 					h := roundEncHint(sz)
+-					prog.encSizeHint.Store(h)
++					hintSlot.Store(h)
+ 					hint = int(h)
+ 				}
+ 			} else {
+@@ -411,7 +425,7 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
+ 	n, err := runEncode(prog, out, nil, wp)
+ 	if err == nil {
+ 		if n <= maxAdaptiveEncHint && (n > hint || (hint > 0 && n < hint>>1)) {
+-			prog.encSizeHint.Store(roundEncHint(n))
++			hintSlot.Store(roundEncHint(n))
+ 		}
+ 		runtime.KeepAlive(val)
+ 		runtime.KeepAlive(directSlot)
+@@ -426,7 +440,7 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
+ 			return dst[:base], merr
+ 		}
+ 		if exact <= maxAdaptiveEncHint && (exact > hint || (hint > 0 && exact < hint>>1)) {
+-			prog.encSizeHint.Store(roundEncHint(exact))
++			hintSlot.Store(roundEncHint(exact))
+ 		}
+ 		if base == 0 {
+ 			dst = make([]byte, 0, exact)
+@@ -2538,3 +2552,52 @@ func encodeElem(t *defs.Type, subMap *mapDesc, cached *encProg, buf []byte, w th
+ 		return encodeMapStruct(prog, buf, w, p)
+ 	}
+ }
++
++// Separate capacity estimates for different cardinalities of the first
++// directly encoded container. A prediction is only an allocation hint.
++// The ordinary writer still bounds-checks and retries any short buffer.
++// Offsets come from the same field resolver as the encoder. No field values,
++// input addresses, slice storage or map storage are cached.
++type appendHints struct {
++	offset  uintptr
++	mapType reflect.Type
++	sizes   [16]atomic.Uint32
++}
++
++func newAppendHints(vt reflect.Type) *appendHints {
++	if vt.Kind() != reflect.Struct {
++		return nil
++	}
++	fields, err := defs.ResolveFields(vt)
++	if err != nil {
++		return nil
++	}
++	for _, f := range fields {
++		switch f.Type.T {
++		case defs.T_list, defs.T_set, defs.T_binary:
++			if f.Type.S.Kind() == reflect.Slice {
++				return &appendHints{offset: uintptr(f.F)}
++			}
++		case defs.T_map:
++			if f.Type.S.Kind() == reflect.Map {
++				return &appendHints{offset: uintptr(f.F), mapType: f.Type.S}
++			}
++		}
++	}
++	return nil
++}
++
++func (h *appendHints) slot(p unsafe.Pointer) *atomic.Uint32 {
++	src := unsafe.Add(p, h.offset)
++	var n int
++	if h.mapType != nil {
++		n = reflect.NewAt(h.mapType, src).Elem().Len()
++	} else {
++		n = (*sliceHeader)(src).len
++	}
++	i := bits.Len(uint(n))
++	if i >= len(h.sizes) {
++		i = len(h.sizes) - 1
++	}
++	return &h.sizes[i]
++}

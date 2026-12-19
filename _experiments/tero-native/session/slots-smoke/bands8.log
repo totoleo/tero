@@ -1,0 +1,8 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestTargetBands
+BANDS Plus20Wide 2389 true 15 33 1246661 2e17acfaa129998df060ec9c2fc977b65a755c3eb3385cbd072b8d6e80f8f616
+BANDS Plus20Wide 5741 true 15 33 1287428 c8f11a422735443c29a0557933c1ccae7003c5fffcc26505e0251ec96e27db42
+BANDS Plus20Wide 8389 true 15 33 1284978 d3a14a1b05d646f246124c1bfeab80a19cefd80fb0fc1a66f8398ec8e0da09f7
+--- PASS: TestTargetBands (3.55s)
+PASS

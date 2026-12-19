@@ -1,0 +1,13 @@
+profile,op,base,candidate,pairs,gain,low,high,wins,seed_wins,seeds,seed_min,seed_max,wall_gain,wall_low,wall_high,wall_wins,wall_seed_wins,wall_seed_min,wall_seed_max,gc_gain,p99_gain
+Plus20Wide,Reuse,single8,singleFull,2,0.88334,,,0,0,1,0.88334,0.88334,0.883467,,,0,0,0.883467,0.883467,0.894797,
+Plus20Wide,Reuse,single8,bands8,2,0.881512,,,0,0,1,0.881512,0.881512,0.881664,,,0,0,0.881664,0.881664,0.826501,
+Plus20Wide,Reuse,single8,bandsFull,2,0.88948,,,1,0,1,0.88948,0.88948,0.889603,,,1,0,0.889603,0.889603,0.890304,
+Plus20Wide,Reuse,singleFull,bands8,2,0.997389,,,1,0,1,0.997389,0.997389,0.997405,,,1,0,0.997405,0.997405,0.92128,
+Plus20Wide,Reuse,singleFull,bandsFull,2,1.002782,,,1,1,1,1.002782,1.002782,1.002777,,,1,1,1.002777,1.002777,1.000153,
+Plus20Wide,Reuse,bands8,bandsFull,2,1.00511,,,1,1,1,1.00511,1.00511,1.005083,,,1,1,1.005083,1.005083,1.096977,
+Plus20Wide,ReuseEdit,single8,singleFull,2,0.862082,,,1,0,1,0.862082,0.862082,0.862114,,,1,0,0.862114,0.862114,0.979653,
+Plus20Wide,ReuseEdit,single8,bands8,2,1.063771,,,1,1,1,1.063771,1.063771,1.063169,,,1,1,1.063169,1.063169,1.051703,
+Plus20Wide,ReuseEdit,single8,bandsFull,2,1.491472,,,2,1,1,1.491472,1.491472,1.491359,,,2,1,1.491359,1.491359,1.511267,
+Plus20Wide,ReuseEdit,singleFull,bands8,2,1.200794,,,2,1,1,1.200794,1.200794,1.200275,,,2,1,1.200275,1.200275,1.120877,
+Plus20Wide,ReuseEdit,singleFull,bandsFull,2,1.885611,,,2,1,1,1.885611,1.885611,1.885334,,,2,1,1.885334,1.885334,1.70812,
+Plus20Wide,ReuseEdit,bands8,bandsFull,2,1.594237,,,2,1,1,1.594237,1.594237,1.594503,,,2,1,1.594503,1.594503,1.50797,

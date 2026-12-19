@@ -1,0 +1,38 @@
+// For a leaf with one variable-length field the compiler emits a
+// fixed-size prefix/suffix and a single payload length. Choose this
+// program once per list. A cache miss must not force resolution for
+// an empty list or for a list containing only nil pointers.
+func (p *encProg) isPayloadRow() bool {
+    return p!=nil && p.leafPC!=0 && p.flatMeasure && len(p.flatTerms)==1
+}
+
+func (p *encProg) measurePayloadRow(row []unsafe.Pointer) int {
+    base,off:=p.flatBase,p.flatTerms[0].lenOff
+    size:=len(row)*base
+    for _,el:=range row{
+        if el==nil{
+            size-=base-1 // STOP only
+        }else{
+            size+=*(*int)(unsafe.Add(el,off))
+        }
+    }
+    return size
+}
+
+// Return the complete prefix only. Retry the first item that does not
+// fit using the original loop, which owns partial writes and offsets.
+// The caller has already excluded non-nil NocopyWriter callbacks.
+func (p *encProg) writePayloadRow(buf []byte,row []unsafe.Pointer) (int,[]unsafe.Pointer) {
+    pos:=0
+    SETUP
+    for i,el:=range row{
+        if el==nil {
+            if pos==len(buf){return pos,row[i:]}
+            buf[pos]=0
+            pos++
+            continue
+        }
+        WRITE
+    }
+    return pos,nil
+}

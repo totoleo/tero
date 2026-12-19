@@ -1,0 +1,56 @@
+start 1031 Fleet sizeNil appendNil size1K append1K
+done 1031 Fleet 8.3 s
+start 1031 Plus5 sizeNil appendNil size1K append1K
+done 1031 Plus5 8.4 s
+start 1031 Plus20 sizeNil appendNil size1K append1K
+done 1031 Plus20 8.7 s
+start 1031 Long sizeNil appendNil size1K append1K
+done 1031 Long 23.0 s
+start 1031 Groups sizeNil appendNil size1K append1K
+done 1031 Groups 16.0 s
+start 1031 Ten sizeNil appendNil size1K append1K
+done 1031 Ten 13.9 s
+start 1031 OneI32 sizeNil appendNil size1K append1K
+done 1031 OneI32 14.2 s
+start 3787 Fleet sizeNil appendNil size1K append1K
+done 3787 Fleet 7.8 s
+start 3787 OneI32 sizeNil appendNil size1K append1K
+done 3787 OneI32 15.3 s
+start 3787 Ten sizeNil appendNil size1K append1K
+done 3787 Ten 15.5 s
+start 3787 Groups sizeNil appendNil size1K append1K
+done 3787 Groups 16.6 s
+start 3787 Long sizeNil appendNil size1K append1K
+done 3787 Long 23.8 s
+start 3787 Plus20 sizeNil appendNil size1K append1K
+done 3787 Plus20 8.7 s
+start 3787 Plus5 sizeNil appendNil size1K append1K
+done 3787 Plus5 7.9 s
+start 6703 Plus20 sizeNil appendNil size1K append1K
+done 6703 Plus20 10.2 s
+start 6703 Long sizeNil appendNil size1K append1K
+done 6703 Long 23.0 s
+start 6703 Groups sizeNil appendNil size1K append1K
+done 6703 Groups 16.3 s
+start 6703 Ten sizeNil appendNil size1K append1K
+done 6703 Ten 14.0 s
+start 6703 OneI32 sizeNil appendNil size1K append1K
+done 6703 OneI32 14.6 s
+start 6703 Fleet sizeNil appendNil size1K append1K
+done 6703 Fleet 7.7 s
+start 6703 Plus5 sizeNil appendNil size1K append1K
+done 6703 Plus5 7.9 s
+start 9677 Plus20 sizeNil appendNil size1K append1K
+done 9677 Plus20 8.9 s
+start 9677 Plus5 sizeNil appendNil size1K append1K
+done 9677 Plus5 8.6 s
+start 9677 Fleet sizeNil appendNil size1K append1K
+done 9677 Fleet 8.2 s
+start 9677 OneI32 sizeNil appendNil size1K append1K
+done 9677 OneI32 15.6 s
+start 9677 Ten sizeNil appendNil size1K append1K
+done 9677 Ten 14.6 s
+start 9677 Groups sizeNil appendNil size1K append1K
+done 9677 Groups 16.8 s
+start 9677 Long sizeNil appendNil size1K append1K
+done 9677 Long 24.5 s

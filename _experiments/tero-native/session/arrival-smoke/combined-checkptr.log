@@ -1,0 +1,16 @@
+=== RUN   TestEmptyHintLayout
+--- PASS: TestEmptyHintLayout (0.01s)
+=== RUN   TestEmptyHintBoundaries
+--- PASS: TestEmptyHintBoundaries (0.04s)
+=== RUN   TestEmptyHintOutput
+--- PASS: TestEmptyHintOutput (0.01s)
+=== RUN   TestEmptyHintConcurrent
+--- PASS: TestEmptyHintConcurrent (0.01s)
+=== RUN   TestReuseLeafRowsAlias
+--- PASS: TestReuseLeafRowsAlias (0.01s)
+=== RUN   TestReuseRejectedStringRows
+--- PASS: TestReuseRejectedStringRows (0.01s)
+=== RUN   TestReuseRowsRetireShrunkTables
+--- PASS: TestReuseRowsRetireShrunkTables (0.01s)
+PASS
+ok  	github.com/cloudwego/frugal/internal/jit/codec	0.127s

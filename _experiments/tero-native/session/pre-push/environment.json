@@ -1,0 +1,99 @@
+{
+  "recorded_utc": "2026-12-19T05:48:38Z",
+  "kernel": "6.18.64",
+  "architecture": "x86_64",
+  "system": "Linux",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "affinity": [
+    0,
+    1,
+    2
+  ],
+  "cpu_max": "200000 100000",
+  "cpuset": "0-2",
+  "memory_max": "8589934592",
+  "git": "git version 2.56.1",
+  "python": "3.12.14",
+  "node": "v24.22.3",
+  "go": [
+    {
+      "CGO_ENABLED": "1",
+      "GOAMD64": "v1",
+      "GOARCH": "amd64",
+      "GOEXPERIMENT": "",
+      "GOOS": "linux",
+      "GOVERSION": "go1.26.12"
+    },
+    {
+      "CGO_ENABLED": "1",
+      "GOAMD64": "v1",
+      "GOARCH": "amd64",
+      "GOEXPERIMENT": "",
+      "GOOS": "linux",
+      "GOVERSION": "go1.20.14"
+    },
+    {
+      "CGO_ENABLED": "1",
+      "GOAMD64": "v1",
+      "GOARCH": "amd64",
+      "GOEXPERIMENT": "",
+      "GOOS": "linux",
+      "GOVERSION": "go1.27.5"
+    }
+  ],
+  "git_refs": {
+    "fix/tero-decoder-storage": "a508055a6e8810853ffed3a8b986fff7dca6d51b",
+    "fix/tero-reuse-safety": "23e45675b0c812cb3786fb226916b921185c3983",
+    "perf/tero-small-maps": "ab77d879baf49cc7e13eb8cc871e28216a736aff",
+    "perf/tero-deep-reuse": "906a0010dea2bb7a6ea81450a2b4d2a9f8ecaf0c",
+    "perf/tero-eager-rows": "b74890fb9553a9a39119a7663894a2dbc064e211",
+    "test/tero-variable-rows": "68a9f0e653b57e09cdb4f8ce725bff47e776a071",
+    "test/tero-synthetic-only": "4fa38e9a4ff920caef3b9de4bcab1c7d3aee7414",
+    "PR8": "64e56ed263431dbca9890ab63ac633bf843f7ed8",
+    "perf/tero-row-guard": "ea0bc37d0db217ee7d6e725f1b3bfcc9effddb7c",
+    "perf/tero-row-count": "f85b805ff0337ffa5ea585c7baee43b598f298d2",
+    "fix/tero-list-retention": "fdafb73e856ea6b23afee20666f6a8103a09d698",
+    "perf/tero-append-decay": "8b9e019c244496dd95c49b88fab4b6edd791964a",
+    "perf/tero-empty-append": "539c985f212db9bbb3e4a102c91e134bc2c853ba"
+  },
+  "measurement": {
+    "mode": "Linux JIT. Standard toolchain unless sources/index.json explicitly labels the variant as an overlay.",
+    "GOGC": 100,
+    "GOMAXPROCS": "per plan workers",
+    "GOMEMLIMIT": "default",
+    "affinity": "per plan cpu, one timed process at a time",
+    "elapsed": "Wall time per completed operation. Automatic GC included. Setup, warm-up and explicit collections outside timing.",
+    "checks": "Recomputed input composition, per-version digests, completed bytes and scheduling order.",
+    "stats": "Median of within-round ratios. Intervals use binomial order statistics under independence. Repeated seeds share a process.",
+    "scope": "Synthetic messages, eager decode and application edits. No network, queueing or online service captures."
+  },
+  "notes": [
+    "accept127 partially overlapped build preflight for seed 3947. Prefer clean127.",
+    "fastcopy had build overlap during exploratory measurement. Prefer prefix and distribution.",
+    "Historical test harnesses differ only in BenchmarkSyntheticMix registration among named active Go sources. TestSyntheticLab drives the recorded measurements directly. See raw/source-check.log.",
+    "horizon, horizon127, controls/replicas, controls/stages, cpu and example use identical compiled harnesses per comparison after registration alignment.",
+    "Synthetic keys, container sizes and service weights are controlled input assumptions. No claims of production prevalence.",
+    "The automatic collector may not run in short windows. Compare raw/stability.csv and raw/{horizon,horizon127}/summary.csv.",
+    "The host restarted during compatibility checks around 2026-12-18 04:33 UTC. No timed window crosses this restart. Settings above are post-restart. Saved measurements belong to separate experiments.",
+    "The running session was interrupted around 2026-12-19 00:06 UTC with nine full batches of controls/stages complete. Plus20-3727 was run again from its start. Each rebuilt binary had identical .text, .data, .noptrdata and .rodata. The Go PC tables matched after normalizing temporary paths. See raw/controls/stages/resume-sections.json.",
+    "A second interruption at 02:31 UTC affected Plus20Even-102847 under Go 1.27.5. This batch was fully restarted after five completed batches. See raw/replication/go127/resume-sections.json for the matching code sections.",
+    "Interrupted batches were excluded in full. Completion reran each affected profile and seed with the original program order. See interrupted below.",
+    "The revised branch and both partial variants have ordinary Go implementations. Only the decoder code in internal/jit/codec changed relative to PR #8. See raw/guard-verify.log.",
+    "An optional follow-up reduces stale predictions after eight consecutive smaller writes. See raw/decay-review.log.",
+    "The isolated append change is a separate branch with a PR #8 parent. It adds no runtime hooks. See raw/empty-review.log and empty-head.json.",
+    "shared/go* measures two independent goroutines pinned together to logical CPUs 1 and 2. Each uses its own outputs and 1,600 messages, with shared encoding metadata. It is a codec benchmark and contains no network calls.",
+    "The 15 archetype fixtures use the original benchmark, fixture and contract files from PR #8. The benchmark allocates enough capacity before the append timer starts.",
+    "The resumed compatibility matrix used GOMEMLIMIT=3000MiB for build resources. This change did not apply to timed measurements.",
+    "The Go race build selects the reflection backend. Emulated and cross-compiled builds are compatibility checks only."
+  ],
+  "interrupted": [
+    "raw/concurrent/Plus5-9839.interrupted",
+    "raw/controls/decision/OneI32Varied-9157.interrupted",
+    "raw/controls/slots/GroupsEven-8389.interrupted",
+    "raw/controls/stages/Plus20-3727.interrupted-20261219T000654Z",
+    "raw/exchange/Ten-2357.interrupted",
+    "raw/repeat127/Fleet-4481.interrupted",
+    "raw/replication/go127/Plus20Even-102847.interrupted-1797647544154923487",
+    "raw/toolchain/Long-123457.interrupted"
+  ]
+}

@@ -1,0 +1,24 @@
+=== RUN   TestTeroReadOnlyGroups
+--- PASS: TestTeroReadOnlyGroups (0.02s)
+=== RUN   TestTeroParallelReaders
+--- PASS: TestTeroParallelReaders (0.04s)
+=== RUN   TestMapListCursor
+--- PASS: TestMapListCursor (0.00s)
+=== RUN   TestReuseNestedSliceOverlap
+--- PASS: TestReuseNestedSliceOverlap (0.00s)
+=== RUN   TestReusePointerToField
+--- PASS: TestReusePointerToField (0.00s)
+=== RUN   TestReusePointerToSlice
+--- PASS: TestReusePointerToSlice (0.00s)
+=== RUN   TestReusePointerBeforeSlice
+--- PASS: TestReusePointerBeforeSlice (0.00s)
+=== RUN   TestReusableRanges
+--- PASS: TestReusableRanges (0.02s)
+=== RUN   TestShortStringsCommit
+--- PASS: TestShortStringsCommit (0.00s)
+=== RUN   TestShortStringsMiss
+--- PASS: TestShortStringsMiss (0.00s)
+=== RUN   TestLargeStringSlotOwnership
+--- PASS: TestLargeStringSlotOwnership (0.00s)
+PASS
+ok  	github.com/cloudwego/frugal/internal/jit/codec	0.090s

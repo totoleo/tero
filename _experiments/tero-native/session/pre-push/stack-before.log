@@ -1,0 +1,5 @@
+--- FAIL: TestEncodeResumesIntoStackBuffer (0.00s)
+    enc_stack_test.go:62: wire byte 4103 after writer callback = 0, want 8
+FAIL
+FAIL	github.com/cloudwego/frugal/internal/jit/codec	0.034s
+FAIL

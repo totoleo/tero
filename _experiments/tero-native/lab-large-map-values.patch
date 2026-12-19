@@ -1,0 +1,300 @@
+diff --git a/internal/jit/codec/dec_runtime.go b/internal/jit/codec/dec_runtime.go
+--- a/internal/jit/codec/dec_runtime.go
++++ b/internal/jit/codec/dec_runtime.go
+@@ -111,20 +111,21 @@
+ }
+ 
+ type decProg struct {
+-	canStop    bool // a leading STOP needs no initialization or required checks
+-	leaf       decodeLeaf
+-	entryPC    uintptr
+-	vt         reflect.Type   // element type T (caller passes *T)
+-	arenaTypes []reflect.Type // lazily allocated groups of compatible struct pointers
+-	maps       []*mapDesc
+-	defers     []reflect.Type
+-	derefTypes []derefDesc
+-	slices     []sliceAllocDesc
+-	initFns    []defs.DefaultInitializer
+-	reqs       []reqDesc
+-	topInit    defs.DefaultInitializer
+-	opts       opts.Options
+-	reusePlan  atomic.Pointer[reusePlan]
++	canMoveLeaf bool // scalar fields and at most one owned payload, no initializer
++	canStop     bool // a leading STOP needs no initialization or required checks
++	leaf        decodeLeaf
++	entryPC     uintptr
++	vt          reflect.Type   // element type T (caller passes *T)
++	arenaTypes  []reflect.Type // lazily allocated groups of compatible struct pointers
++	maps        []*mapDesc
++	defers      []reflect.Type
++	derefTypes  []derefDesc
++	slices      []sliceAllocDesc
++	initFns     []defs.DefaultInitializer
++	reqs        []reqDesc
++	topInit     defs.DefaultInitializer
++	opts        opts.Options
++	reusePlan   atomic.Pointer[reusePlan]
+ }
+ 
+ // Each group has at most four slots and retains at most four times
+@@ -230,19 +231,20 @@
+ 	}
+ 	atomic.AddUint64(&DecTypeCount, 1)
+ 	return &decProg{
+-		canStop:    elemType.Kind() == reflect.Struct && ir.topInit == nil && len(ir.reqs) == 0,
+-		entryPC:    pc,
+-		leaf:       leaf,
+-		vt:         elemType,
+-		arenaTypes: arenaTypes,
+-		maps:       ir.maps,
+-		defers:     ir.defers,
+-		derefTypes: ir.derefTypes,
+-		slices:     ir.slices,
+-		initFns:    ir.initFns,
+-		reqs:       ir.reqs,
+-		topInit:    ir.topInit,
+-		opts:       o,
++		canMoveLeaf: len(ir.leafFields) > 0 && ir.topInit == nil && elemType.Kind() == reflect.Struct && elemType.Size() <= 256,
++		canStop:     elemType.Kind() == reflect.Struct && ir.topInit == nil && len(ir.reqs) == 0,
++		entryPC:     pc,
++		leaf:        leaf,
++		vt:          elemType,
++		arenaTypes:  arenaTypes,
++		maps:        ir.maps,
++		defers:      ir.defers,
++		derefTypes:  ir.derefTypes,
++		slices:      ir.slices,
++		initFns:     ir.initFns,
++		reqs:        ir.reqs,
++		topInit:     ir.topInit,
++		opts:        o,
+ 	}, nil
+ }
+ 
+@@ -1477,6 +1479,29 @@
+ 	return s, pos, nil
+ }
+ 
++// A pointer into a shared array keeps all its siblings alive. Split out
++// large map values while the result is still private. Only small structs
++// with one owned string or binary field qualify. They have no initializer
++// or nested objects that could retain an address in the original value.
++// Use the IR eligibility check on both architectures, even where there is
++// no dedicated native leaf entry point. Only inspect large wire frames.
++func (p *decProg) isolateLargeChild(ptr unsafe.Pointer) unsafe.Pointer {
++	if !p.canMoveLeaf {
++		return ptr
++	}
++	slot := reflect.NewAt(p.vt, ptr).Elem()
++	for j := 0; j < slot.NumField(); j++ {
++		field := slot.Field(j)
++		if (field.Kind() == reflect.String || field.Kind() == reflect.Slice) && field.Len() > defaultSlabSize/2 {
++			own := reflect.New(p.vt)
++			own.Elem().Set(slot)
++			slot.SetZero()
++			return own.UnsafePointer()
++		}
++	}
++	return ptr
++}
++
+ // Each block is private to one map and contains at most four children.
+ // Only the typed object backing is shared. Keep independently mutable
+ // pointer slices separate, so storing a new pointer in one cannot pin
+@@ -1550,6 +1575,9 @@
+ 		consumed, err := runDecode(vProg, buf[pos:], ep, slab, child, depth+1, stash)
+ 		if err != nil {
+ 			return nil, pos + consumed, err
++		}
++		if consumed > defaultSlabSize/2 && stash == nil && (cnt > 1 || block != nil && block.base != nil) {
++			ep = vProg.isolateLargeChild(ep)
+ 		}
+ 		pos += consumed
+ 		ptrs[i] = ep
+@@ -2197,6 +2225,9 @@
+ 				if err != nil {
+ 					return nil, pos + consumed, err
+ 				}
++				if consumed > defaultSlabSize/2 && stash == nil && cnt > 1 {
++					ep = vProg.isolateLargeChild(ep)
++				}
+ 				pos += consumed
+ 				m[k] = ep
+ 			}
+@@ -2278,6 +2309,9 @@
+ 				consumed, err := runDecode(vProg, buf[pos:], ep, slab, cur.getChild(depth), depth+1, stash)
+ 				if err != nil {
+ 					return nil, pos + consumed, err
++				}
++				if consumed > defaultSlabSize/2 && stash == nil && cnt > 1 {
++					ep = vProg.isolateLargeChild(ep)
+ 				}
+ 				pos += consumed
+ 				m[k] = ep
+@@ -2351,6 +2385,9 @@
+ 				consumed, err := runDecode(vProg, buf[pos:], ep, slab, child, depth+1, stash)
+ 				if err != nil {
+ 					return nil, pos + consumed, err
++				}
++				if consumed > defaultSlabSize/2 && stash == nil && cnt > 1 {
++					ep = vProg.isolateLargeChild(ep)
+ 				}
+ 				pos += consumed
+ 				m[k] = ep
+@@ -2566,6 +2603,9 @@
+ 				consumed, err := runDecode(vProg, buf[pos:], vp, slab, child, depth+1, stash)
+ 				if err != nil {
+ 					return nil, pos + consumed, err
++				}
++				if consumed > defaultSlabSize/2 && stash == nil && cnt > 1 {
++					vp = vProg.isolateLargeChild(vp)
+ 				}
+ 				pos += consumed
+ 			} else if md.v.T == defs.T_map {
+@@ -2683,6 +2723,9 @@
+ 			if err != nil {
+ 				md.putDecScratch(sc)
+ 				return nil, pos + consumed, err
++			}
++			if consumed > defaultSlabSize/2 && stash == nil && cnt > 1 {
++				ep = vProg.isolateLargeChild(ep)
+ 			}
+ 			pos += consumed
+ 			*(*unsafe.Pointer)(sc.vp) = ep
+diff --git a/internal/jit/codec/large_child_test.go b/internal/jit/codec/large_child_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/jit/codec/large_child_test.go
+@@ -0,0 +1,132 @@
++//go:build (arm64 || amd64) && !race
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"bytes"
++	"reflect"
++	"runtime"
++	"strings"
++	"testing"
++	"unsafe"
++
++	"github.com/cloudwego/frugal/internal/opts"
++	"github.com/stretchr/testify/require"
++)
++
++type mapStringLeaf struct {
++	ID   int64  `frugal:"1,default,i64"`
++	Text string `frugal:"2,default,string"`
++}
++type mapByteLeaf struct {
++	Data []byte `frugal:"1,default,binary"`
++	Flag bool   `frugal:"2,default,bool"`
++}
++type mapInitLeaf struct {
++	Text   string `frugal:"1,default,string"`
++	Myself *mapInitLeaf
++}
++
++func (v *mapInitLeaf) InitDefault() { v.Myself = v }
++
++type largeLeafMaps struct {
++	ByID     map[int32][]*mapStringLeaf  `frugal:"1,default,map<i32:list<mapStringLeaf>>"`
++	Blobs    map[int64][]*mapByteLeaf    `frugal:"2,default,map<i64:list<mapByteLeaf>>"`
++	Named    map[string][]*mapStringLeaf `frugal:"3,default,map<string:list<mapStringLeaf>>"`
++	Separate map[string]*mapStringLeaf   `frugal:"4,default,map<string:mapStringLeaf>"`
++	Short    map[int32]*mapByteLeaf      `frugal:"5,default,map<i32:mapByteLeaf>"`
++	Long     map[int64]*mapByteLeaf      `frugal:"6,default,map<i64:mapByteLeaf>"`
++	Init     map[int32][]*mapInitLeaf    `frugal:"7,default,map<i32:list<mapInitLeaf>>"`
++}
++
++func TestLargeMapChildOwnership(t *testing.T) {
++	resolve := func(v any) *decProg {
++		t.Helper()
++		typ := reflect.TypeOf(v)
++		p, err := resolveDecoder(rtypeKey(typ), typ, opts.GetDefaultOptions())
++		require.NoError(t, err)
++		return p
++	}
++	p := resolve(mapStringLeaf{})
++	q := resolve(mapByteLeaf{})
++	require.True(t, p.canMoveLeaf)
++	require.True(t, q.canMoveLeaf)
++	require.False(t, resolve(mapInitLeaf{}).canMoveLeaf)
++	require.False(t, resolve(largeLeafMaps{}).canMoveLeaf)
++	for _, n := range []int{defaultSlabSize / 2, defaultSlabSize/2 + 1, 64 << 10} {
++		text := strings.Repeat("i", n)
++		a := mapStringLeaf{ID: 47, Text: text}
++		b := mapByteLeaf{Data: bytes.Repeat([]byte{0x7f}, n), Flag: true}
++		x := a
++		y := b
++		u := (*mapStringLeaf)(p.isolateLargeChild(unsafe.Pointer(&x)))
++		v := (*mapByteLeaf)(q.isolateLargeChild(unsafe.Pointer(&y)))
++		require.Equal(t, &a, u)
++		require.Equal(t, &b, v)
++		if n > defaultSlabSize/2 {
++			require.Zero(t, x)
++			require.Zero(t, y)
++			require.NotSame(t, &x, u)
++			require.NotSame(t, &y, v)
++		} else {
++			require.Same(t, &x, u)
++			require.Same(t, &y, v)
++		}
++		z := &mapStringLeaf{ID: 1, Text: "small"}
++		c := &mapByteLeaf{Data: []byte("small")}
++		self := &mapInitLeaf{Text: text}
++		self.InitDefault()
++		in := largeLeafMaps{
++			ByID:     map[int32][]*mapStringLeaf{1: {z, &a, z}},
++			Blobs:    map[int64][]*mapByteLeaf{3: {c}, 4: {&b}, 5: {&b, c}},
++			Named:    map[string][]*mapStringLeaf{"one": {z}, "two": {&a}},
++			Separate: map[string]*mapStringLeaf{"one": z, "two": &a},
++			Short:    map[int32]*mapByteLeaf{1: &b, 2: c},
++			Long:     map[int64]*mapByteLeaf{3: c, 4: &b},
++			Init:     map[int32][]*mapInitLeaf{1: {self, self}},
++		}
++		for _, reuse := range []bool{false, true} {
++			wire, err := AppendObject(nil, &in)
++			require.NoError(t, err)
++			var actual largeLeafMaps
++			d := NewReusableDecoder()
++			decode := DecodeObject
++			if reuse {
++				decode = d.DecodeObject
++			}
++			for j := 0; j < 2; j++ {
++				used, err := decode(wire, &actual)
++				require.NoError(t, err)
++				require.Equal(t, len(wire), used)
++			}
++			for j := range wire {
++				wire[j] = 0
++			}
++			runtime.GC()
++			require.Equal(t, in, actual)
++			for _, item := range actual.Init[1] {
++				require.Same(t, item, item.Myself)
++			}
++			actual.ByID[1][1].Text = "changed"
++			require.Equal(t, text, actual.Separate["two"].Text)
++			actual.Short[1].Data[0] = 1
++			require.Equal(t, byte(0x7f), actual.Long[4].Data[0])
++		}
++	}
++}

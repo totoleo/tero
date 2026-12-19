@@ -1,0 +1,10 @@
+=== RUN   TestReuseItemProbe
+--- PASS: TestReuseItemProbe (0.03s)
+=== RUN   TestReuseItemOffsets
+--- PASS: TestReuseItemOffsets (0.01s)
+=== RUN   TestReuseItemProbe
+--- PASS: TestReuseItemProbe (0.02s)
+=== RUN   TestReuseItemOffsets
+--- PASS: TestReuseItemOffsets (0.00s)
+PASS
+ok  	github.com/cloudwego/frugal/internal/jit/codec	0.063s

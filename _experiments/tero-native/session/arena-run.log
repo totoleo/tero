@@ -1,0 +1,29 @@
+built arena64
+built arena256
+built arenaAdaptive
+arenaAdaptive ['SIZE decoder=18288 stash=17160 newBytes=22528.00 newAlloc=2.00', 'SIZE decoder=18288 stash=17160 newBytes=22528.00 newAlloc=2.00']
+arena64 ['SIZE decoder=18280 stash=17160 newBytes=22528.00 newAlloc=2.00', 'SIZE decoder=18280 stash=17160 newBytes=22528.00 newAlloc=2.00']
+arena256 ['SIZE decoder=18280 stash=17160 newBytes=22528.00 newAlloc=2.00', 'SIZE decoder=18280 stash=17160 newBytes=22528.00 newAlloc=2.00']
+PASS accepted 28672
+PASS arenaAdaptive 28672
+PASS arena64 28672
+PASS arena256 28672
+arena64 duplicates 28672 461
+arena64 n8192 28672 530
+arena64 prealloc 573748 882
+arenaAdaptive duplicates 28672 459
+arenaAdaptive n8192 28672 476
+arenaAdaptive prealloc 573748 874
+PASS arenaAdaptive jit
+PASS arena64 jit
+Checked 16 batches, 48 comparisons.
+Fleet Reuse accepted -> arenaAdaptive wall 1.011 13 / 24
+Fleet ReuseEdit accepted -> arenaAdaptive wall 0.983 10 / 24
+Plus20 Reuse accepted -> arenaAdaptive wall 1.003 12 / 24
+Plus20 ReuseEdit accepted -> arenaAdaptive wall 0.994 11 / 24
+Groups Reuse accepted -> arenaAdaptive wall 0.955 6 / 24
+Groups ReuseEdit accepted -> arenaAdaptive wall 0.993 8 / 24
+Ten Reuse accepted -> arenaAdaptive wall 1.01 13 / 24
+Ten ReuseEdit accepted -> arenaAdaptive wall 0.994 10 / 24
+Saved 168 source trees
+compressed and verified 16 runs

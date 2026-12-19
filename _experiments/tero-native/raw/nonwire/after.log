@@ -1,0 +1,6 @@
+=== RUN   TestReuseUnmappedState
+--- PASS: TestReuseUnmappedState (0.00s)
+=== RUN   TestReuseTaggedContainer
+--- PASS: TestReuseTaggedContainer (0.00s)
+PASS
+ok  	github.com/cloudwego/frugal/internal/jit/codec	0.005s

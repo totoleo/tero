@@ -1,0 +1,10 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestRowDifferential
+ROWS mixed reuse=false count=894 success=32 sha=3790dd87c9ad5ba8a35e9f49818c1de66ca3786c3890a40e3b32704d53391e69
+ROWS mixed reuse=true count=6258 success=224 sha=afaae0fe881217d41214be0e47aa2dfacd07ee501ef575c3085435a503f96459
+ROWS tables reuse=false count=550 success=12 sha=7e8f7cd2238b10e833b240bcdad470ddd31ced78b2bf7f24204863c45f8e1213
+ROWS tables reuse=true count=3300 success=72 sha=c4e18321f1dac0a26a89701de5b8955a94b3fd58c20ef71fe45d37c6d40008a1
+--- PASS: TestRowDifferential (0.15s)
+PASS
+ok  	command-line-arguments	0.164s

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Tero · 合成消息配比</title>
+<style>
+*{box-sizing:border-box}html{background:#f3f5f6;color:#142e3c;font:15px/1.65 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+body{margin:0}main{width:min(1150px,95%);margin:40px auto}header{padding:0 6px 12px}header>strong{letter-spacing:.1em;color:#166455;font-size:.88rem}h1,h2,h3{margin:0 0 .6em;line-height:1.34;letter-spacing:-.02em}
+h1{font-size:clamp(26px,3.2vw,38px);margin:.24em 0}h2{font-size:20px}h3{font-size:16px}
+p{margin:6px 0 12px}p,small,.muted{color:#4e6471}small{display:block;font-size:13px}
+.layout{display:grid;gap:20px;grid-template-columns:1fr 1.18fr}section{padding:24px;background:white;border:1px solid #dae3e8;border-radius:16px;min-width:0}
+.fields{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 18px}.fields>.wide{grid-column:1/-1}
+label{font-size:14px;display:block}input,select,textarea,button{font:inherit;color:inherit;background:white;border:1px solid #b8c9d2;border-radius:7px;padding:8px 10px}
+input:not([type=checkbox]),select,textarea{width:100%;margin-top:4px}input[type=checkbox]{accent-color:#186353}button{cursor:pointer;color:#12584a;font-weight:620;font-size:14px}
+button:hover,button:focus{background:#e7f5f0}button[aria-pressed=true]{background:#12584a;color:white}
+:focus-visible{outline:3px solid #76bdaf;outline-offset:2px}button:disabled{cursor:default;opacity:.5}
+textarea{font:13px/1.6 ui-monospace,monospace;background:#f1f5f6;resize:vertical;word-break:break-all;padding:13px}
+.buttons{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.card{border-top:1px solid #dde7eb;margin-top:18px;padding-top:18px}
+#strip{height:14px;display:flex;overflow:hidden;border-radius:6px;margin:10px 0}#strip>div{min-width:0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{font-size:14px;text-align:right;border-bottom:1px solid #e4ebee;padding:7px 4px}th:first-child,td:first-child{text-align:left;overflow-wrap:anywhere}th{color:#526976;font-weight:550}
+summary{cursor:pointer;color:#186353;font-weight:600;margin:14px 0}#notice:empty,#error:empty{display:none}
+#notice,#error{font-size:14px;background:#fff6db;color:#7d4712;padding:10px 14px;border-radius:7px;margin:12px 0}#error{background:#fdeeea;color:#982b0d}
+#metric{font-size:25px;line-height:1.25;font-weight:700;color:#145546}
+.flex{display:flex;align-items:baseline;justify-content:space-between;gap:8px}footer{font-size:13px;padding:16px;color:#536977}
+@media(max-width:820px){main{margin-top:20px}.layout{grid-template-columns:1fr}section{padding:17px}.fields{gap:10px}th,td{padding:6px 2px;font-size:13px}}
+</style>
+</head>
+<body><main>
+<header><strong>TERO / THRIFT BINARY</strong>
+<h1>一批请求里，有多少深层容器？</h1>
+<p>只填相对权重。页面按模拟器的规则把它换算成消息条数，再生成本地测试命令。所有预设均为假设，页面不联网。</p></header>
+<div class="layout">
+<section>
+<h2>配置合成输入</h2>
+<div class="buttons" aria-label="预设会重置以下参数">
+<button id="fleet">Fleet</button><button id="plus5">Plus5</button><button id="example">10% 示例</button><button id="plus20">Plus20</button>
+</div>
+<small>选择预设会重置全部参数。权重可填 0 到 1,000,000 的整数，合计可以超过 100。</small>
+<div class="fields">
+<label>网关权重<input type="number" id="gateway" min="0" max="1000000"></label>
+<label>列表权重<input type="number" id="feed" min="0" max="1000000"></label>
+<label>批处理权重<input type="number" id="batch" min="0" max="1000000"></label>
+<label>额外嵌套权重<input type="number" id="nested" min="0" max="1000000"></label>
+<label class="wide">每批总条数<input type="number" id="count" min="1" max="20000"></label>
+</div>
+<h3>拆分额外嵌套</h3>
+<small>仅作用于第四类。前三类的公开样本本身也含有列表和 Map。</small>
+<div class="fields">
+<label>i32 短列表权重<input type="number" id="one" min="0" max="1000000"></label>
+<label>分组小 Map 权重<input type="number" id="groups" min="0" max="1000000"></label>
+<label>十层列表权重<input type="number" id="ten" min="0" max="1000000"></label>
+<label>行大小分布<select id="geometry">
+<option value="fixed">原始样本</option><option value="even">均匀</option><option value="varied">长短不一</option><option value="wide">较宽</option><option value="skew">少量大消息</option>
+</select></label>
+<label>属性键<select id="keys">
+<option value="mixed">混合</option><option value="stable">固定</option><option value="alternate">交替</option><option value="phase">分段</option><option value="churn">逐项变化</option></select></label>
+<label>同类消息分块大小<input id="burst" type="number" min="1" max="20000"></label>
+<label>字段演进百分比<input id="evolve" type="number" min="0" max="100"></label>
+<label class="wide">额外嵌套的先后顺序<select id="rowOrder"><option value="off">保持原样</option><option value="original">保持原样并统计长度变化</option><option value="reverse">每一类反向排列</option><option value="shuffle">每一类随机排列</option></select></label>
+<label class="wide">结构体列表的先后顺序<select id="listRun"><option value="off">保持原样</option><option value="0">保持原样并统计长短切换</option><option value="1">交替 · 每轮 1 条长列表</option><option value="8">成组 · 每轮约 8 条长列表</option><option value="64">成组 · 每轮约 64 条长列表</option></select></label>
+<label class="wide">额外嵌套的解码目标<select id="schema"><option value="plain">原始消息，只有行容器</option><option value="solo">加元数据，仍只读行容器</option><option value="scalar">加元数据，读取序号和标签</option><option value="init">读取序号和标签，带 InitDefault</option><option value="rpc">读取序号、标签和 Base，带 InitDefault</option></select></label>
+<label class="wide">额外嵌套的未知字段<select id="unknown">
+<option value="none">不额外添加</option><option value="pad">每类隔条加 16 KiB</option><option value="tail">隔条加 16 KiB，每条另加末尾小字段</option><option value="front">隔条加 16 KiB，每条另加开头小字段</option></select></label>
+<label><input id="spread" type="checkbox"> 打散普通列表里的属性键数</label>
+</div>
+<h3>选择接口和计时长度</h3>
+<div class="fields">
+<label class="wide">复用策略组<select id="rules">
+<option value="all">比较全部六种策略</option><option value="extremes">全新结果、全部复用</option><option value="partial">全新、随机部分、全部复用</option><option value="targeted">全新、仅额外嵌套、仅两种小表</option><option value="escape">全新、额外嵌套独立返回</option>
+</select></label>
+<label>随机复用百分比<input type="number" id="share" min="1" max="99"></label>
+<label>对比 PR #8 的版本<select id="candidate">
+<option value="rows">原行复用候选</option><option value="guard">按输入长度控制复用</option><option value="count">按容器行数回收（实验）</option>
+<option value="width">编码 · 按外层长度预测容量</option><option value="deep">编码 · 按首个分叉预测容量</option>
+<option value="empty">编码 · 仅对零容量追加预测长度</option>
+<option value="adaptive">编码 · 零容量追加，连续八次明显用不满后下调</option>
+<option value="payload">编码 · 共用列表写入函数</option>
+<option value="ready">五项存储修复</option>
+<option value="guarded">修复和按包长回收</option>
+<option value="counted">修复和按行数回收</option>
+<option value="combined">修复、按包长回收和零容量追加</option></select></label>
+<label>编码接口<select id="writer">
+<option value="sized">先量长再编码</option><option value="append">AppendObject</option><option value="both">两种都测</option></select></label>
+<label>输出缓冲<select id="buffer"><option value="hot">足量，反复使用</option><option value="0">每次从空缓冲开始</option><option value="256">256 B 轮换</option><option value="1024">1 KiB 轮换</option><option value="4096">4 KiB 轮换</option><option value="16384">16 KiB 轮换</option></select></label>
+<label>计时系数<select id="scale"><option value="2">2</option><option value="8">8</option><option value="12">12</option><option value="24">24</option><option value="48">48</option></select></label>
+<label>结构体列表的复用目标<select id="targets"><option value="one">每类型一个</option><option value="bytes">按 4 KiB 分两组</option><option value="count">按 32 项分两组</option></select></label>
+<label>独立种子<select id="seedSet"><option value="4">4 批</option><option value="12">12 批，附种子区间</option></select></label>
+<label>工作协程<select id="workers"><option value="1">1</option><option value="2">2</option></select></label>
+</div>
+<small>复用要求各协程独占解码器和目标。输出需要跨调用保留时，请选择全新结果。多个协程要求有足够的可用逻辑核。</small>
+</section>
+<section>
+<h2>核对实际条数</h2>
+<small>按最大余数分配，余数相同时按类型或服务的英文名称排序。以下均为每个工作协程每批的条数。</small>
+<div id="error" role="alert"></div>
+<div id="result">
+<div id="strip" aria-hidden="true"></div>
+<table><thead><tr><th>服务</th><th>条数</th><th>占比</th></tr></thead><tbody id="counts"></tbody></table>
+<div class="card"><div id="metric" aria-live="polite"></div><p id="message"></p>
+<table><thead><tr><th>附加类型</th><th>条数</th><th>占整批</th></tr></thead><tbody id="shapes"></tbody></table></div>
+<details><summary>查看所有实际生成的消息类型</summary>
+<table><thead><tr><th>类型</th><th>条数</th><th>占整批</th></tr></thead><tbody id="types"></tbody></table></details>
+<div id="notice"></div>
+<div class="card"><h3>有多少条可以复用？</h3>
+<table><thead><tr><th>策略</th><th>条数</th><th>占整批</th></tr></thead><tbody id="policies"></tbody></table>
+<small>随机复用和字段演进均向下取整。复用字节占比、实际 GC 次数和速度需实测。</small>
+</div></div>
+<div class="card">
+<div class="flex"><h3>运行测试</h3><button id="choose">选中命令</button></div>
+<p>在解压后的模拟器目录运行。先做冒烟检查，通过后执行四个种子各六轮的配对测量。完整复测可能需要较长时间。</p>
+<textarea id="cmd" rows="13" readonly aria-label="Linux 测试命令" spellcheck="false"></textarea>
+<small>按 Ctrl+C 或 ⌘C 复制。需要 Linux、Go 依赖、Git、tar、taskset 和 Python 3.9+。依赖已缓存时可先设置 GOPROXY=off。运行结束后打开命令打印的本地文件。</small>
+<details><summary>只导出 Go 负载配置</summary><textarea id="cfg" rows="5" readonly aria-label="仅生成 JSON 命令" spellcheck="false"></textarea>
+<small>在模拟器目录执行可导出 config.json。库内基准可用 TERO_MIX_CONFIG 指向它。文件定义输入，复用策略和写入方式由独立模拟器执行。</small></details>
+</div>
+</section>
+</div><footer>这里不会执行命令、读取本地文件或生成吞吐预测。短窗口中如果一方没有触发 GC，建议加大计时系数并复测。比较两个提交时请使用相同接口和策略。</footer>
+</main>
+<script type="application/json" id="services">{"Gateway":{"SmallRPCEnvelope":54,"StringHeavyOptional_Sparse":16,"StringHeavyOptional_Dense":5,"ScalarAndRequiredDense":10,"DeepStructTree":3,"ListOfPtrStructs_8":3,"ProdMapMatrix":2,"UltraWideSparse_136F":1,"NestedContainersAndSets":1,"BinaryPayload_4KB":1,"UnionLike":3,"EmptyStruct":1},"Feed":{"SmallRPCEnvelope":10,"StringHeavyOptional_Sparse":5,"StringHeavyOptional_Dense":6,"DeepStructTree":4,"ListOfPtrStructs_8":30,"ListOfPtrStructs_64":20,"PrimAndStringSlices_32":7,"PrimAndStringSlices_256":2,"ProdMapMatrix":10,"NestedContainersAndSets":3,"BinaryPayload_4KB":2,"UnionLike":1},"Batch":{"SmallRPCEnvelope":5,"StringHeavyOptional_Dense":3,"DeepStructTree":5,"ListOfPtrStructs_8":5,"ListOfPtrStructs_64":8,"PrimAndStringSlices_32":10,"PrimAndStringSlices_256":25,"ProdMapMatrix":20,"UltraWideSparse_136F":5,"NestedContainersAndSets":7,"BinaryPayload_4KB":7}}</script>
+<script>
+"use strict";
+const el=k=>document.getElementById(k), services=JSON.parse(el("services").textContent);
+const mainNames=["Gateway","Feed","Batch","Nested"], shapeNames=["ShortI32","GroupedMaps","TenLists"];
+const baseKeys=["gateway","feed","batch","nested"], subKeys=["one","groups","ten"];
+const palette=["#206153","#159483","#c38727","#6658ab"];
+const presets={fleet:[60,30,10,0],plus5:[114,57,19,10],example:[51,28,11,10],plus20:[48,24,8,20]};
+const count=(id,min=0,max=1000000)=>{
+ const v=el(id).value,n=Number(v);
+ if(!/^\d+$/.test(v)||!Number.isSafeInteger(n)||n<min||n>max)throw Error(el(id).parentElement.textContent.trim()+" 请填 "+min+" 到 "+max+" 的整数。");
+ return n;
+};
+const pick=(id,choices)=>{
+ const v=el(id).value;
+ if(!choices.includes(v))throw Error("请重新选择"+id+"。");
+ return v;
+};
+function quotas(weights,n){
+ const pairs=Object.entries(weights).filter(([k,v])=>v>0),sum=pairs.reduce((s,[k,v])=>s+v,0);
+ if(!sum)throw Error("每组权重至少需要一项大于零。");
+ const result={},order=[];
+ for(const [key,v] of pairs){
+  result[key]=Math.floor(n*v/sum);
+  order.push([key,n*v%sum]);
+ }
+ order.sort(([k,u],[j,v])=>v-u||(k<j?-1:k>j?1:0));
+ const extra=n-Object.values(result).reduce((x,y)=>x+y,0);
+ for(let i=0;i<extra;i++)result[order[i][0]]++;
+ return result;
+}
+const mapWeights=(labels,values)=>Object.fromEntries(labels.map((k,i)=>[k,values[i]]));
+function calculate(){
+ const n=count("count",1,20000),burst=count("burst",1,n),evolve=count("evolve",0,100);
+ const w=baseKeys.map(k=>count(k)),s=subKeys.map(k=>count(k));
+ const a=quotas(mapWeights(mainNames,w),n),sh=quotas(mapWeights(shapeNames,s),a.Nested||0);
+ const types={};
+ for(const [service,num] of Object.entries(a)){
+  const byKind=service==="Nested"?sh:quotas(services[service],num);
+  for(const [kind,c] of Object.entries(byKind))if(c>0)types[kind]=(types[kind]||0)+c;
+ }
+ const subset=a.Nested||0, geometry=pick("geometry",["fixed","even","varied","wide","skew"]);
+ const unknown=pick("unknown",["none","pad","tail","front"]);
+ const padded=unknown==="none"?0:Object.values(sh).reduce((s,x)=>s+Math.floor(x/2),0);
+ const marked=["tail","front"].includes(unknown)?subset:0;
+ const extraBytes=padded*16391+marked*7;
+ const candidate=pick("candidate",["rows","guard","count","width","deep","payload","empty","adaptive","ready","guarded","counted","combined"]);
+ const keys=pick("keys",["mixed","stable","alternate","phase","churn"]),writer=pick("writer",["both","sized","append"]);
+ const scale=pick("scale",["2","8","12","24","48"]),workers=pick("workers",["1","2"]);
+ const mode=pick("rules",["all","extremes","partial","targeted","escape"]);
+ el("share").disabled=!["all","partial"].includes(mode);
+ const share=el("share").disabled?50:count("share",1,99);
+ const strategies={all:[0,share,100,"OnlyNested","OnlyGroups","EscapeNested"],extremes:[0,100],partial:[0,share,100],targeted:[0,"OnlyNested","OnlyGroups"],escape:[0,"EscapeNested"]}[mode];
+ const loans={OnlyNested:subset,OnlyGroups:(sh.GroupedMaps||0)+(sh.TenLists||0),EscapeNested:n-subset};
+ const policies=strategies.map(k=>[String(k),typeof k==="string"?loans[k]:Math.floor(n*k/100)]);
+ const flags=["--weights "+w.join(","),"--shapes "+s.join(","),"--batch "+n,"--geometry "+geometry,"--keys "+keys,"--burst "+burst];
+ if(el("spread").checked)flags.push("--spread");
+ if(unknown!=="none")flags.push("--unknown "+unknown);
+ const schema=pick("schema",["plain","solo","scalar","init","rpc"]);
+ if(schema!=="plain")flags.push("--schema "+schema);
+ flags.push("--evolve "+evolve,"--reuse "+strategies.join(","));
+ const rowOrder=pick("rowOrder",["off","original","reverse","shuffle"]);
+ if(rowOrder!=="off")flags.push("--row-order "+rowOrder);
+ const listRun=pick("listRun",["off","0","1","8","64"]);
+ if(listRun!=="off")flags.push("--list-run "+listRun);
+ const cfg=flags.join(" ");
+ if(candidate!=="rows")flags.push("--candidate "+candidate);
+ const buffer=pick("buffer",["hot","0","256","1024","4096","16384"]);
+ if(buffer!=="hot")flags.push("--buffer "+buffer);
+ const targets=pick("targets",["one","bytes","count"]);
+ if(targets!=="one")flags.push("--targets "+targets);
+ const seeds=pick("seedSet",["4","12"])==="4"?"2063,4091,6131,8191":"102847,112061,121723,137239,147481,158353,162901,174061,181873,197077,203657,214373";
+ flags.push("--writer "+writer,"--scale "+scale,"--seeds "+seeds,"--rounds 6","--workers "+workers);
+ const missing=[];
+ w.forEach((weight,i)=>{if(weight&&!a[mainNames[i]])missing.push(mainNames[i]);});
+ s.forEach((weight,i)=>{if(subset&&weight&&!sh[shapeNames[i]])missing.push(shapeNames[i]);});
+ const notes=[];
+ if(rowOrder!=="off")notes.push(subset?"额外嵌套按服务和类型分别排列。保留每条消息的内容、其他类型的位置，运行后统计长度变化。":"当前没有额外嵌套消息，调整其顺序不会改变输入。");
+ if(listRun!=="off"){
+  const a=types.ListOfPtrStructs_8||0,b=types.ListOfPtrStructs_64||0;
+  if(!a||!b)notes.push("当前配方无法同时生成长短列表，切换次数为 0。");
+  else if(listRun==="0")notes.push("不改变输入顺序。短列表 "+a+" 条，长列表 "+b+" 条。运行后按实际复用策略统计切换次数。");
+  else{
+   const groups=Math.min(a,Math.ceil(b/Number(listRun)));
+   notes.push("同一协程每批有短列表 "+a+" 条和长列表 "+b+" 条，仅重排这些位置。全部复用时每批切换 "+2*groups+" 次，含批尾接下批批首。"+(groups<Math.ceil(b/Number(listRun))?"短列表数量不足，实际每组的长列表更多。":""));
+  }
+ }
+ if(["width","deep","payload","empty","adaptive"].includes(candidate))notes.push("编码实验只修改 PR #8 的写入部分。独立解码和复用解码都保留原版，可用来判断计时波动。");
+ if(["ready","guarded","counted","combined"].includes(candidate))notes.push("已包含五项存储修复。所有候选均与 PR #8 比较。");
+ if(candidate==="adaptive")notes.push("连续八次实际用量低于预估容量的 7/8 时，可降至近期峰值。大消息重新出现可能增加重试。");
+ if(["empty","adaptive","combined"].includes(candidate)&&buffer!=="0")notes.push("这个候选仅在零容量时使用新的长度提示。可改选空缓冲观察变化。");
+ if(["width","deep","empty","adaptive","combined"].includes(candidate)){
+   if(writer==="sized")notes.push("量长后写入不会访问容量提示。要测容量预测，请在写入方式中选追加或两种都测。");
+   else if(buffer==="hot"&&["width","deep"].includes(candidate))notes.push("当前缓冲足够大。另用空缓冲或小的固定容量可以观察扩容、重试的影响。");
+ }
+ if(schema!=="plain")notes.push("每条额外嵌套消息多 125 B 元数据，本批增加 "+(subset*125).toLocaleString("zh-CN")+" B。四种扩展设置只改变已知字段与初始化方式。");
+ if(buffer!=="hot")notes.push((buffer==="0"?"每条输出从空缓冲开始。":"每个工作协程轮换八个 "+buffer+" B 的槽位，临时扩容仅用于本条消息。")+"两种写法均保留最近八条输出。");
+ if(unknown!=="none"&&!extraBytes)notes.push("当前每种嵌套消息条数过少，无法注入所选的未知字段。");
+ if(extraBytes)notes.push("每个协程每批增加 "+extraBytes.toLocaleString("zh-CN")+" B。大字段 "+padded+" 条，小字段 "+marked+" 条。它们与演进字段独立计数，可重叠。");
+ if(missing.length)notes.push("本批取整后没有 "+missing.join("、")+"，可加大每批总条数。");
+ if(geometry!=="fixed"&&Object.values(sh).some(k=>k%16))notes.push("部分嵌套类型不足 16 条的整数倍。换行大小分布时，总字节数可能变化。");
+ if(new Set(policies.map(r=>r[1])).size<policies.length)notes.push("有的策略复用条数相同。实际复用的消息和字节量可能不同。");
+ return {n,a,sh,subset,types,policies,notes,padded,marked,extraBytes,evolved:Math.floor(n*evolve/100),flags:flags.join(" "),cfg};
+}
+const pct=(x,n)=>(x*100/n).toLocaleString("zh-CN",{minimumFractionDigits:1,maximumFractionDigits:3})+"%";
+function render(){
+ try{
+  const r=calculate(),{n,a,sh,subset,types,policies}=r;
+  const tr=(label,num)=>"<tr><td>"+label+"</td><td>"+num+"</td><td>"+pct(num,n)+"</td></tr>";
+  el("strip").innerHTML=mainNames.map((k,i)=>'<div style="width:'+((a[k]||0)*100/n)+'%;background:'+palette[i]+'"></div>').join("");
+  el("counts").innerHTML=mainNames.map((k,i)=>tr('<span class="dot" style="background:'+palette[i]+'"></span>'+["网关","列表","批处理","额外嵌套"][i],a[k]||0)).join("");
+  el("shapes").innerHTML=shapeNames.map((k,i)=>tr(["i32 短列表","分组小 Map","十层列表"][i],sh[k]||0)).join("");
+  el("types").innerHTML=Object.entries(types).sort((x,y)=>y[1]-x[1]).map(([k,num])=>tr(k,num)).join("");
+  el("metric").textContent="额外嵌套 "+subset+" / "+n+" 条";
+  el("message").textContent="共 "+Object.keys(types).length+" 种样本。整批中有 "+r.evolved+" 条会注入字段演进。";
+  const labels={"0":"全新结果","100":"全部复用",OnlyNested:"仅额外嵌套",OnlyGroups:"仅分组表和十层列表",EscapeNested:"额外嵌套独立返回"};
+  el("policies").innerHTML=policies.map(([k,num])=>tr(labels[k]||"随机复用 "+k+"%",num)).join("");
+  el("notice").textContent=r.notes.join(" ");
+  const head="OUT=$(mktemp -d) &&\n";
+  el("cmd").value=head+'python3 -B simulate.py "$OUT/check" '+r.flags+' --smoke &&\npython3 -B simulate.py "$OUT/run" '+r.flags+' &&\npython3 -B check_cli.py "$OUT/run" &&\nprintf \'%s\\n\' "$OUT/run/result.html"';
+  el("cfg").value=head+'python3 -B simulate.py "$OUT/recipe" '+r.cfg+' --config-only';
+  el("result").hidden=false;el("error").textContent="";el("choose").disabled=false;
+  return r;
+ }catch(e){
+  el("error").textContent=e.message;el("result").hidden=true;el("choose").disabled=true;
+  el("cmd").value="";el("cfg").value="";
+  return null;
+ }
+}
+function active(name){
+ for(const key of Object.keys(presets))el(key).setAttribute("aria-pressed",String(key===name));
+}
+function preset(name){
+ const demo=name==="example";
+ const fields=mapWeights([...baseKeys,...subKeys],[...presets[name],...(demo?[50,30,20]:[60,20,20])]);
+ Object.assign(fields,{count:demo?1600:1000,geometry:demo?"varied":"fixed",keys:"mixed",unknown:"none",burst:demo?8:1,evolve:demo?10:0,share:50,rules:demo?"all":"extremes",candidate:demo?"guard":"rows",writer:demo?"both":"sized",scale:demo?8:12,seedSet:4,rowOrder:"off",listRun:"off",schema:"plain",buffer:"hot",targets:"one",workers:1});
+ for(const [k,v] of Object.entries(fields))el(k).value=String(v);
+ el("spread").checked=demo;active(name);return render();
+}
+for(const name of Object.keys(presets))el(name).onclick=()=>preset(name);
+for(const field of document.querySelectorAll("input,select"))field.oninput=()=>{active("");render();};
+el("choose").onclick=()=>{el("cmd").focus();el("cmd").select();};
+preset("example");
+</script>
+</body>
+</html>

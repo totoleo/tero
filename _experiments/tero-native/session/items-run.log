@@ -1,0 +1,57 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS item values and truncated prefixes revised
+PASS item values and truncated prefixes itemPack
+built revised
+built itemReuse
+built itemPack
+built itemSpan
+start 47051 Long
+start 47051 SpreadLong
+PASS four versions and equal timed inputs
+PASS matching source, unit and differential checks ['ITEMS family=0 reuse=0 success=17 failure=11463 hash=ed39283696dd416b03f03900344085ab8b501408737971da4f51c405070086d4', 'ITEMS family=0 reuse=1 success=17 failure=11463 hash=38f33c17c0d5d7e5045f034b023f9224cae64282e34060344cc105e52f04aa71', 'ITEMS family=1 reuse=0 success=17 failure=11463 hash=52e1ec64846841016e5b0a5ce8d420cd73d4572199ab464a47f2640e7381ed74', 'ITEMS family=1 reuse=1 success=17 failure=11463 hash=9b08e374a29b2c1cdfbdc8da80bc970c56fcc3d582563e4463fb0689b270370a']
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS item values and truncated prefixes release8
+PASS item values and truncated prefixes revised
+PASS item values and truncated prefixes itemReuse
+PASS item values and truncated prefixes itemPack
+PASS item values and truncated prefixes itemSpan
+built revised
+built itemReuse
+built itemPack
+built itemSpan
+start 47051 Long
+start 47051 SpreadLong
+start 47051 Short
+start 47051 Feed
+start 47051 Fleet
+start 47051 Plan10
+start 47051 Plus20Drift
+start 47051 GroupsWide
+start 49157 Long
+start 49157 GroupsWide
+start 49157 Plus20Drift
+start 49157 Plan10
+start 49157 Fleet
+start 49157 Feed
+start 49157 Short
+start 49157 SpreadLong
+start 51341 Short
+start 51341 Feed
+start 51341 Fleet
+start 51341 Plan10
+start 51341 Plus20Drift
+start 51341 GroupsWide
+start 51341 Long
+start 51341 SpreadLong
+start 53633 Short
+start 53633 SpreadLong
+start 53633 Long
+start 53633 GroupsWide
+start 53633 Plus20Drift
+start 53633 Plan10
+start 53633 Fleet
+start 53633 Feed
+PASS four versions and equal timed inputs
+PASS matching source, unit and differential checks ['ITEMS family=0 reuse=0 success=17 failure=11463 hash=ed39283696dd416b03f03900344085ab8b501408737971da4f51c405070086d4', 'ITEMS family=0 reuse=1 success=17 failure=11463 hash=38f33c17c0d5d7e5045f034b023f9224cae64282e34060344cc105e52f04aa71', 'ITEMS family=1 reuse=0 success=17 failure=11463 hash=52e1ec64846841016e5b0a5ce8d420cd73d4572199ab464a47f2640e7381ed74', 'ITEMS family=1 reuse=1 success=17 failure=11463 hash=9b08e374a29b2c1cdfbdc8da80bc970c56fcc3d582563e4463fb0689b270370a']

@@ -1,0 +1,19 @@
+if strings.HasSuffix(name,"Pad") || strings.HasSuffix(name,"Front") || strings.HasSuffix(name,"Last"){
+    for i:=range trace.frames {
+        f:=&trace.frames[i]
+        if _,ok:=f.value.(*ArchListOfPtrStructs); !ok {continue}
+        const block=16384
+        src:=f.wire
+        n:=block-len(src)-7
+        if n<0||src[len(src)-1]!=0{return nil,fmt.Errorf("list exceeds padding limit %d",len(src))}
+        extra:=make([]byte,n+7)
+        copy(extra,[]byte{11,0x75,0x31})
+        binary.BigEndian.PutUint32(extra[3:7],uint32(n))
+        wire:=make([]byte,0,block)
+        if strings.HasSuffix(name,"Front"){wire=append(wire,extra...)}
+        wire=append(wire,src[:len(src)-1]...)
+        if !strings.HasSuffix(name,"Front"){wire=append(wire,extra...)}
+        f.wire=append(wire,0)
+        f.evolved=true
+    }
+}

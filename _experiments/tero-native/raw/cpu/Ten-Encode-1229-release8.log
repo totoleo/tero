@@ -1,0 +1,6 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestActiveCPUCost
+CAPTURE,Ten,Encode,1229,6f1c6d862d7149967c91a413b625441f1ce9ad12637087373f9c48c65dd42d1d,1000,3659304,419,4002607826
+--- PASS: TestActiveCPUCost (5.05s)
+PASS

@@ -1,0 +1,13 @@
+profile,op,base,candidate,pairs,gain,low,high,wins,seed_wins,seeds,seed_min,seed_max,wall_gain,wall_low,wall_high,wall_wins,wall_seed_wins,wall_seed_min,wall_seed_max,gc_gain,p99_gain
+Fleet,Reuse,oneTarget,twoLists,2,1.377436,,,1,1,1,1.377436,1.377436,1.377054,,,1,1,1.377054,1.377054,1.249194,
+Fleet,Reuse,oneTarget,twoEach,2,1.242428,,,2,1,1,1.242428,1.242428,1.208362,,,2,1,1.208362,1.208362,1.123451,
+Fleet,Reuse,oneTarget,sixEach,2,1.153694,,,2,1,1,1.153694,1.153694,1.150904,,,2,1,1.150904,1.150904,1.031178,
+Fleet,Reuse,twoLists,twoEach,2,0.96056,,,1,0,1,0.96056,0.96056,0.941691,,,1,0,0.941691,0.941691,0.937166,
+Fleet,Reuse,twoLists,sixEach,2,0.8838,,,1,0,1,0.8838,0.8838,0.882341,,,1,0,0.882341,0.882341,0.85963,
+Fleet,Reuse,twoEach,sixEach,2,0.926116,,,0,0,1,0.926116,0.926116,0.949291,,,1,0,0.949291,0.949291,0.917631,
+Fleet,ReuseEdit,oneTarget,twoLists,2,1.263376,,,2,1,1,1.263376,1.263376,1.262994,,,2,1,1.262994,1.262994,1.186125,
+Fleet,ReuseEdit,oneTarget,twoEach,2,1.252305,,,2,1,1,1.252305,1.252305,1.252156,,,2,1,1.252156,1.252156,1.071752,
+Fleet,ReuseEdit,oneTarget,sixEach,2,1.240058,,,2,1,1,1.240058,1.240058,1.240036,,,2,1,1.240036,1.240036,1.112137,
+Fleet,ReuseEdit,twoLists,twoEach,2,0.986324,,,1,0,1,0.986324,0.986324,0.986519,,,1,0,0.986519,0.986519,0.901152,
+Fleet,ReuseEdit,twoLists,sixEach,2,0.990029,,,1,0,1,0.990029,0.990029,0.990351,,,1,0,0.990351,0.990351,0.945142,
+Fleet,ReuseEdit,twoEach,sixEach,2,1.013268,,,1,1,1,1.013268,1.013268,1.013342,,,1,1,1.013342,1.013342,1.055263,

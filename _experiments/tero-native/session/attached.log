@@ -1,0 +1,40 @@
+start 1531 Groups accepted linkedRows directRows pairedRows
+done 1531 Groups 19.7 s
+start 1531 Ten accepted linkedRows directRows pairedRows
+done 1531 Ten 18.5 s
+start 1531 Plus20 accepted linkedRows directRows pairedRows
+done 1531 Plus20 10.9 s
+start 1531 Long accepted linkedRows directRows pairedRows
+done 1531 Long 25.1 s
+start 1531 Fleet accepted linkedRows directRows pairedRows
+done 1531 Fleet 8.9 s
+start 4211 Groups accepted linkedRows directRows pairedRows
+done 4211 Groups 16.6 s
+start 4211 Fleet accepted linkedRows directRows pairedRows
+done 4211 Fleet 11.1 s
+start 4211 Long accepted linkedRows directRows pairedRows
+done 4211 Long 28.8 s
+start 4211 Plus20 accepted linkedRows directRows pairedRows
+done 4211 Plus20 10.2 s
+start 4211 Ten accepted linkedRows directRows pairedRows
+done 4211 Ten 18.7 s
+start 6637 Plus20 accepted linkedRows directRows pairedRows
+done 6637 Plus20 9.9 s
+start 6637 Long accepted linkedRows directRows pairedRows
+done 6637 Long 26.9 s
+start 6637 Fleet accepted linkedRows directRows pairedRows
+done 6637 Fleet 9.3 s
+start 6637 Groups accepted linkedRows directRows pairedRows
+done 6637 Groups 19.1 s
+start 6637 Ten accepted linkedRows directRows pairedRows
+done 6637 Ten 18.4 s
+start 9421 Plus20 accepted linkedRows directRows pairedRows
+done 9421 Plus20 10.1 s
+start 9421 Ten accepted linkedRows directRows pairedRows
+done 9421 Ten 18.5 s
+start 9421 Groups accepted linkedRows directRows pairedRows
+done 9421 Groups 17.4 s
+start 9421 Fleet accepted linkedRows directRows pairedRows
+done 9421 Fleet 9.6 s
+start 9421 Long accepted linkedRows directRows pairedRows
+done 9421 Long 26.5 s

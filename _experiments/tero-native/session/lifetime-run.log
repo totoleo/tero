@@ -1,0 +1,142 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built accepted
+start 1847 Plus20 type8 typeFull fresh8 freshFull
+done 1847 Plus20 3.6 s
+Checked 1 batches, 12 comparisons.
+Plus20 Reuse type8 -> freshFull wall 0.981 3 / 6
+Plus20 ReuseEdit type8 -> freshFull wall 1.085 5 / 6
+start 1847 Plus20 type8 typeFull worker8 workerFull
+done 1847 Plus20 3.3 s
+Checked 1 batches, 12 comparisons.
+Plus20 Reuse type8 -> workerFull wall 0.957 3 / 6
+Plus20 ReuseEdit type8 -> workerFull wall 1.0 3 / 6
+PASS equal inputs, outputs, policy selection and binary identity
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built accepted
+start 1847 Fleet type8 typeFull fresh8 freshFull
+done 1847 Fleet 23.2 s
+start 1847 Plus5 type8 typeFull fresh8 freshFull
+done 1847 Plus5 24.6 s
+start 1847 Plus20 type8 typeFull fresh8 freshFull
+done 1847 Plus20 25.1 s
+start 1847 Groups type8 typeFull fresh8 freshFull
+done 1847 Groups 36.8 s
+start 1847 Ten type8 typeFull fresh8 freshFull
+done 1847 Ten 38.9 s
+start 1847 OneI32 type8 typeFull fresh8 freshFull
+done 1847 OneI32 32.7 s
+start 3893 Fleet type8 typeFull fresh8 freshFull
+done 3893 Fleet 21.1 s
+start 3893 OneI32 type8 typeFull fresh8 freshFull
+done 3893 OneI32 32.6 s
+start 3893 Ten type8 typeFull fresh8 freshFull
+done 3893 Ten 37.1 s
+start 3893 Groups type8 typeFull fresh8 freshFull
+done 3893 Groups 40.0 s
+start 3893 Plus20 type8 typeFull fresh8 freshFull
+done 3893 Plus20 24.1 s
+start 3893 Plus5 type8 typeFull fresh8 freshFull
+done 3893 Plus5 22.1 s
+start 5657 Plus20 type8 typeFull fresh8 freshFull
+done 5657 Plus20 23.3 s
+start 5657 Groups type8 typeFull fresh8 freshFull
+done 5657 Groups 35.7 s
+start 5657 Ten type8 typeFull fresh8 freshFull
+done 5657 Ten 37.2 s
+start 5657 OneI32 type8 typeFull fresh8 freshFull
+done 5657 OneI32 33.3 s
+start 5657 Fleet type8 typeFull fresh8 freshFull
+done 5657 Fleet 21.0 s
+start 5657 Plus5 type8 typeFull fresh8 freshFull
+done 5657 Plus5 21.7 s
+start 8039 Plus20 type8 typeFull fresh8 freshFull
+done 8039 Plus20 23.4 s
+start 8039 Plus5 type8 typeFull fresh8 freshFull
+done 8039 Plus5 21.3 s
+start 8039 Fleet type8 typeFull fresh8 freshFull
+done 8039 Fleet 21.1 s
+start 8039 OneI32 type8 typeFull fresh8 freshFull
+done 8039 OneI32 34.0 s
+start 8039 Ten type8 typeFull fresh8 freshFull
+done 8039 Ten 39.0 s
+start 8039 Groups type8 typeFull fresh8 freshFull
+done 8039 Groups 36.8 s
+Checked 24 batches, 72 comparisons.
+Fleet Reuse type8 -> freshFull wall 0.991 11 / 24
+Fleet ReuseEdit type8 -> freshFull wall 0.972 5 / 24
+Plus5 Reuse type8 -> freshFull wall 0.972 9 / 24
+Plus5 ReuseEdit type8 -> freshFull wall 0.978 9 / 24
+Plus20 Reuse type8 -> freshFull wall 1.005 12 / 24
+Plus20 ReuseEdit type8 -> freshFull wall 0.978 6 / 24
+Groups Reuse type8 -> freshFull wall 0.977 9 / 24
+Groups ReuseEdit type8 -> freshFull wall 0.965 8 / 24
+Ten Reuse type8 -> freshFull wall 1.02 13 / 24
+Ten ReuseEdit type8 -> freshFull wall 1.013 13 / 24
+OneI32 Reuse type8 -> freshFull wall 0.887 2 / 24
+OneI32 ReuseEdit type8 -> freshFull wall 0.881 2 / 24
+start 1847 Fleet type8 typeFull worker8 workerFull
+done 1847 Fleet 20.7 s
+start 1847 Plus5 type8 typeFull worker8 workerFull
+done 1847 Plus5 21.4 s
+start 1847 Plus20 type8 typeFull worker8 workerFull
+done 1847 Plus20 22.2 s
+start 1847 Burst type8 typeFull worker8 workerFull
+done 1847 Burst 16.6 s
+start 1847 Evolved type8 typeFull worker8 workerFull
+done 1847 Evolved 21.6 s
+start 1847 Groups type8 typeFull worker8 workerFull
+done 1847 Groups 32.0 s
+start 3893 Fleet type8 typeFull worker8 workerFull
+done 3893 Fleet 21.2 s
+start 3893 Groups type8 typeFull worker8 workerFull
+done 3893 Groups 33.4 s
+start 3893 Evolved type8 typeFull worker8 workerFull
+done 3893 Evolved 20.6 s
+start 3893 Burst type8 typeFull worker8 workerFull
+done 3893 Burst 16.1 s
+start 3893 Plus20 type8 typeFull worker8 workerFull
+done 3893 Plus20 22.5 s
+start 3893 Plus5 type8 typeFull worker8 workerFull
+done 3893 Plus5 21.9 s
+start 5657 Plus20 type8 typeFull worker8 workerFull
+done 5657 Plus20 22.9 s
+start 5657 Burst type8 typeFull worker8 workerFull
+done 5657 Burst 16.5 s
+start 5657 Evolved type8 typeFull worker8 workerFull
+done 5657 Evolved 20.8 s
+start 5657 Groups type8 typeFull worker8 workerFull
+done 5657 Groups 34.4 s
+start 5657 Fleet type8 typeFull worker8 workerFull
+done 5657 Fleet 22.7 s
+start 5657 Plus5 type8 typeFull worker8 workerFull
+done 5657 Plus5 23.4 s
+start 8039 Plus20 type8 typeFull worker8 workerFull
+done 8039 Plus20 22.8 s
+start 8039 Plus5 type8 typeFull worker8 workerFull
+done 8039 Plus5 22.5 s
+start 8039 Fleet type8 typeFull worker8 workerFull
+done 8039 Fleet 20.9 s
+start 8039 Groups type8 typeFull worker8 workerFull
+done 8039 Groups 34.2 s
+start 8039 Evolved type8 typeFull worker8 workerFull
+done 8039 Evolved 22.9 s
+start 8039 Burst type8 typeFull worker8 workerFull
+done 8039 Burst 19.5 s
+Checked 24 batches, 72 comparisons.
+Fleet Reuse type8 -> workerFull wall 1.019 16 / 24
+Fleet ReuseEdit type8 -> workerFull wall 1.053 19 / 24
+Plus5 Reuse type8 -> workerFull wall 1.082 21 / 24
+Plus5 ReuseEdit type8 -> workerFull wall 1.056 19 / 24
+Plus20 Reuse type8 -> workerFull wall 1.144 21 / 24
+Plus20 ReuseEdit type8 -> workerFull wall 1.096 22 / 24
+Burst Reuse type8 -> workerFull wall 1.035 16 / 24
+Burst ReuseEdit type8 -> workerFull wall 1.086 21 / 24
+Evolved Reuse type8 -> workerFull wall 1.005 13 / 24
+Evolved ReuseEdit type8 -> workerFull wall 1.032 20 / 24
+Groups Reuse type8 -> workerFull wall 2.237 24 / 24
+Groups ReuseEdit type8 -> workerFull wall 1.671 24 / 24
+PASS equal inputs, outputs, policy selection and binary identity

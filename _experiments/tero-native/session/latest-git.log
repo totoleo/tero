@@ -1,0 +1,27 @@
+/workspace/tero-native/tero.bundle is okay
+PASS Git bundle with seven exact branch heads and PR #8 prerequisite
+PASS public surface and module files untouched, only four internal decoder files differ
+PASS review-first.patch combines four fixes and the full benchmark d6c16fd4c06fcfc56f836033bcb88b3939dffa56
+PASS performance-after.patch reproduces 68a9f0e including reversal
+PASS fixes.patch based on 64e56ed matches a508055 ['internal']
+PASS native.patch based on 64e56ed matches ab77d87 ['internal']
+PASS lab-large-map-values.patch after with-workload.patch including reversal
+PASS lab-string-prefix.patch after with-workload.patch including reversal
+PASS with-workload.patch based on 64e56ed matches ab77d87 [complete tree]
+PASS patches based on 64e56ed matches ab77d87 [complete tree]
+PASS safety.patch based on 64e56ed matches 23e4567 ['internal']
+PASS review-code.patch based on 64e56ed matches 906a001 ['internal']
+PASS lab-large-map-values.patch after review.patch including reversal
+PASS lab-string-prefix.patch after review.patch including reversal
+PASS review.patch based on 64e56ed matches 906a001 [complete tree]
+PASS series based on 64e56ed matches 906a001 [complete tree]
+PASS eager-code.patch based on 64e56ed matches b74890f ['internal']
+PASS geometry.patch after eager.patch including reversal
+PASS lab-large-map-values.patch after eager.patch including reversal
+PASS lab-string-prefix.patch after eager.patch including reversal
+PASS eager.patch based on 64e56ed matches b74890f [complete tree]
+PASS eager-series based on 64e56ed matches b74890f [complete tree]
+PASS complete.patch based on 64e56ed matches 68a9f0e [complete tree]
+PASS all-series based on 64e56ed matches 68a9f0e [complete tree]
+PASS synthetic-only.patch based on 64e56ed matches 4fa38e9 [complete tree]
+PASS bench-series based on 64e56ed matches 4fa38e9 [complete tree]

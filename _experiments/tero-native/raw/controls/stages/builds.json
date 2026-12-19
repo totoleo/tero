@@ -1,0 +1,33 @@
+{
+  "test8": {
+    "patches": [
+      "synthetic-only"
+    ],
+    "source": "67f2985f8d579f2ed6b226adfaa8494e41a058a17a50f22590499d3808fdd629",
+    "timed": "0604c9bd66245644d4ccfa3bb664cdc2e799e9c426d24b39e02e91227553ec3c",
+    "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae",
+    "documentation_and_tests": "5e3dae9693bdbfb6d8fe7ae2ee986e4e819ca4110cfd0e23a91729a0c8f662c9",
+    "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772"
+  },
+  "safe8": {
+    "patches": [
+      "review-first"
+    ],
+    "source": "eba5dac645c0bae285600abe8ac3bbcfa97aa75cdea578737b4ff655861fcb30",
+    "timed": "0f526ff3e025492d911195fffbc97dc1f7cdbb1ca26c79e7a23fe1ea739a764e",
+    "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae",
+    "documentation_and_tests": "5e3dae9693bdbfb6d8fe7ae2ee986e4e819ca4110cfd0e23a91729a0c8f662c9",
+    "library": "7651c7463ddf2e953206df77c628325dcd6bf3a929bea4b4d385b8eb4ca2b26a"
+  },
+  "full8": {
+    "patches": [
+      "review-first",
+      "performance-after"
+    ],
+    "source": "d2f133570fa25303584873f8eafd7d29b3f3995ce43db174f088a1af663218f6",
+    "timed": "11a4e68045b247d848ea4d3ad8e849db817c74641114982df518c8053a5e124b",
+    "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae",
+    "documentation_and_tests": "5e3dae9693bdbfb6d8fe7ae2ee986e4e819ca4110cfd0e23a91729a0c8f662c9",
+    "library": "48a161eb2737f8943efbd82b912b9c40cefb972623cd7e990877675aa06fc624"
+  }
+}

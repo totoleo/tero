@@ -1,0 +1,26 @@
+{
+  "harness": {
+    "before": [
+      "0906bf4476622d6c58d1ad6c731d44796ff4c8ad65223f60531c064067c5100d",
+      "296547ddee915e5954cc21fddd6767a6d44aded08b4ef2e79ee50a86640e5f86"
+    ],
+    "aligned": "ed71aeda8abdfc93a016c85dc59e6d4e8833dc84ace4758e813538b78b406327"
+  },
+  "cpu": 2,
+  "profiles": [
+    "Plus20",
+    "Groups",
+    "Ten"
+  ],
+  "ops": [
+    "Encode",
+    "Decode",
+    "Reuse",
+    "ReuseEdit"
+  ],
+  "seeds": [
+    1229,
+    5503
+  ],
+  "duration": 4
+}

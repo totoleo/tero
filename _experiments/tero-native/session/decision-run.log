@@ -1,0 +1,113 @@
+built ratio
+built fit
+start 1667 GroupsWide geometry8 admit ratio fit
+done 1667 GroupsWide 30.2 s
+start 1667 TenWide geometry8 admit ratio fit
+done 1667 TenWide 27.2 s
+start 1667 GroupsVaried geometry8 admit ratio fit
+done 1667 GroupsVaried 34.0 s
+start 1667 TenVaried geometry8 admit ratio fit
+done 1667 TenVaried 25.5 s
+start 1667 OneI32Varied geometry8 admit ratio fit
+done 1667 OneI32Varied 18.6 s
+start 1667 OneI32Wide geometry8 admit ratio fit
+done 1667 OneI32Wide 19.1 s
+start 1667 OneI32Even geometry8 admit ratio fit
+done 1667 OneI32Even 14.1 s
+start 1667 OneI32 geometry8 admit ratio fit
+done 1667 OneI32 21.0 s
+start 1667 Plus20Varied geometry8 admit ratio fit
+done 1667 Plus20Varied 14.2 s
+start 1667 Plus20Wide geometry8 admit ratio fit
+done 1667 Plus20Wide 15.6 s
+start 1667 Plus20 geometry8 admit ratio fit
+done 1667 Plus20 13.5 s
+start 3701 GroupsWide geometry8 admit ratio fit
+done 3701 GroupsWide 31.8 s
+start 3701 Plus20 geometry8 admit ratio fit
+done 3701 Plus20 16.5 s
+start 3701 Plus20Wide geometry8 admit ratio fit
+done 3701 Plus20Wide 18.3 s
+start 3701 Plus20Varied geometry8 admit ratio fit
+done 3701 Plus20Varied 13.5 s
+start 3701 OneI32 geometry8 admit ratio fit
+done 3701 OneI32 22.1 s
+start 3701 OneI32Even geometry8 admit ratio fit
+done 3701 OneI32Even 16.0 s
+start 3701 OneI32Wide geometry8 admit ratio fit
+done 3701 OneI32Wide 20.6 s
+start 3701 OneI32Varied geometry8 admit ratio fit
+done 3701 OneI32Varied 21.6 s
+start 3701 TenVaried geometry8 admit ratio fit
+done 3701 TenVaried 33.6 s
+start 3701 GroupsVaried geometry8 admit ratio fit
+done 3701 GroupsVaried 31.6 s
+start 3701 TenWide geometry8 admit ratio fit
+done 3701 TenWide 31.0 s
+start 6827 GroupsVaried geometry8 admit ratio fit
+done 6827 GroupsVaried 29.9 s
+start 6827 TenVaried geometry8 admit ratio fit
+done 6827 TenVaried 39.1 s
+start 6827 OneI32Varied geometry8 admit ratio fit
+done 6827 OneI32Varied 20.1 s
+start 6827 OneI32Wide geometry8 admit ratio fit
+done 6827 OneI32Wide 24.0 s
+start 6827 OneI32Even geometry8 admit ratio fit
+done 6827 OneI32Even 20.1 s
+start 6827 OneI32 geometry8 admit ratio fit
+done 6827 OneI32 27.7 s
+start 6827 Plus20Varied geometry8 admit ratio fit
+done 6827 Plus20Varied 18.7 s
+start 6827 Plus20Wide geometry8 admit ratio fit
+done 6827 Plus20Wide 23.9 s
+start 6827 Plus20 geometry8 admit ratio fit
+done 6827 Plus20 21.4 s
+start 6827 GroupsWide geometry8 admit ratio fit
+done 6827 GroupsWide 37.6 s
+start 6827 TenWide geometry8 admit ratio fit
+done 6827 TenWide 29.3 s
+start 9157 GroupsVaried geometry8 admit ratio fit
+done 9157 GroupsVaried 27.1 s
+start 9157 TenWide geometry8 admit ratio fit
+done 9157 TenWide 29.3 s
+start 9157 GroupsWide geometry8 admit ratio fit
+done 9157 GroupsWide 30.6 s
+start 9157 Plus20 geometry8 admit ratio fit
+done 9157 Plus20 15.2 s
+start 9157 Plus20Wide geometry8 admit ratio fit
+done 9157 Plus20Wide 22.5 s
+start 9157 Plus20Varied geometry8 admit ratio fit
+done 9157 Plus20Varied 21.2 s
+start 9157 OneI32 geometry8 admit ratio fit
+done 9157 OneI32 26.3 s
+start 9157 OneI32Even geometry8 admit ratio fit
+done 9157 OneI32Even 14.3 s
+start 9157 OneI32Wide geometry8 admit ratio fit
+done 9157 OneI32Wide 22.3 s
+start 9157 OneI32Varied geometry8 admit ratio fit
+retry 9157 OneI32Varied
+retry 9157 TenVaried
+Checked 44 batches, 132 comparisons.
+GroupsWide Reuse geometry8 -> fit wall 1.042 14 / 24
+GroupsWide ReuseEdit geometry8 -> fit wall 0.975 10 / 24
+TenWide Reuse geometry8 -> fit wall 0.99 11 / 24
+TenWide ReuseEdit geometry8 -> fit wall 0.993 10 / 24
+GroupsVaried Reuse geometry8 -> fit wall 1.129 19 / 24
+GroupsVaried ReuseEdit geometry8 -> fit wall 1.224 23 / 24
+TenVaried Reuse geometry8 -> fit wall 1.162 20 / 24
+TenVaried ReuseEdit geometry8 -> fit wall 1.324 23 / 24
+OneI32Varied Reuse geometry8 -> fit wall 1.154 21 / 24
+OneI32Varied ReuseEdit geometry8 -> fit wall 1.095 22 / 24
+OneI32Wide Reuse geometry8 -> fit wall 1.039 18 / 24
+OneI32Wide ReuseEdit geometry8 -> fit wall 1.051 16 / 24
+OneI32Even Reuse geometry8 -> fit wall 2.111 24 / 24
+OneI32Even ReuseEdit geometry8 -> fit wall 1.534 24 / 24
+OneI32 Reuse geometry8 -> fit wall 1.31 22 / 24
+OneI32 ReuseEdit geometry8 -> fit wall 1.168 21 / 24
+Plus20Varied Reuse geometry8 -> fit wall 1.158 20 / 24
+Plus20Varied ReuseEdit geometry8 -> fit wall 1.164 22 / 24
+Plus20Wide Reuse geometry8 -> fit wall 1.072 16 / 24
+Plus20Wide ReuseEdit geometry8 -> fit wall 1.11 16 / 24
+Plus20 Reuse geometry8 -> fit wall 1.308 21 / 24
+Plus20 ReuseEdit geometry8 -> fit wall 1.269 21 / 24
+recovered (44, 2112, 27648000, 0, 132)

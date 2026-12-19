@@ -1,0 +1,81 @@
+sample  small , size  583 B
+sample  medium , size  17518 B
+sample  large , size  443804 B
+=== RUN   TestApacheContainerInterop
+=== RUN   TestApacheContainerInterop/n3-case0
+=== RUN   TestApacheContainerInterop/n0-case1
+=== RUN   TestApacheContainerInterop/n1-case2
+=== RUN   TestApacheContainerInterop/n2-case3
+=== RUN   TestApacheContainerInterop/n3-case4
+=== RUN   TestApacheContainerInterop/n8-case5
+=== RUN   TestApacheContainerInterop/n9-case6
+=== RUN   TestApacheContainerInterop/n15-case7
+=== RUN   TestApacheContainerInterop/n16-case8
+=== RUN   TestApacheContainerInterop/n17-case9
+=== RUN   TestApacheContainerInterop/n18-case10
+=== RUN   TestApacheContainerInterop/n32-case11
+=== RUN   TestApacheContainerInterop/n64-case12
+=== RUN   TestApacheContainerInterop/n127-case13
+=== RUN   TestApacheContainerInterop/n256-case14
+=== RUN   TestApacheContainerInterop/n1025-case15
+=== RUN   TestApacheContainerInterop/n3-case16
+--- PASS: TestApacheContainerInterop (0.17s)
+    --- PASS: TestApacheContainerInterop/n3-case0 (0.03s)
+    --- PASS: TestApacheContainerInterop/n0-case1 (0.00s)
+    --- PASS: TestApacheContainerInterop/n1-case2 (0.00s)
+    --- PASS: TestApacheContainerInterop/n2-case3 (0.00s)
+    --- PASS: TestApacheContainerInterop/n3-case4 (0.00s)
+    --- PASS: TestApacheContainerInterop/n8-case5 (0.01s)
+    --- PASS: TestApacheContainerInterop/n9-case6 (0.00s)
+    --- PASS: TestApacheContainerInterop/n15-case7 (0.00s)
+    --- PASS: TestApacheContainerInterop/n16-case8 (0.01s)
+    --- PASS: TestApacheContainerInterop/n17-case9 (0.00s)
+    --- PASS: TestApacheContainerInterop/n18-case10 (0.01s)
+    --- PASS: TestApacheContainerInterop/n32-case11 (0.00s)
+    --- PASS: TestApacheContainerInterop/n64-case12 (0.01s)
+    --- PASS: TestApacheContainerInterop/n127-case13 (0.01s)
+    --- PASS: TestApacheContainerInterop/n256-case14 (0.04s)
+    --- PASS: TestApacheContainerInterop/n1025-case15 (0.04s)
+    --- PASS: TestApacheContainerInterop/n3-case16 (0.00s)
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestAPIContract_AppendObjectApacheRead
+--- PASS: TestAPIContract_AppendObjectApacheRead (0.00s)
+=== RUN   TestAPIContract_ApacheFramesAndCopyLifetime
+--- PASS: TestAPIContract_ApacheFramesAndCopyLifetime (0.00s)
+=== RUN   TestAPIContract_ReusableRecoveryAfterTruncation
+--- PASS: TestAPIContract_ReusableRecoveryAfterTruncation (0.00s)
+=== RUN   TestArchetypes_EncodeDecodeParity
+=== RUN   TestArchetypes_EncodeDecodeParity/SmallRPCEnvelope
+=== RUN   TestArchetypes_EncodeDecodeParity/StringHeavyOptional_Dense
+=== RUN   TestArchetypes_EncodeDecodeParity/StringHeavyOptional_Sparse
+=== RUN   TestArchetypes_EncodeDecodeParity/DeepStructTree
+=== RUN   TestArchetypes_EncodeDecodeParity/ListOfPtrStructs_8
+=== RUN   TestArchetypes_EncodeDecodeParity/ListOfPtrStructs_64
+=== RUN   TestArchetypes_EncodeDecodeParity/PrimAndStringSlices_32
+=== RUN   TestArchetypes_EncodeDecodeParity/PrimAndStringSlices_256
+=== RUN   TestArchetypes_EncodeDecodeParity/ProdMapMatrix
+=== RUN   TestArchetypes_EncodeDecodeParity/ScalarAndRequiredDense
+=== RUN   TestArchetypes_EncodeDecodeParity/UltraWideSparse_136F
+=== RUN   TestArchetypes_EncodeDecodeParity/NestedContainersAndSets
+=== RUN   TestArchetypes_EncodeDecodeParity/EmptyStruct
+=== RUN   TestArchetypes_EncodeDecodeParity/BinaryPayload_4KB
+=== RUN   TestArchetypes_EncodeDecodeParity/UnionLike
+--- PASS: TestArchetypes_EncodeDecodeParity (0.35s)
+    --- PASS: TestArchetypes_EncodeDecodeParity/SmallRPCEnvelope (0.01s)
+    --- PASS: TestArchetypes_EncodeDecodeParity/StringHeavyOptional_Dense (0.06s)
+    --- PASS: TestArchetypes_EncodeDecodeParity/StringHeavyOptional_Sparse (0.00s)
+    --- PASS: TestArchetypes_EncodeDecodeParity/DeepStructTree (0.04s)
+    --- PASS: TestArchetypes_EncodeDecodeParity/ListOfPtrStructs_8 (0.04s)
+    --- PASS: TestArchetypes_EncodeDecodeParity/ListOfPtrStructs_64 (0.01s)
+    --- PASS: TestArchetypes_EncodeDecodeParity/PrimAndStringSlices_32 (0.01s)
+    --- PASS: TestArchetypes_EncodeDecodeParity/PrimAndStringSlices_256 (0.01s)
+    --- PASS: TestArchetypes_EncodeDecodeParity/ProdMapMatrix (0.01s)
+    --- PASS: TestArchetypes_EncodeDecodeParity/ScalarAndRequiredDense (0.01s)
+    --- PASS: TestArchetypes_EncodeDecodeParity/UltraWideSparse_136F (0.11s)
+    --- PASS: TestArchetypes_EncodeDecodeParity/NestedContainersAndSets (0.04s)
+    --- PASS: TestArchetypes_EncodeDecodeParity/EmptyStruct (0.00s)
+    --- PASS: TestArchetypes_EncodeDecodeParity/BinaryPayload_4KB (0.00s)
+    --- PASS: TestArchetypes_EncodeDecodeParity/UnionLike (0.00s)
+PASS
+ok  	github.com/cloudwego/frugal/tests	0.559s

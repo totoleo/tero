@@ -1,0 +1,10 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestGuardBoundary
+BOUNDARY shape=0 success=8192 failures=4096 sha256=6121b39b1c20fac67cd75789342e02823d47d05fb6bb78a8ed2e1e95b32a990a
+BOUNDARY shape=1 success=8192 failures=4096 sha256=eb0e26cd71f58abfad43ccaa5c67037e6da7597f9674e86f68534a04ba18fa32
+BOUNDARY shape=2 success=8192 failures=4096 sha256=41b6a4d9253864973f4a2026bfda8958e53b345a1598bdcc3ef870aee1b4e9f2
+BOUNDARY shape=3 success=8192 failures=4096 sha256=4ff1fee84112ad05517f0530453948af4e024771829517d63b526f1ff6d0f9e0
+--- PASS: TestGuardBoundary (1.47s)
+PASS
+ok  	command-line-arguments	1.486s

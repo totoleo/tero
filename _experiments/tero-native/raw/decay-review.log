@@ -1,0 +1,3 @@
+/workspace/tero-native/empty-append.bundle is okay
+/workspace/tero-native/append-decay.bundle is okay
+PASS append estimator update 8b9e019c244496dd95c49b88fab4b6edd791964a 87d1e72a0105c291b5e69bfc1d74138934c19e6e both patch paths, both orders, full reversal

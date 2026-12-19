@@ -1,0 +1,3 @@
+PASS configuration mismatch rejected --candidate
+PASS configuration mismatch rejected --unknown
+PASS resume 1 unchanged batches, 1 new batch, wrong plan and completed output rejected

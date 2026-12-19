@@ -1,0 +1,161 @@
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.01s)
+=== RUN   TestReuseChildLimit
+--- PASS: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612096 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=19 ptr=1f976e6aa300 h=357 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:29 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+=== RUN   TestReuseChildLimit
+    reuse_child_limit_test.go:81: slots [{34735252612128 7 0 0} {34735252612304 7 0 0} {34735252612288 7 0 0} {34735252612336 7 0 0} {34735252612320 7 0 0} {34735253005056 7 0 0} {34735252612224 7 0 0} {34735252612272 7 0 0}]
+    reuse_child_limit_test.go:82: old reference i=20 ptr=1f976e6aa328 h=359 gen=7 len=127 raw=120 typ=false cap=40 prev={ID:30 Tags:[zz] Attrs:map[old:held]} x0=0x1f976e6aa620 x1=0x1f976e6aa5f8
+--- FAIL: TestReuseChildLimit (0.00s)
+FAIL
+FAIL	github.com/cloudwego/frugal/internal/jit/codec	0.065s
+FAIL

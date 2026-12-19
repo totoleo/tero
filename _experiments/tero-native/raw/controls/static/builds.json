@@ -1,0 +1,33 @@
+{
+  "sources": {
+    "revised": {
+      "complete": "3a4190af47a220ffe0b680beb342a2ba5d3b06569f114a6a3c7120ffe978b67e",
+      "library": "6101b2ba77cccce1c7a7ad46911ad225183877b5c10b1739541919a87759ca3e",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae",
+      "generated": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "generated_bytes": 0
+    },
+    "staticRange": {
+      "complete": "26ce2f21efa4f6de623690ee9d694506b0fc6b98106e6447d172012e60fb7ecb",
+      "library": "e14aa3b948cd82fcfb8f7d16d25dc09e9ae5dd644dfc6c71e0b9da594f733736",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae",
+      "generated": "aa13c5be7139c3729c8fc8b4e8fffb95ad2dca2158199ce9188f9e2ecd712f7a",
+      "generated_bytes": 52247
+    },
+    "staticPairs": {
+      "complete": "03911301f266305fd3563714befdef74803a7d2d38158c95a2cf3402d837ca70",
+      "library": "e14aa3b948cd82fcfb8f7d16d25dc09e9ae5dd644dfc6c71e0b9da594f733736",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae",
+      "generated": "015060240b3ae71ba83e9042697e88fee12ff96529f2e42bc2bef5c908bcc420",
+      "generated_bytes": 57174
+    },
+    "staticSize": {
+      "complete": "64417be0ea5fb6a68cb3e05c145e639f34bfb0ac790aa30f5eae5134b191f3d7",
+      "library": "e14aa3b948cd82fcfb8f7d16d25dc09e9ae5dd644dfc6c71e0b9da594f733736",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae",
+      "generated": "11ec6a6ac79134be3d7e8fbeb860fe8466861a657e79d7ff782ed17e82be5473",
+      "generated_bytes": 17463
+    }
+  },
+  "compiler": "go version go1.26.12 linux/amd64"
+}

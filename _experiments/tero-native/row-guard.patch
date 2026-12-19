@@ -1,0 +1,215 @@
+diff --git a/internal/jit/codec/dec_reuse.go b/internal/jit/codec/dec_reuse.go
+index 14a8625..4de1a13 100644
+--- a/internal/jit/codec/dec_reuse.go
++++ b/internal/jit/codec/dec_reuse.go
+@@ -19,6 +19,7 @@
+ package codec
+ 
+ import (
++	"math"
+ 	"reflect"
+ 	"runtime"
+ 	"sync"
+@@ -64,7 +65,8 @@ type structBucket struct {
+ type seenEntry struct {
+ 	ptr      uintptr
+ 	gen      uint32
+-	rowPhase uint8 // 1..64 for a destination, zero for non-root entries
++	wireSize uint16 // saturated input length for this destination, not a validated frame size
++	rowPhase uint8  // 1..64 for a destination, zero for non-root entries
+ }
+ 
+ type reuseStash struct {
+@@ -103,7 +105,13 @@ func reuseHash(u uintptr) uintptr {
+ // its replacement phase in the existing seen slot, so round-robin
+ // destinations cannot miss a global schedule. The old address is
+ // compared as an integer only. It never grants permission to reuse.
+-func (s *reuseStash) markRoot(p unsafe.Pointer) {
++func (s *reuseStash) markRoot(p unsafe.Pointer, inputSize int) {
++	// Fit the hint into seenEntry's padding. A buffer can include
++	// subsequent messages. Use it only to decline optional row reuse,
++	// never to size allocations or bypass wire validation.
++	if inputSize > math.MaxUint16 {
++		inputSize = math.MaxUint16
++	}
+ 	u := uintptr(p)
+ 	h := reuseHash(u)
+ 	e := &s.seen[h&(seenTableSize-1)]
+@@ -117,11 +125,16 @@ func (s *reuseStash) markRoot(p unsafe.Pointer) {
+ 		if phase%rowMapRenewalStep == 0 {
+ 			s.renewGroup = phase / rowMapRenewalStep
+ 		}
++		// After a large drop most rows would be cleared and then
++		// discarded. Keep the outer map but skip walking its rows.
++		if int(e.wireSize) > 2*inputSize {
++			s.renewGroup = renewEveryGroup
++		}
+ 	default:
+ 		// A collision lost the previous phase. Skip row reuse this time.
+ 		s.renewGroup = renewEveryGroup
+ 	}
+-	*e = seenEntry{ptr: u, gen: s.gen, rowPhase: phase}
++	*e = seenEntry{ptr: u, gen: s.gen, rowPhase: phase, wireSize: uint16(inputSize)}
+ }
+ 
+ func (s *reuseStash) markSeen(p unsafe.Pointer) bool {
+@@ -858,7 +871,7 @@ func harvestMap(mi *reuseMapInfo, raw unsafe.Pointer, stash *reuseStash, depth i
+ 		if keepMap {
+ 			stash.pushMap(mi.rtKey, raw)
+ 		}
+-		if !stash.skipRows && depth+1 < maxHarvestDepth {
++		if !stash.skipRows && stash.renewGroup != renewEveryGroup && depth+1 < maxHarvestDepth {
+ 			visits := 0
+ 			for _, row := range m {
+ 				if visits >= maxStashSlices || stash.totalSlices >= maxStashSlices {
+@@ -1054,7 +1067,9 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
+ 		case reuseFieldSlice:
+ 			hdr := (*sliceHeader)(fieldPtr)
+ 			if f.row != nil && !stash.skipRows {
+-				f.row.harvest(stash, hdr.data, hdr.len, hdr.cap, depth)
++				if stash.renewGroup != renewEveryGroup {
++					f.row.harvest(stash, hdr.data, hdr.len, hdr.cap, depth)
++				}
+ 				continue
+ 			}
+ 			if hdr.cap <= 0 || hdr.data == nil || !stash.markSeen(hdr.data) {
+@@ -1149,8 +1164,8 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
+ 	}
+ }
+ 
+-func harvestAndZeroRoot(plan *reusePlan, root unsafe.Pointer, stash *reuseStash) {
+-	stash.markRoot(root)
++func harvestAndZeroRoot(plan *reusePlan, root unsafe.Pointer, stash *reuseStash, inputSize int) {
++	stash.markRoot(root, inputSize)
+ 	stash.trackStructRanges = plan.trackStructRanges
+ 	stash.skipRows = plan.skipRows
+ 	stash.leafRows = plan.leafRows
+@@ -1243,7 +1258,7 @@ func (d *ReusableDecoder) DecodeObject(buf []byte, val interface{}) (int, error)
+ 	if plan.hasContainers {
+ 		d.stash.nextGen()
+ 		stash = &d.stash
+-		harvestAndZeroRoot(plan, data, stash)
++		harvestAndZeroRoot(plan, data, stash, len(buf))
+ 	} else {
+ 		zeroStruct(plan, data)
+ 	}
+diff --git a/internal/jit/codec/dec_reuse_leaf_rows.go b/internal/jit/codec/dec_reuse_leaf_rows.go
+index 220548a..425e88c 100644
+--- a/internal/jit/codec/dec_reuse_leaf_rows.go
++++ b/internal/jit/codec/dec_reuse_leaf_rows.go
+@@ -84,7 +84,7 @@ func harvestLeafField(f *reuseField, root unsafe.Pointer, s *reuseStash) {
+ func harvestLeafRows[K int32 | int64 | string](raw unsafe.Pointer, key uintptr, s *reuseStash) {
+ 	m := *(*map[K][]unsafe.Pointer)(unsafe.Pointer(&raw))
+ 	budget := maxStashStructs
+-	if len(m) <= maxStashSlices {
++	if len(m) <= maxStashSlices && s.renewGroup != renewEveryGroup {
+ 		for _, row := range m {
+ 			n := len(row)
+ 			if n == 0 || n > budget || cap(row) > maxStashStructs {
+diff --git a/internal/jit/codec/dec_runtime.go b/internal/jit/codec/dec_runtime.go
+index 573b33e..9a36cab 100644
+--- a/internal/jit/codec/dec_runtime.go
++++ b/internal/jit/codec/dec_runtime.go
+@@ -1555,6 +1555,11 @@ func readPtrStructSlice(md *mapDesc, vProg *decProg, block *mapChildBlock, remai
+ 		}
+ 	}
+ 	if ptrs == nil {
++		if stash != nil && stash.leafRows {
++			// A leaf-only root has no separate bucket of child objects.
++			// After a row miss every child must be decoded afresh.
++			return readFreshRow(md.vBacking, vProg, cnt, buf, pos, slab, child, depth, md.v.V.V.S.Size())
++		}
+ 		ptrs = make([]unsafe.Pointer, cnt)
+ 	}
+ 	var base unsafe.Pointer
+diff --git a/internal/jit/codec/reuse_rows_test.go b/internal/jit/codec/reuse_rows_test.go
+index 53fcd9a..c2181ba 100644
+--- a/internal/jit/codec/reuse_rows_test.go
++++ b/internal/jit/codec/reuse_rows_test.go
+@@ -379,14 +379,84 @@ func TestReuseRowsRootSlot(t *testing.T) {
+ 	slot := &s.seen[h&(seenTableSize-1)]
+ 	slot.ptr, slot.gen, slot.rowPhase = uintptr(addr)^1, 1, 7
+ 	s.nextGen()
+-	s.markRoot(addr)
++	s.markRoot(addr, 0)
+ 	require.True(t, s.renewStorage(addr))
+ 	require.False(t, s.markSeen(addr))
+ 	require.Equal(t, uint8(1), slot.rowPhase)
+ 	s.gen = ^uint32(0)
+ 	s.nextGen()
+-	s.markRoot(addr)
++	s.markRoot(addr, 0)
+ 	require.Equal(t, uint8(1), slot.rowPhase)
+ 	require.False(t, s.renewStorage(addr))
+ 	runtime.KeepAlive(dst)
+ }
++
++func TestReuseRowsInputSize(t *testing.T) {
++	s := new(reuseStash)
++	var roots [2][32]byte
++	mark := func(i, size int) bool {
++		s.nextGen()
++		s.markRoot(unsafe.Pointer(&roots[i]), size)
++		return s.renewGroup == renewEveryGroup
++	}
++	require.False(t, mark(0, 400))
++	require.False(t, mark(1, 401))
++	require.False(t, mark(0, 200)) // exactly half
++	require.True(t, mark(1, 200))
++	require.False(t, mark(1, 200)) // reuse resumes on the next visit
++	require.False(t, mark(0, 1<<20))
++	require.False(t, mark(0, 1<<15)) // both sizes are above half the hint range
++	require.False(t, mark(0, 1<<20))
++	require.True(t, mark(0, (1<<15)-1)) // saturate instead of wrapping to zero
++	runtime.KeepAlive(&roots)
++}
++
++func TestReuseRowsShrink(t *testing.T) {
++	type nestedRows struct {
++		Nested [][][]map[string]string `frugal:"2,default,list<list<list<map<string:string>>>>"`
++	}
++	long := string(bytes.Repeat([]byte("x"), 512))
++	for _, tc := range []struct {
++		name              string
++		large, small, dst any
++	}{
++		{"tables",
++			&rowReuseMaps{Tables: map[int32][]map[string]string{1: {{"big": long}}}},
++			&rowReuseMaps{Tables: map[int32][]map[string]string{2: {{"k": "v"}}}},
++			new(rowReuseMaps)},
++		{"nested",
++			&nestedRows{Nested: [][][]map[string]string{{{{"big": long}}}}},
++			&nestedRows{Nested: [][][]map[string]string{{{{"k": "v"}}}}},
++			new(nestedRows)},
++		{"leaf",
++			&leafI32Group{Rows: map[int32][]*leafRow{1: {{1, long, 1}}}, Tail: 7},
++			&leafI32Group{Rows: map[int32][]*leafRow{2: {{2, "v", 2}}}},
++			new(leafI32Group)},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			d := NewReusableDecoder()
++			large, small := rowWire(t, tc.large), rowWire(t, tc.small)
++			require.Greater(t, len(large), 2*len(small))
++			read := func(wire []byte, expected any) {
++				t.Helper()
++				n, err := d.DecodeObject(wire, tc.dst)
++				require.NoError(t, err)
++				require.Equal(t, len(wire), n)
++				require.Equal(t, expected, tc.dst)
++			}
++			read(large, tc.large)
++			read(small, tc.small)
++			// No slice bucket was even created for the old rows.
++			require.Nil(t, d.stash.slices)
++			read(small, tc.small)
++			require.NotEmpty(t, d.stash.slices)
++			read(large, tc.large)
++			_, err := d.DecodeObject(small[:len(small)-1], tc.dst)
++			require.Error(t, err)
++			n, err := d.DecodeObject(append(bytes.Clone(small), large...), tc.dst)
++			require.NoError(t, err)
++			require.Equal(t, len(small), n)
++			require.Equal(t, tc.small, tc.dst)
++		})
++	}
++}

@@ -1,0 +1,5 @@
+profile,mode,short,long,switches,largest_short,smallest_long,over,under,decoders,targets,live_B,min_B,max_B
+Fleet,oneTarget,543,327,418,1737,6015,0,0,12,12,378781,358701,383856
+Fleet,twoLists,543,327,418,1737,6015,0,0,12,13,385345,377861,385833
+Fleet,twoEach,543,327,418,1737,6015,0,0,12,15,386366,378652,386870
+Fleet,sixEach,543,327,418,1737,6015,0,0,12,19,421918,416398,423377

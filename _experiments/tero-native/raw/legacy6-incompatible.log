@@ -1,0 +1,6 @@
+=== RUN   TestSyntheticCompatibility
+=== RUN   TestSyntheticCompatibility/Nested
+    synthetic_checks_test.go:107: frame=0 Nested/ShortI32: read 29/5869: frugal: invalid wire type 174 while skipping
+--- FAIL: TestSyntheticCompatibility (0.01s)
+    --- FAIL: TestSyntheticCompatibility/Nested (0.01s)
+FAIL

@@ -1,0 +1,64 @@
+start 1109 GroupsEven volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 1109 GroupsEven 23.2 s
+start 1109 GroupsVaried volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 1109 GroupsVaried 24.7 s
+start 1109 GroupsWide volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 1109 GroupsWide 27.2 s
+start 1109 GroupsSkew volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 1109 GroupsSkew 31.9 s
+start 1109 TenEven volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 1109 TenEven 20.3 s
+start 1109 TenSkew volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 1109 TenSkew 29.3 s
+start 1109 Plus20Even volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 1109 Plus20Even 11.0 s
+start 1109 Plus20Skew volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 1109 Plus20Skew 12.4 s
+start 3373 GroupsEven volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 3373 GroupsEven 25.1 s
+start 3373 Plus20Skew volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 3373 Plus20Skew 12.5 s
+start 3373 Plus20Even volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 3373 Plus20Even 10.7 s
+start 3373 TenSkew volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 3373 TenSkew 30.9 s
+start 3373 TenEven volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 3373 TenEven 20.4 s
+start 3373 GroupsSkew volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 3373 GroupsSkew 32.2 s
+start 3373 GroupsWide volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 3373 GroupsWide 27.6 s
+start 3373 GroupsVaried volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 3373 GroupsVaried 25.6 s
+start 5573 GroupsWide volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 5573 GroupsWide 27.8 s
+start 5573 GroupsSkew volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 5573 GroupsSkew 32.3 s
+start 5573 TenEven volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 5573 TenEven 21.5 s
+start 5573 TenSkew volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 5573 TenSkew 31.7 s
+start 5573 Plus20Even volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 5573 Plus20Even 10.5 s
+start 5573 Plus20Skew volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 5573 Plus20Skew 11.7 s
+start 5573 GroupsEven volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 5573 GroupsEven 21.3 s
+start 5573 GroupsVaried volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 5573 GroupsVaried 24.4 s
+start 8783 GroupsWide volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 8783 GroupsWide 28.4 s
+start 8783 GroupsVaried volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 8783 GroupsVaried 24.7 s
+start 8783 GroupsEven volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 8783 GroupsEven 21.8 s
+start 8783 Plus20Skew volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 8783 Plus20Skew 11.7 s
+start 8783 Plus20Even volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 8783 Plus20Even 10.9 s
+start 8783 TenSkew volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 8783 TenSkew 29.1 s
+start 8783 TenEven volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 8783 TenEven 18.7 s
+start 8783 GroupsSkew volumeAccepted volumeLoopFold volumeLoopPacked volumeLoopRows
+done 8783 GroupsSkew 29.0 s

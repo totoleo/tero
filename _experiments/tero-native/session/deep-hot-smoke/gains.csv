@@ -1,0 +1,7 @@
+profile,op,base,candidate,pairs,gain,low,high,wins,seed_wins,seeds,seed_min,seed_max,wall_gain,wall_low,wall_high,wall_wins,wall_seed_wins,wall_seed_min,wall_seed_max,gc_gain,p99_gain
+TenWide,Encode,append8,bands8,2,0.88222,,,0,0,1,0.88222,0.88222,0.882199,,,0,0,0.882199,0.882199,1.075863,
+TenWide,Encode,append8,deep8,2,0.902119,,,1,0,1,0.902119,0.902119,0.90208,,,1,0,0.90208,0.90208,0.938946,
+TenWide,Encode,bands8,deep8,2,1.023474,,,1,1,1,1.023474,1.023474,1.023457,,,1,1,1.023457,1.023457,0.901694,
+TenWide,ReuseEdit,append8,bands8,2,1.080405,,,2,1,1,1.080405,1.080405,1.08042,,,2,1,1.08042,1.08042,1.124664,
+TenWide,ReuseEdit,append8,deep8,2,1.165642,,,2,1,1,1.165642,1.165642,1.165645,,,2,1,1.165645,1.165645,1.145724,
+TenWide,ReuseEdit,bands8,deep8,2,1.07886,,,2,1,1,1.07886,1.07886,1.078851,,,2,1,1.078851,1.078851,1.019708,

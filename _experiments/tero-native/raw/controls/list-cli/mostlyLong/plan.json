@@ -1,0 +1,102 @@
+{
+  "root": "/dev/shm/tero-native/tmp/tero-sim-uu1updmc",
+  "out": "/dev/shm/tero-native/tmp/tmpokzzvm4y/logs/mostlyLong",
+  "workers": 1,
+  "cpu": "2",
+  "seeds": "642371",
+  "rounds": 2,
+  "tail": 0,
+  "scale": 0.2,
+  "rpc": false,
+  "ops": [
+    "Encode",
+    "Reuse",
+    "ReuseEdit"
+  ],
+  "profiles": "TrialR0,TrialR50,TrialR100",
+  "versions": "release8,revised",
+  "config": {
+    "batch": 151,
+    "services": {
+      "Gateway": {
+        "SmallRPCEnvelope": 54,
+        "StringHeavyOptional_Sparse": 16,
+        "StringHeavyOptional_Dense": 5,
+        "ScalarAndRequiredDense": 10,
+        "DeepStructTree": 3,
+        "ListOfPtrStructs_8": 3,
+        "ProdMapMatrix": 2,
+        "UltraWideSparse_136F": 1,
+        "NestedContainersAndSets": 1,
+        "BinaryPayload_4KB": 1,
+        "UnionLike": 3,
+        "EmptyStruct": 1
+      },
+      "Feed": {
+        "SmallRPCEnvelope": 10,
+        "StringHeavyOptional_Sparse": 5,
+        "StringHeavyOptional_Dense": 6,
+        "DeepStructTree": 4,
+        "ListOfPtrStructs_8": 30,
+        "ListOfPtrStructs_64": 20,
+        "PrimAndStringSlices_32": 7,
+        "PrimAndStringSlices_256": 2,
+        "ProdMapMatrix": 10,
+        "NestedContainersAndSets": 3,
+        "BinaryPayload_4KB": 2,
+        "UnionLike": 1
+      },
+      "Batch": {
+        "SmallRPCEnvelope": 5,
+        "StringHeavyOptional_Dense": 3,
+        "DeepStructTree": 5,
+        "ListOfPtrStructs_8": 5,
+        "ListOfPtrStructs_64": 8,
+        "PrimAndStringSlices_32": 10,
+        "PrimAndStringSlices_256": 25,
+        "ProdMapMatrix": 20,
+        "UltraWideSparse_136F": 5,
+        "NestedContainersAndSets": 7,
+        "BinaryPayload_4KB": 7
+      },
+      "Nested": {
+        "ShortI32": 60,
+        "GroupedMaps": 20,
+        "TenLists": 20
+      }
+    },
+    "profiles": {
+      "TrialR0": {
+        "weights": {
+          "Batch": 1
+        },
+        "keys": "mixed",
+        "burst": 1,
+        "evolve": 0,
+        "spread_attrs": false,
+        "list_run": 1
+      },
+      "TrialR50": {
+        "weights": {
+          "Batch": 1
+        },
+        "keys": "mixed",
+        "burst": 1,
+        "evolve": 0,
+        "spread_attrs": false,
+        "list_run": 1
+      },
+      "TrialR100": {
+        "weights": {
+          "Batch": 1
+        },
+        "keys": "mixed",
+        "burst": 1,
+        "evolve": 0,
+        "spread_attrs": false,
+        "list_run": 1
+      }
+    }
+  },
+  "identity": "3d173f6c51fc00673df91f48fd803c12dd8ba97a83e51305fd0e647e161ed285"
+}

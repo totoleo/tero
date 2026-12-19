@@ -1,0 +1,6 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestActiveCPUCost
+CAPTURE,GroupsEven,Reuse,1229,e4b434565af106b374bce487c62961bde84627ec8a8cc7bad3cce23551b0687d,1600,5801600,93,4002235892
+--- PASS: TestActiveCPUCost (5.68s)
+PASS

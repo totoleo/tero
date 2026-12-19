@@ -1,0 +1,57 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+== RUN   TestReuseRowsInterleave/2
+=== RUN   TestReuseRowsInterleave/8
+=== RUN   TestReuseRowsInterleave/64
+=== RUN   TestReuseRowsInterleave/65
+=== RUN   TestReuseRowsInterleave/67
+=== RUN   TestReuseRowsInterleave/128
+=== RUN   TestReuseRowsInterleave/131
+--- PASS: TestReuseRowsInterleave (0.06s)
+    --- PASS: TestReuseRowsInterleave/1 (0.00s)
+    --- PASS: TestReuseRowsInterleave/2 (0.00s)
+    --- PASS: TestReuseRowsInterleave/8 (0.00s)
+    --- PASS: TestReuseRowsInterleave/64 (0.01s)
+    --- PASS: TestReuseRowsInterleave/65 (0.01s)
+    --- PASS: TestReuseRowsInterleave/67 (0.01s)
+    --- PASS: TestReuseRowsInterleave/128 (0.01s)
+    --- PASS: TestReuseRowsInterleave/131 (0.02s)
+=== RUN   TestReuseRowsRootSlot
+--- PASS: TestReuseRowsRootSlot (0.00s)
+=== RUN   TestReuseRowsInputSize
+--- PASS: TestReuseRowsInputSize (0.00s)
+=== RUN   TestReuseRowsShrink
+=== RUN   TestReuseRowsShrink/tables
+    reuse_rows_test.go:450: 
+        	Error Trace:	/dev/shm/tero-native/tmp/tmp1u5o6_oe/rootHint/internal/jit/codec/reuse_rows_test.go:450
+        	Error:      	Expected nil, but got: []codec.sliceBucket{codec.sliceBucket{elemRT:0xff9ec0, items:[]codec.sliceItem{}}}
+        	Test:       	TestReuseRowsShrink/tables
+=== RUN   TestReuseRowsShrink/nested
+    reuse_rows_test.go:450: 
+        	Error Trace:	/dev/shm/tero-native/tmp/tmp1u5o6_oe/rootHint/internal/jit/codec/reuse_rows_test.go:450
+        	Error:      	Expected nil, but got: []codec.sliceBucket{codec.sliceBucket{elemRT:0xfd5100, items:[]codec.sliceItem{}}, codec.sliceBucket{elemRT:0xfd50c0, items:[]codec.sliceItem{}}, codec.sliceBucket{elemRT:0xff9ec0, items:[]codec.sliceItem{}}}
+        	Test:       	TestReuseRowsShrink/nested
+=== RUN   TestReuseRowsShrink/leaf
+    reuse_rows_test.go:450: 
+        	Error Trace:	/dev/shm/tero-native/tmp/tmp1u5o6_oe/rootHint/internal/jit/codec/reuse_rows_test.go:450
+        	Error:      	Expected nil, but got: []codec.sliceBucket{codec.sliceBucket{elemRT:0xff9c40, items:[]codec.sliceItem{}}}
+        	Test:       	TestReuseRowsShrink/leaf
+--- FAIL: TestReuseRowsShrink (0.00s)
+    --- FAIL: TestReuseRowsShrink/tables (0.00s)
+    --- FAIL: TestReuseRowsShrink/nested (0.00s)
+    --- FAIL: TestReuseRowsShrink/leaf (0.00s)
+FAIL
+FAIL	github.com/cloudwego/frugal/internal/jit/codec	0.137s
+FAIL
+
+Traceback (most recent call last):
+  File "/workspace/tero-native/root_hint.py", line 97, in <module>
+    bench(a.out.resolve(),a.cpu,a.smoke,a.resume,versions=versions,seeds=seeds,
+  File "/workspace/tero-native/guard_parts.py", line 82, in bench
+    if inspect is not None:inspect(d,folder,plan)
+                           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/tero-native/root_hint.py", line 63, in inspect
+    p.check_returncode()
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 502, in check_returncode
+    raise CalledProcessError(self.returncode, self.args, self.stdout,
+subprocess.CalledProcessError: Command '['go', 'test', '-mod=readonly', '-count=1', '-gcflags=all=-d=checkptr=2', '-v', '-run', '^TestReuse(RootPeek|Rows|Leaf)', './internal/jit/codec']' returned non-zero exit status 1.

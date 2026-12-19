@@ -1,0 +1,84 @@
+From 906a0010dea2bb7a6ea81450a2b4d2a9f8ecaf0c Mon Sep 17 00:00:00 2001
+From: Dusting Dee <dust1977.dee@gmail.com>
+Date: Fri, 18 Dec 2026 01:35:57 +0000
+Subject: [PATCH] bench: include eager reuse, application edits and re-encoding
+ in one pass
+
+---
+ docs/synthetic-workloads.md |  1 +
+ tests/synthetic_mix_test.go | 19 +++++++++++++++----
+ 2 files changed, 16 insertions(+), 4 deletions(-)
+
+diff --git a/docs/synthetic-workloads.md b/docs/synthetic-workloads.md
+index 7d90920..4dc353a 100644
+--- a/docs/synthetic-workloads.md
++++ b/docs/synthetic-workloads.md
+@@ -25,6 +25,7 @@ JIT 探针检查本进程是否首次编译了一个独立类型。需要重复
+ | Mix / Decode | 创建新对象，`DecodeObject` 完整解码，保留最近 8 个结果（默认批量） |
+ | Mix / Reuse | 每种 Go 类型使用独立的 `ReusableDecoder` 和目的对象，单独报告 |
+ | Mix / EditWrite | 完整普通解码，按类型读取和更改字段，部分追加元素或键，再量长和写出 |
++| Mix / ReuseEdit | 使用和 Reuse 相同的解码器与目标，完整解码，执行和 EditWrite 相同的修改，再量长和写出。下一条消息复用上次改过的对象 |
+ | RPC / Server | 解码一个独立生成的 `SmallRPCEnvelope` 请求，再量长和写出一条混合响应 |
+ | RPC / Client | 量长和写出同分布的小请求，再完整解码一条混合响应 |
+ 
+diff --git a/tests/synthetic_mix_test.go b/tests/synthetic_mix_test.go
+index 6743dda..04b893c 100644
+--- a/tests/synthetic_mix_test.go
++++ b/tests/synthetic_mix_test.go
+@@ -179,6 +179,13 @@ func simCheckFrame(f *simFrame, target *simReuse) error {
+ 		return err
+ 	}
+ 	f.edited = len(w)
++	simEdit(target.v)
++	if !reflect.DeepEqual(target.v, owned) {
++		return fmt.Errorf("edit mismatch with reuse")
++	}
++	if err := simCheckWrite(f, target.v, f.edited); err != nil {
++		return err
++	}
+ 	return simCheckWrite(f, owned, f.edited)
+ }
+ 
+@@ -206,10 +213,10 @@ type simWorker struct {
+ 
+ func simNewWorker(t *simTrace, op string) *simWorker {
+ 	w := &simWorker{}
+-	if op == "Encode" || op == "EditWrite" {
++	if op == "Encode" || op == "EditWrite" || op == "ReuseEdit" {
+ 		w.buf = make([]byte, t.max)
+ 	}
+-	if op == "Reuse" {
++	if op == "Reuse" || op == "ReuseEdit" {
+ 		w.reuse = simTargets(t.frames)
+ 	}
+ 	return w
+@@ -239,12 +246,16 @@ func (w *simWorker) do(op string, f *simFrame, i int) int {
+ 			n += w.encode(v, f.edited)
+ 		}
+ 		return n
+-	case "Reuse":
++	case "Reuse", "ReuseEdit":
+ 		r := w.reuse[i]
+ 		n, err := r.d.DecodeObject(f.wire, r.v)
+ 		if err != nil || n != len(f.wire) {
+ 			panic(fmt.Sprintf("reuse %d/%d: %v", n, len(f.wire), err))
+ 		}
++		if op == "ReuseEdit" {
++			simEdit(r.v)
++			n += w.encode(r.v, f.edited)
++		}
+ 		return n
+ 	default:
+ 		panic("unknown operation " + op)
+@@ -297,7 +308,7 @@ func BenchmarkSyntheticMix(b *testing.B) {
+ 			if err = t.validate(); err != nil {
+ 				b.Fatal(err)
+ 			}
+-			for _, op := range []string{"Encode", "Decode", "Reuse", "EditWrite"} {
++			for _, op := range []string{"Encode", "Decode", "Reuse", "EditWrite", "ReuseEdit"} {
+ 				b.Run(op, func(b *testing.B) {
+ 					worker := simNewWorker(t, op)
+ 					total := worker.pass(op, t)
+-- 
+2.56.1
+

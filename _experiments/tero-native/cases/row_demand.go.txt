@@ -1,0 +1,57 @@
+// Keep at most one reference to old storage until this call reads the
+// relevant container count. Only consider a single-field root without
+// initializers. No other field may consume or mutate the old storage while
+// it is waiting. A missing or invalid field releases it in wipe.
+type rowRequest struct {
+    field *reuseField
+    row *reuseRow
+    data sliceHeader
+    depth int
+    limit int
+}
+
+func countAtHeader(p *reusePlan) bool {
+    if p.trackStructRanges || p.vt.NumField()!=1 || len(p.fields)!=1 ||
+        reflect.PointerTo(p.vt).Implements(reflect.TypeOf((*defs.DefaultInitializer)(nil)).Elem()) {
+        return false
+    }
+    f := &p.fields[0]
+    return p.leafRows || !p.skipRows &&
+        (f.kind == reuseFieldMap && f.mapInfo.kind == reuseMapI32Rows ||
+         f.kind == reuseFieldSlice && f.row != nil && f.row.next != nil)
+}
+
+func (s *reuseStash) holdRows(f *reuseField, root unsafe.Pointer) {
+    p:=unsafe.Add(root,f.offset)
+    if f.kind==reuseFieldMap {
+        if raw:=*(*unsafe.Pointer)(p);raw!=nil {
+            s.pending=rowRequest{field:f, data:sliceHeader{data:raw}}
+        }
+    } else if s.renewGroup!=renewEveryGroup {
+        h:=*(*sliceHeader)(p)
+        if h.len>0{s.pending=rowRequest{row:f.row, data:h}}
+    }
+}
+
+// The count caps optional harvesting work. No allocation uses this
+// value here. Existing alias, lifetime and total work bounds still apply.
+func (s *reuseStash) supplyMap(key uintptr, count int) {
+    f:=s.pending.field
+    if key!=f.mapInfo.rtKey{return}
+    raw:=s.pending.data.data
+    s.pending.limit=count
+    if s.leafRows {
+        recoverLeafField(f,raw,s)
+    } else {
+        harvestMap(f.mapInfo,raw,s,0)
+    }
+    s.pending=rowRequest{}
+}
+
+func (s *reuseStash) supplyList(key uintptr, count int) {
+    request:=s.pending
+    if request.row.key!=key{return}
+    s.pending=rowRequest{}
+    h:=request.data
+    request.row.harvestPrefix(s,h.data,h.len,h.cap,request.depth,count)
+}

@@ -1,0 +1,59 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS item values and truncated prefixes release8
+PASS item values and truncated prefixes revised
+PASS item values and truncated prefixes itemSpan
+PASS item values and truncated prefixes linearSpan
+PASS item values and truncated prefixes linearPack
+built revised
+built itemSpan
+built linearSpan
+built linearPack
+start 76001 Long
+PASS 4 versions and equal timed inputs
+PASS unrolled item readers 1
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS item values and truncated prefixes release8
+PASS item values and truncated prefixes revised
+PASS item values and truncated prefixes itemSpan
+PASS item values and truncated prefixes linearSpan
+PASS item values and truncated prefixes linearPack
+built revised
+built itemSpan
+built linearSpan
+built linearPack
+start 76001 Long
+start 76001 SpreadLong
+start 76001 Short
+start 76001 Feed
+start 76001 Fleet
+start 76001 Plan10
+start 76001 Plus20Drift
+start 76001 GroupsWide
+start 78787 Long
+start 78787 GroupsWide
+start 78787 Plus20Drift
+start 78787 Plan10
+start 78787 Fleet
+start 78787 Feed
+start 78787 Short
+start 78787 SpreadLong
+start 80923 Short
+start 80923 Feed
+start 80923 Fleet
+start 80923 Plan10
+start 80923 Plus20Drift
+start 80923 GroupsWide
+start 80923 Long
+start 80923 SpreadLong
+start 83311 Short
+start 83311 SpreadLong
+start 83311 Long
+start 83311 GroupsWide
+start 83311 Plus20Drift
+start 83311 Plan10
+start 83311 Fleet
+start 83311 Feed
+PASS 4 versions and equal timed inputs
+PASS unrolled item readers 8

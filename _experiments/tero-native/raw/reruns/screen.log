@@ -1,0 +1,14 @@
+verified geometry8 2bf0b20f31b9b18d0bdda286214b4e2e74deabe21bc59678ed41c563dc1f1576
+verified geometryAccepted 11a4e68045b247d848ea4d3ad8e849db817c74641114982df518c8053a5e124b
+PASS screen workload and codec source identities geometry8,geometryAccepted,admit,proportional
+built geometry8
+built geometryAccepted
+built admit
+built proportional
+start 2089 GroupsWide geometry8 geometryAccepted admit proportional
+done 2089 GroupsWide 12.0 s
+Checked 1 batches, 12 comparisons.
+GroupsWide Reuse geometry8 -> proportional wall 0.805 0 / 2
+GroupsWide ReuseEdit geometry8 -> proportional wall 0.713 0 / 2
+PASS paired input digests and completed work
+Preflight only, timings are not representative.

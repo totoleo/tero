@@ -1,0 +1,16 @@
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built accepted
+verified appendAccepted e5f29c2ba65b2d3316180aefc72b4390949f92e33d2733355b28403d25dc1d57
+built appendAccepted
+verified joinedRead 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built joinedRead
+verified joinedAppend e5f29c2ba65b2d3316180aefc72b4390949f92e33d2733355b28403d25dc1d57
+built joinedAppend
+start 1951 Groups accepted appendAccepted joinedRead joinedAppend
+done 1951 Groups 8.9 s
+Checked 1 batches, 18 comparisons.
+Groups Encode accepted -> joinedAppend wall 1.937 2 / 2
+Groups EditWrite accepted -> joinedAppend wall 1.448 2 / 2
+Groups ReuseEdit accepted -> joinedAppend wall 1.598 2 / 2
+Verified inputs for 1 batches.
+Smoke run only. Do not use these timings to claim a speedup.

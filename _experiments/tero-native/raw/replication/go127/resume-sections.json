@@ -1,0 +1,83 @@
+{
+  "release8.test": {
+    ".text": {
+      "old": "f58d141a5ea97d0cefb4d308859b202e80370e10adf4cc933c0f0a06b26fc336",
+      "new": "f58d141a5ea97d0cefb4d308859b202e80370e10adf4cc933c0f0a06b26fc336",
+      "normalized": "f58d141a5ea97d0cefb4d308859b202e80370e10adf4cc933c0f0a06b26fc336"
+    },
+    ".rodata": {
+      "old": "a35abfc68c9727882baf79767b56d0dec0835fe5777d19da5433851dd07bec83",
+      "new": "a35abfc68c9727882baf79767b56d0dec0835fe5777d19da5433851dd07bec83",
+      "normalized": "a35abfc68c9727882baf79767b56d0dec0835fe5777d19da5433851dd07bec83"
+    },
+    ".gopclntab": {
+      "old": "73e9187c3ef9389aed5eb8db36e79c04f8ca135a6bccd60e376d4a5f65f0a1a4",
+      "new": "366178a71524ca62b332241ff7d2f1a5eabf4f23bdb0304824d13a92cd5f46cf",
+      "normalized": "64b7e1817062d3a41c3146d3903ebb954061e938c21ced902cdef18480c3ec1d"
+    },
+    ".noptrdata": {
+      "old": "a2d3dc6954bd40a0578624a33e3b4ad0abe9d56700b04488132d7c40804ff2ae",
+      "new": "a2d3dc6954bd40a0578624a33e3b4ad0abe9d56700b04488132d7c40804ff2ae",
+      "normalized": "a2d3dc6954bd40a0578624a33e3b4ad0abe9d56700b04488132d7c40804ff2ae"
+    },
+    ".data": {
+      "old": "7f057989ab70edcabe81c9aeede87ac791c9f774c2f7514b0bf3dbde2c727d13",
+      "new": "7f057989ab70edcabe81c9aeede87ac791c9f774c2f7514b0bf3dbde2c727d13",
+      "normalized": "7f057989ab70edcabe81c9aeede87ac791c9f774c2f7514b0bf3dbde2c727d13"
+    }
+  },
+  "revised.test": {
+    ".text": {
+      "old": "595f66a212aee0ad41dcff1385e3724fa3970f984c3f69bab3952dd19c1fa164",
+      "new": "595f66a212aee0ad41dcff1385e3724fa3970f984c3f69bab3952dd19c1fa164",
+      "normalized": "595f66a212aee0ad41dcff1385e3724fa3970f984c3f69bab3952dd19c1fa164"
+    },
+    ".rodata": {
+      "old": "190209a3348ec8373c3a12ce645ae0a04b7151999f43776aa2607f50f40dd4cb",
+      "new": "190209a3348ec8373c3a12ce645ae0a04b7151999f43776aa2607f50f40dd4cb",
+      "normalized": "190209a3348ec8373c3a12ce645ae0a04b7151999f43776aa2607f50f40dd4cb"
+    },
+    ".gopclntab": {
+      "old": "013a5d62733381f7a1cdc3a16adcc8f06262b09337d24dc4df41c2b14f2bf27c",
+      "new": "8ca3566bcd6ed55ef6d44c4300aaab1a1246e4de29988f4a3bf7354e06aff008",
+      "normalized": "0620084bb3e5aa545ff4920a27bdaaf448e8f453703b4215215e673cda90152e"
+    },
+    ".noptrdata": {
+      "old": "b3295d608588e79d8a2c69e2c9421157a4170ec7e1d583ef337a258c467acfbc",
+      "new": "b3295d608588e79d8a2c69e2c9421157a4170ec7e1d583ef337a258c467acfbc",
+      "normalized": "b3295d608588e79d8a2c69e2c9421157a4170ec7e1d583ef337a258c467acfbc"
+    },
+    ".data": {
+      "old": "97ef02e92b7a3d71de053a86b6449a8bfa69132dd174491f18bf876ad570f882",
+      "new": "97ef02e92b7a3d71de053a86b6449a8bfa69132dd174491f18bf876ad570f882",
+      "normalized": "97ef02e92b7a3d71de053a86b6449a8bfa69132dd174491f18bf876ad570f882"
+    }
+  },
+  "countRows.test": {
+    ".text": {
+      "old": "104b40f2b927582567ed158f0e6fec7f705efcc6a24cc2c7ca681d7398efaeff",
+      "new": "104b40f2b927582567ed158f0e6fec7f705efcc6a24cc2c7ca681d7398efaeff",
+      "normalized": "104b40f2b927582567ed158f0e6fec7f705efcc6a24cc2c7ca681d7398efaeff"
+    },
+    ".rodata": {
+      "old": "52af08276f8406d39dfa7a8b400668dbdf24ea4ddf6c20d9bc22fa5215b31e02",
+      "new": "52af08276f8406d39dfa7a8b400668dbdf24ea4ddf6c20d9bc22fa5215b31e02",
+      "normalized": "52af08276f8406d39dfa7a8b400668dbdf24ea4ddf6c20d9bc22fa5215b31e02"
+    },
+    ".gopclntab": {
+      "old": "909e108c7e9674727e82d113c0710dd2fb03a544067cbc3546afb5008e52574b",
+      "new": "25639da0e7f71e4e3af5a1e8a460fc629ac7f66cf3972dc66cf42ee13b19cf8b",
+      "normalized": "9438ef4799fc3cac624432e44946911905fdd8709d59051dbebeff488dc3aa8c"
+    },
+    ".noptrdata": {
+      "old": "000251a896b575025a2a9bb469feb3dfb3cc93a65321b87e920c10cf9fbff2b4",
+      "new": "000251a896b575025a2a9bb469feb3dfb3cc93a65321b87e920c10cf9fbff2b4",
+      "normalized": "000251a896b575025a2a9bb469feb3dfb3cc93a65321b87e920c10cf9fbff2b4"
+    },
+    ".data": {
+      "old": "c974b2b05f53e1a47a705d93cea34e8ea70fe623d5547b3a61859b7cc4b82cf7",
+      "new": "c974b2b05f53e1a47a705d93cea34e8ea70fe623d5547b3a61859b7cc4b82cf7",
+      "normalized": "c974b2b05f53e1a47a705d93cea34e8ea70fe623d5547b3a61859b7cc4b82cf7"
+    }
+  }
+}

@@ -1,0 +1,87 @@
+package tests
+
+import (
+    "encoding/binary"
+    "testing"
+)
+
+// Only a placement hint. Never make the skip or allocation decision of
+// the actual decoder here. A miss always goes to the first ordinary target.
+// This workload's field 1 is list<struct>. No assumptions about other IDs.
+func longListHint(wire []byte,scan bool) bool {
+    b:=wire
+    depth:=0
+    for left:=12;left>0 && len(b)>0;left-- {
+        t:=b[0]
+        if t==0{
+            if depth==0{return false}
+            depth--;b=b[1:];continue
+        }
+        if len(b)<3{return false}
+        id:=binary.BigEndian.Uint16(b[1:])
+        b=b[3:]
+        if depth==0 && id==1 && t==15 {
+            if len(b)<5||b[0]!=12{return false}
+            n:=binary.BigEndian.Uint32(b[1:])
+            return n>=32 && n<=0x7fffffff && uint64(n)<=uint64(len(b)-5)
+        }
+        if !scan{return false}
+        size:=0
+        switch t {
+        case 2,3:size=1
+        case 6:size=2
+        case 8:size=4
+        case 4,10:size=8
+        case 11:
+            if len(b)<4{return false}
+            n:=binary.BigEndian.Uint32(b)
+            if n>0x7fffffff||uint64(n)>uint64(len(b)-4){return false}
+            b=b[4:];size=int(n)
+        case 12:depth++
+        default:return false
+        }
+        if size>len(b){return false}
+        b=b[size:]
+    }
+    return false
+}
+
+// One independent decoder per worker and Go type. The targets are both
+// scratch space. Finish consuming each result before the next call on d.
+func selectListTarget(f *simFrame,r *simReuse) {
+    if listMode=="one"{return}
+    if _,ok:=r.v.(*ArchListOfPtrStructs);!ok{return}
+    large:=len(f.wire)>=4096
+    if listMode!="bytes"{large=longListHint(f.wire,listMode=="count")}
+    if large!=r.large{
+        if r.spare==nil{r.spare=f.newV()}
+        r.v,r.spare=r.spare,r.v
+        r.large=large
+    }
+}
+
+func TestSyntheticListHint(t *testing.T){
+    large:=append([]byte{15,0,1,12,0,0,0,32},make([]byte,33)...)
+    if !longListHint(large,false){t.Fatal("normal list")}
+    small:=append([]byte(nil),large...);small[7]=31
+    if longListHint(small,true){t.Fatal("threshold")}
+    for _,lead:=range [][]byte{
+        {8,0,3,0,0,0,42},
+        {12,0,3,11,0,1,0,0,0,1,'q',0},
+        {11,0,5,0,0,0,3,1,2,3},
+    }{
+        b:=append(lead,large...)
+        if longListHint(b,false)||!longListHint(b,true){t.Fatal("order",lead)}
+        for i:=0;i<len(b);i++{_=longListHint(b[:i],true)}
+    }
+    for _,b:=range [][]byte{nil,{15},{15,0,1,12,128,0,0,1},{11,0,1,0xff,0xff,0xff,0xff},
+            {0,15,0,1,12,0,0,0,44},append([]byte{12,0,3},large...),append([]byte{15,0,9},large...)}{
+        if longListHint(b,true){t.Fatal("bad hint",b)}
+    }
+    b:=[]byte{}
+    for i:=0;i<12;i++{b=append(b,3,0,8,1)}
+    if longListHint(append(b,large...),true){t.Fatal("field limit")}
+    // No malformed length, tag or truncated prefix may cause a panic.
+    for i:=0;i<len(large);i++{for x:=0;x<=255;x++{c:=append([]byte(nil),large...);c[i]=byte(x);_=longListHint(c,true)}}
+}
+

@@ -1,0 +1,26 @@
+built legacy6
+built release8
+built accepted
+Checked 16 batches, 60 comparisons.
+Fleet Encode legacy6 -> accepted wall 1.302 22 / 24
+Fleet Decode legacy6 -> accepted wall 1.109 15 / 24
+Fleet Reuse legacy6 -> accepted wall 1.056 21 / 24
+Fleet EditWrite legacy6 -> accepted wall 1.159 21 / 24
+Fleet ReuseEdit legacy6 -> accepted wall 1.149 21 / 24
+Long Encode legacy6 -> accepted wall 1.402 23 / 24
+Long Decode legacy6 -> accepted wall 1.077 18 / 24
+Long Reuse legacy6 -> accepted wall 1.174 21 / 24
+Long EditWrite legacy6 -> accepted wall 1.114 19 / 24
+Long ReuseEdit legacy6 -> accepted wall 1.181 21 / 24
+Groups Encode legacy6 -> accepted wall 6.152 24 / 24
+Groups Decode legacy6 -> accepted wall 2.127 24 / 24
+Groups Reuse legacy6 -> accepted wall 4.993 24 / 24
+Groups EditWrite legacy6 -> accepted wall 3.258 24 / 24
+Groups ReuseEdit legacy6 -> accepted wall 4.838 24 / 24
+Ten Encode legacy6 -> accepted wall 1.451 24 / 24
+Ten Decode legacy6 -> accepted wall 1.178 19 / 24
+Ten Reuse legacy6 -> accepted wall 2.509 24 / 24
+Ten EditWrite legacy6 -> accepted wall 1.174 23 / 24
+Ten ReuseEdit legacy6 -> accepted wall 1.927 24 / 24
+Saved 165 source trees
+compressed and verified 16 runs

@@ -1,0 +1,20 @@
+=== RUN   TestListCollision
+RETENTION collision 9 2 0
+RETENTION unknown 9 2 0
+RETENTION over512 1600 2 0
+RETENTION alias 12 2 0
+--- PASS: TestListCollision (0.01s)
+=== RUN   TestListCollision
+RETENTION collision 9 2 0
+RETENTION unknown 9 2 0
+RETENTION over512 1600 2 0
+RETENTION alias 12 2 0
+--- PASS: TestListCollision (0.01s)
+=== RUN   TestListCollision
+RETENTION collision 9 2 0
+RETENTION unknown 9 2 0
+RETENTION over512 1600 2 0
+RETENTION alias 12 2 0
+--- PASS: TestListCollision (0.01s)
+PASS
+ok  	github.com/cloudwego/frugal/internal/jit/codec	0.029s

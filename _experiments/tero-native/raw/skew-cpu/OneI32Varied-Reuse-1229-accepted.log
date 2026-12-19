@@ -1,0 +1,6 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestActiveCPUCost
+CAPTURE,OneI32Varied,Reuse,1229,0bdc13beb35f7bb42d95584e718b010e7b1344cbb7c01243f88669c53685eec1,1600,9078400,173,4025587257
+--- PASS: TestActiveCPUCost (5.41s)
+PASS

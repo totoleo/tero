@@ -1,0 +1,5 @@
+profile,op,change,windows,gain,low,high,wins,delta_alloc_B
+OneI32Varied,Reuse,shrink,2,1.156969,,,2,561.715
+OneI32Varied,Reuse,fresh,2,1.204865,,,2,4.695
+OneI32Varied,ReuseEdit,shrink,2,1.060066,,,1,600.52375
+OneI32Varied,ReuseEdit,fresh,2,1.068226,,,1,2.66375

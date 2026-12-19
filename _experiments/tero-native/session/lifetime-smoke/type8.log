@@ -1,0 +1,6 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestTargetLifetime
+TARGET type types=15 calls=4000
+--- PASS: TestTargetLifetime (0.69s)
+PASS

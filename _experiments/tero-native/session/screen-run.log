@@ -1,0 +1,127 @@
+built admit
+built proportional
+start 2089 GroupsWide geometry8 geometryAccepted admit proportional
+done 2089 GroupsWide 28.0 s
+start 2089 TenWide geometry8 geometryAccepted admit proportional
+done 2089 TenWide 23.1 s
+start 2089 OneI32Varied geometry8 geometryAccepted admit proportional
+done 2089 OneI32Varied 16.8 s
+start 2089 GroupsEven geometry8 geometryAccepted admit proportional
+done 2089 GroupsEven 19.3 s
+start 2089 TenEven geometry8 geometryAccepted admit proportional
+done 2089 TenEven 18.8 s
+start 2089 OneI32Even geometry8 geometryAccepted admit proportional
+done 2089 OneI32Even 15.9 s
+start 2089 Plus20Wide geometry8 geometryAccepted admit proportional
+done 2089 Plus20Wide 13.3 s
+start 2089 Plus20Varied geometry8 geometryAccepted admit proportional
+done 2089 Plus20Varied 12.9 s
+start 2089 Plus20Skew geometry8 geometryAccepted admit proportional
+done 2089 Plus20Skew 12.7 s
+start 2089 OneI32Wide geometry8 geometryAccepted admit proportional
+done 2089 OneI32Wide 16.8 s
+start 2089 GroupsSkew geometry8 geometryAccepted admit proportional
+done 2089 GroupsSkew 30.2 s
+start 2089 TenSkew geometry8 geometryAccepted admit proportional
+done 2089 TenSkew 28.6 s
+start 3769 GroupsWide geometry8 geometryAccepted admit proportional
+done 3769 GroupsWide 24.4 s
+start 3769 TenSkew geometry8 geometryAccepted admit proportional
+done 3769 TenSkew 29.2 s
+start 3769 GroupsSkew geometry8 geometryAccepted admit proportional
+done 3769 GroupsSkew 34.0 s
+start 3769 OneI32Wide geometry8 geometryAccepted admit proportional
+done 3769 OneI32Wide 17.4 s
+start 3769 Plus20Skew geometry8 geometryAccepted admit proportional
+done 3769 Plus20Skew 12.7 s
+start 3769 Plus20Varied geometry8 geometryAccepted admit proportional
+done 3769 Plus20Varied 11.8 s
+start 3769 Plus20Wide geometry8 geometryAccepted admit proportional
+done 3769 Plus20Wide 12.0 s
+start 3769 OneI32Even geometry8 geometryAccepted admit proportional
+done 3769 OneI32Even 12.8 s
+start 3769 TenEven geometry8 geometryAccepted admit proportional
+done 3769 TenEven 17.8 s
+start 3769 GroupsEven geometry8 geometryAccepted admit proportional
+done 3769 GroupsEven 17.9 s
+start 3769 OneI32Varied geometry8 geometryAccepted admit proportional
+done 3769 OneI32Varied 17.4 s
+start 3769 TenWide geometry8 geometryAccepted admit proportional
+done 3769 TenWide 24.5 s
+start 6151 OneI32Varied geometry8 geometryAccepted admit proportional
+done 6151 OneI32Varied 16.3 s
+start 6151 GroupsEven geometry8 geometryAccepted admit proportional
+done 6151 GroupsEven 18.7 s
+start 6151 TenEven geometry8 geometryAccepted admit proportional
+done 6151 TenEven 16.7 s
+start 6151 OneI32Even geometry8 geometryAccepted admit proportional
+done 6151 OneI32Even 11.7 s
+start 6151 Plus20Wide geometry8 geometryAccepted admit proportional
+done 6151 Plus20Wide 14.1 s
+start 6151 Plus20Varied geometry8 geometryAccepted admit proportional
+done 6151 Plus20Varied 11.9 s
+start 6151 Plus20Skew geometry8 geometryAccepted admit proportional
+done 6151 Plus20Skew 17.8 s
+start 6151 OneI32Wide geometry8 geometryAccepted admit proportional
+done 6151 OneI32Wide 20.1 s
+start 6151 GroupsSkew geometry8 geometryAccepted admit proportional
+done 6151 GroupsSkew 31.0 s
+start 6151 TenSkew geometry8 geometryAccepted admit proportional
+done 6151 TenSkew 29.4 s
+start 6151 GroupsWide geometry8 geometryAccepted admit proportional
+done 6151 GroupsWide 24.3 s
+start 6151 TenWide geometry8 geometryAccepted admit proportional
+done 6151 TenWide 23.2 s
+start 8779 OneI32Varied geometry8 geometryAccepted admit proportional
+done 8779 OneI32Varied 16.0 s
+start 8779 TenWide geometry8 geometryAccepted admit proportional
+done 8779 TenWide 25.6 s
+start 8779 GroupsWide geometry8 geometryAccepted admit proportional
+done 8779 GroupsWide 23.4 s
+start 8779 TenSkew geometry8 geometryAccepted admit proportional
+done 8779 TenSkew 31.5 s
+start 8779 GroupsSkew geometry8 geometryAccepted admit proportional
+done 8779 GroupsSkew 31.4 s
+start 8779 OneI32Wide geometry8 geometryAccepted admit proportional
+done 8779 OneI32Wide 16.4 s
+start 8779 Plus20Skew geometry8 geometryAccepted admit proportional
+done 8779 Plus20Skew 12.5 s
+start 8779 Plus20Varied geometry8 geometryAccepted admit proportional
+done 8779 Plus20Varied 11.6 s
+start 8779 Plus20Wide geometry8 geometryAccepted admit proportional
+done 8779 Plus20Wide 12.0 s
+start 8779 OneI32Even geometry8 geometryAccepted admit proportional
+done 8779 OneI32Even 14.1 s
+start 8779 TenEven geometry8 geometryAccepted admit proportional
+done 8779 TenEven 17.9 s
+start 8779 GroupsEven geometry8 geometryAccepted admit proportional
+done 8779 GroupsEven 20.9 s
+Checked 48 batches, 144 comparisons.
+GroupsWide Reuse geometry8 -> proportional wall 0.989 11 / 24
+GroupsWide ReuseEdit geometry8 -> proportional wall 1.034 14 / 24
+TenWide Reuse geometry8 -> proportional wall 1.047 18 / 24
+TenWide ReuseEdit geometry8 -> proportional wall 1.086 18 / 24
+OneI32Varied Reuse geometry8 -> proportional wall 0.987 11 / 24
+OneI32Varied ReuseEdit geometry8 -> proportional wall 1.014 13 / 24
+GroupsEven Reuse geometry8 -> proportional wall 2.895 24 / 24
+GroupsEven ReuseEdit geometry8 -> proportional wall 1.896 24 / 24
+TenEven Reuse geometry8 -> proportional wall 3.222 24 / 24
+TenEven ReuseEdit geometry8 -> proportional wall 2.131 24 / 24
+OneI32Even Reuse geometry8 -> proportional wall 2.229 24 / 24
+OneI32Even ReuseEdit geometry8 -> proportional wall 1.588 22 / 24
+Plus20Wide Reuse geometry8 -> proportional wall 0.99 11 / 24
+Plus20Wide ReuseEdit geometry8 -> proportional wall 0.953 7 / 24
+Plus20Varied Reuse geometry8 -> proportional wall 1.174 22 / 24
+Plus20Varied ReuseEdit geometry8 -> proportional wall 1.001 12 / 24
+Plus20Skew Reuse geometry8 -> proportional wall 0.991 11 / 24
+Plus20Skew ReuseEdit geometry8 -> proportional wall 0.999 11 / 24
+OneI32Wide Reuse geometry8 -> proportional wall 0.964 8 / 24
+OneI32Wide ReuseEdit geometry8 -> proportional wall 0.958 8 / 24
+GroupsSkew Reuse geometry8 -> proportional wall 0.986 12 / 24
+GroupsSkew ReuseEdit geometry8 -> proportional wall 1.021 14 / 24
+TenSkew Reuse geometry8 -> proportional wall 1.063 15 / 24
+TenSkew ReuseEdit geometry8 -> proportional wall 1.127 21 / 24
+instrumented geometryAccepted
+instrumented admit
+instrumented proportional
+PASS exact counts for all shape transitions

@@ -1,0 +1,60 @@
+From c807b2025ed1b9aab0e67832f9e770ba82035e19 Mon Sep 17 00:00:00 2001
+From: Dusting Dee <dust1977.dee@gmail.com>
+Date: Fri, 18 Dec 2026 02:23:50 +0000
+Subject: [PATCH] perf(jit): spread inner map replacement across eight calls
+
+---
+ internal/jit/codec/dec_reuse_rows.go | 25 ++++++++++++++++++++-----
+ 1 file changed, 20 insertions(+), 5 deletions(-)
+
+diff --git a/internal/jit/codec/dec_reuse_rows.go b/internal/jit/codec/dec_reuse_rows.go
+index 3400bb4..309ae02 100644
+--- a/internal/jit/codec/dec_reuse_rows.go
++++ b/internal/jit/codec/dec_reuse_rows.go
+@@ -32,7 +32,10 @@ const maxRowMapEntries = 64
+ // or manually shrunk tables. There is no portable way to see their
+ // capacity. This period counts container decodes on the decoder, not
+ // visits to an individual map.
+-const rowMapRenewalPeriod = 64
++const (
++	rowMapRenewalPeriod = 64
++	rowMapRenewalStep   = 8
++)
+ 
+ // A []*T field can use either the native loop or a per-child decoder,
+ // depending on the struct pointers in the stash. This affects partial
+@@ -113,15 +116,27 @@ func (r *reuseRow) harvest(s *reuseStash, data unsafe.Pointer, n, capacity, dept
+ 		return
+ 	}
+ 	tables := unsafe.Slice((*map[string]string)(data), n)
+-	if depth+1 < maxHarvestDepth && s.gen%rowMapRenewalPeriod != 0 {
++	if depth+1 < maxHarvestDepth {
+ 		for i, m := range tables {
+ 			if s.totalMaps >= maxStashMaps {
+ 				break
+ 			}
+-			// A cleared Go map can retain all its old buckets.
+-			if len(m) <= maxRowMapEntries {
+-				harvestMap(r.table, *(*unsafe.Pointer)(unsafe.Pointer(&tables[i])), s, depth+1)
++			if len(m) > maxRowMapEntries {
++				continue
++			}
++			raw := *(*unsafe.Pointer)(unsafe.Pointer(&tables[i]))
++			// Replace one cohort at a time to avoid allocating a whole
++			// frame of new maps at once. Use the same address hash as
++			// markSeen, without retaining anything across calls.
++			if s.gen%rowMapRenewalStep == 0 {
++				const cohorts = rowMapRenewalPeriod / rowMapRenewalStep
++				x := uintptr(raw)
++				group := ((x >> 4) ^ (x >> 13)) % cohorts
++				if group == uintptr(s.gen/rowMapRenewalStep)%cohorts {
++					continue
++				}
+ 			}
++			harvestMap(r.table, raw, s, depth+1)
+ 		}
+ 	}
+ 	clearSlice(tables)
+-- 
+2.56.1
+

@@ -1,0 +1,25 @@
+{
+  "sources": {
+    "release8": {
+      "complete": "f3333b0edffadd44ec3ccf3b3948cb739e6657c5dac45865bb954e8001cd4057",
+      "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "flatSize": {
+      "library": "ed6fe6c4167843ee8313cd9f97963b5c7f51e9a0f7076cad593b23a158976a9e",
+      "complete": "b9cc59864ae9049117f01f236ececca082babd1ee0bd39c6098530b1fd8d5060",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "flatCalls": {
+      "library": "68ccac28a943ad2862f2b694305c1fee812d5624f63d9070684563564ee0a02c",
+      "complete": "4d74e8aa02284f4fd671efa194cf7e1cc2c7972858cc6f12397e5fb7af66d3d5",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "flatLoop": {
+      "library": "297521ca97e34519fdab7b77a73035acbfaac235ac64a6db542cb4398ff3cffd",
+      "complete": "6764062a5f842b816df1e35dc370289a15c1386319591b2fdccb5b51f2362a6f",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    }
+  },
+  "compiler": "go version go1.26.12 linux/amd64"
+}

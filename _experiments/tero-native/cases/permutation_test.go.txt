@@ -1,0 +1,134 @@
+// Reorder whole nested messages only, after applying all field edits.
+// The ordered wire digest below is the generator's normal digest.
+package tests
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"math/rand"
+	"sort"
+	"testing"
+)
+
+type simPermutation struct {
+	Original, Outside, Members    string
+	Count, Larger, Equal, Smaller int
+}
+
+func simFrameHash(frames []simFrame) string {
+	h := sha256.New()
+	for _, f := range frames {
+		fmt.Fprintf(h, "%q/%q/%d/", f.service, f.kind, len(f.wire))
+		h.Write(f.wire)
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))
+}
+
+func simRowPositions(frames []simFrame) ([][]int, string, string) {
+	outside := sha256.New()
+	members := make([]string, 0)
+	type slot struct{ svc, kind string }
+	lookup := make(map[slot]int)
+	var locations [][]int
+	for i, f := range frames {
+		fmt.Fprintf(outside, "%d/%q/%q/", i, f.service, f.kind)
+		switch f.kind {
+		case "ShortI32", "GroupedMaps", "TenLists":
+			k := slot{f.service, f.kind}
+			j, ok := lookup[k]
+			if !ok {
+				j = len(locations)
+				lookup[k] = j
+				locations = append(locations, nil)
+			}
+			locations[j] = append(locations[j], i)
+			members = append(members, fmt.Sprintf("%q/%q/%q/%d/%x", f.service, f.kind, f.variant, f.size, sha256.Sum256(f.wire)))
+		default:
+			fmt.Fprintf(outside, "%q/%d/%x/", f.variant, f.size, sha256.Sum256(f.wire))
+		}
+	}
+	sort.Strings(members)
+	return locations, fmt.Sprintf("%x", outside.Sum(nil)), fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprint(members))))
+}
+
+func simReorderRows(frames []simFrame, mode string, seed int64) simPermutation {
+	var result simPermutation
+	result.Original = simFrameHash(frames)
+	groups, outside, members := simRowPositions(frames)
+	result.Outside, result.Members = outside, members
+	r := rand.New(rand.NewSource(seed ^ 0x13f5094d))
+	for _, locations := range groups {
+		swap := func(i, j int) {
+			x, y := locations[i], locations[j]
+			frames[x], frames[y] = frames[y], frames[x]
+		}
+		switch mode {
+		case "", "original":
+		case "reverse":
+			for i, j := 0, len(locations)-1; i < j; i, j = i+1, j-1 {
+				swap(i, j)
+			}
+		case "shuffle":
+			r.Shuffle(len(locations), swap)
+		default:
+			panic("unknown nested order")
+		}
+		prev := frames[locations[len(locations)-1]].size
+		for _, i := range locations {
+			result.Count++
+			sz := frames[i].size
+			if sz > prev {
+				result.Larger++
+			} else if sz < prev {
+				result.Smaller++
+			} else {
+				result.Equal++
+			}
+			prev = sz
+		}
+	}
+	_, after, sorted := simRowPositions(frames)
+	if after != outside || sorted != members {
+		panic("row permutation changed the workload")
+	}
+	return result
+}
+
+func TestSyntheticRowPermutation(t *testing.T) {
+	kinds := []string{"ShortI32", "Other", "GroupedMaps", "ShortI32", "ShortI32", "TenLists", "GroupedMaps", "ShortI32"}
+	var base []simFrame
+	for i, k := range kinds {
+		svc := "a"
+		if i == 4 {
+			svc = "b"
+		}
+		base = append(base, simFrame{kind: k, service: svc, size: i + 1, wire: []byte{byte(i)}, value: i})
+	}
+	dup := func() []simFrame { return append([]simFrame(nil), base...) }
+	initial := simReorderRows(dup(), "original", 1127)
+	for _, mode := range []string{"original", "reverse", "shuffle"} {
+		x, y := dup(), dup()
+		info := simReorderRows(x, mode, 1127)
+		if info != simReorderRows(y, mode, 1127) || simFrameHash(x) != simFrameHash(y) || info.Count != 7 ||
+			info.Outside != initial.Outside || info.Members != initial.Members || info.Original != initial.Original {
+			t.Fatal(mode, info)
+		}
+		if mode == "reverse" {
+			for i, v := range []int{7, 1, 6, 3, 4, 5, 2, 0} {
+				if x[i].value != v || x[i].wire[0] != byte(v) {
+					t.Fatal("reverse", i)
+				}
+			}
+			if initial.Larger != info.Smaller || initial.Smaller != info.Larger {
+				t.Fatal(info)
+			}
+			simReorderRows(x, mode, 1127)
+			if simFrameHash(x) != initial.Original {
+				t.Fatal("reverse twice")
+			}
+		}
+	}
+	if got := simReorderRows(nil, "shuffle", 1); got.Count != 0 {
+		t.Fatal(got)
+	}
+}

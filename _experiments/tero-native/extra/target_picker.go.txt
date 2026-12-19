@@ -1,0 +1,61 @@
+var pickMode = func() string {
+    mode:=filepath.Base(os.Args[0])
+    switch mode {
+    case "oneTarget.test","twoLists.test","twoEach.test","sixEach.test":
+        return mode
+    }
+    if os.Getenv("TERO_SIMLAB")=="1"{ panic(mode) }
+    return "oneTarget.test"
+}()
+
+var useBands=pickMode!="oneTarget.test"
+
+func chooseIndex(n int,v any) int {
+    switch pickMode {
+    case "twoLists.test":
+        if _,ok:=v.(*ArchListOfPtrStructs);!ok{return 0}
+    case "sixEach.test":
+        return bandFor(n)
+    case "oneTarget.test":
+        return 0
+    }
+    if n>=4096{return 1}
+    return 0
+}
+
+// Extra diagnostics are intentionally outside the timed method.
+func listChanges(name string,seed int64,tr *simTrace) {
+    short,long,over,under:=0,0,0,0
+    last,changes,low,high:=0,0,0,len(tr.frames)<<24
+    for pass:=0;pass<2;pass++ {
+        for i:=range tr.frames {
+            f:=&tr.frames[i]
+            if x,ok:=f.value.(*ArchListOfPtrStructs);ok {
+                // simWidth jitters each nominal length by up to a quarter.
+                // Count transitions between the two workload families.
+                count:=0
+                switch f.kind{
+                case "ListOfPtrStructs_8":count=8
+                case "ListOfPtrStructs_64":count=64
+                default:panic(f.kind)
+                }
+                if n:=len(x.Items);n<count-count/4||n>count+count/4{panic("unexpected list width")}
+                if pass==1{
+                    if count!=last {changes++}
+                    if count==8{
+                        short++
+                        if len(f.wire)>low{low=len(f.wire)}
+                        if len(f.wire)>=4096{over++}
+                    } else if count==64 {
+                        long++
+                        if len(f.wire)<high{high=len(f.wire)}
+                        if len(f.wire)<4096{under++}
+                    }
+                }
+                last=count
+            }
+        }
+    }
+    if long==0{high=0}
+    fmt.Printf("HISTORY %s %d %d %d %d %d %d %d %d\n",name,seed,short,long,changes,low,high,over,under)
+}

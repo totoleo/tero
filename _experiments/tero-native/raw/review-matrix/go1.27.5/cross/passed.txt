@@ -1,0 +1,4 @@
+cross-linux-amd64
+cross-linux-arm64
+cross-windows-amd64
+cross-linux-386

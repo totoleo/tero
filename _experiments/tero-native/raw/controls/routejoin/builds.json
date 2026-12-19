@@ -1,0 +1,25 @@
+{
+  "sources": {
+    "oneList8": {
+      "complete": "92eb3368d6a7e2a9a9f28f63b4c9a2bc7188152401a194c62035399b984db9d8",
+      "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772",
+      "harness": "bb199dbf4b674353e11fded20704eddf33b95f820bc84720f4186aafb9f4b927"
+    },
+    "countList8": {
+      "complete": "92eb3368d6a7e2a9a9f28f63b4c9a2bc7188152401a194c62035399b984db9d8",
+      "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772",
+      "harness": "bb199dbf4b674353e11fded20704eddf33b95f820bc84720f4186aafb9f4b927"
+    },
+    "oneList": {
+      "complete": "5acba19dd9c7bf602b5365445c83b2edfcd44b7589698dedfa582bba42b236c3",
+      "library": "6101b2ba77cccce1c7a7ad46911ad225183877b5c10b1739541919a87759ca3e",
+      "harness": "bb199dbf4b674353e11fded20704eddf33b95f820bc84720f4186aafb9f4b927"
+    },
+    "countList": {
+      "complete": "5acba19dd9c7bf602b5365445c83b2edfcd44b7589698dedfa582bba42b236c3",
+      "library": "6101b2ba77cccce1c7a7ad46911ad225183877b5c10b1739541919a87759ca3e",
+      "harness": "bb199dbf4b674353e11fded20704eddf33b95f820bc84720f4186aafb9f4b927"
+    }
+  },
+  "compiler": "go version go1.26.12 linux/amd64"
+}

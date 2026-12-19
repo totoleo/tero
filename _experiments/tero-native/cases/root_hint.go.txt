@@ -1,0 +1,75 @@
+// Compute this for the compiled root only, after releasing reusePlanMu.
+// Nested reuse plans can exist for uncompiled types. Never resolve their
+// tags or run their initializers here. Do not mutate a shared plan.
+func withRootHeader(p *reusePlan) *reusePlan {
+    if p.trackStructRanges || len(p.fields)==0 {return p}
+    f:=&p.fields[0]
+    maps:=p.leafRows || !p.skipRows && f.kind==reuseFieldMap && f.mapInfo.kind==reuseMapI32Rows
+    lists:=!p.skipRows && f.row!=nil && f.row.next!=nil
+    if !maps && !lists{return p}
+
+    fields,err:=defs.ResolveFields(p.vt)
+    if err!=nil{return p}
+    for _,g:=range fields{
+        if uintptr(g.F)!=f.offset || g.Type.S!=f.ft{continue}
+        var child defs.Tag
+        switch{
+        case maps && g.Type.T==defs.T_map && g.Type.V.T==defs.T_list:
+            child=g.Type.K.Tag()
+        case lists && g.Type.T==defs.T_list && g.Type.V.T==defs.T_list:
+            child=defs.T_list
+        default:return p
+        }
+        q:=*p
+        q.rootHeader=uint32(g.Type.T)<<24|uint32(g.ID)<<8|uint32(child)
+        return &q
+    }
+    return p
+}
+
+// Only an upper bound on optional work with the old value. Never move
+// the decoder cursor, allocate from a hint, or hold old references
+// across InitDefault. Unknown containers and doubtful counts fall back
+// to the ordinary length guard. Later fields are decoded as usual.
+func previewRoot(p *reusePlan,b []byte)uint16{
+    for fields:=0;fields<12 && len(b)>=4;fields++{
+        tag:=defs.Tag(b[0])
+        if binary.BigEndian.Uint32(b)==p.rootHeader && p.rootHeader!=0 {
+            var n uint32
+            if tag==defs.T_map {
+                if len(b)<9 || b[4]!=byte(defs.T_list){return 0}
+                n=binary.BigEndian.Uint32(b[5:])
+                b=b[9:]
+            }else{
+                b=b[3:]
+                for r:=p.fields[0].row;r.next!=nil;r=r.next{
+                    if len(b)<5 || b[0]!=byte(defs.T_list){return 0}
+                    n=binary.BigEndian.Uint32(b[1:])
+                    if r.next.next!=nil && n!=1{return 0}
+                    b=b[5:]
+                }
+            }
+            // A single row may itself have shrunk by orders of magnitude.
+            // Keep the existing length guard for zero or one row.
+            if n<2 || n>maxStashSlices || int(n)>len(b){return 0}
+            return uint16(n)
+        }
+        b=b[3:]
+        var size int
+        switch tag{
+        case defs.T_bool,defs.T_i8:size=1
+        case defs.T_i16:size=2
+        case defs.T_i32:size=4
+        case defs.T_i64,defs.T_double:size=8
+        case defs.T_string:
+            if len(b)<4{return 0}
+            size=int(binary.BigEndian.Uint32(b))
+            if size>math.MaxInt32{return 0}
+            b=b[4:]
+        default:return 0
+        }
+        if size>len(b){return 0}
+        b=b[size:]
+    }
+    return 0
+}

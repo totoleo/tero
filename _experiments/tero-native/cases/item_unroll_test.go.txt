@@ -1,0 +1,43 @@
+
+type itemStrided struct {
+   Private [31]byte
+   ID int64 `frugal:"3,required,i64"`
+   Title *string `frugal:"117,optional,string"`
+   Rank *int32 `frugal:"135,optional,i32"`
+   Other [7]byte
+   Score float64 `frugal:"250,default,double"`
+   Data []string `frugal:"2000,optional,list<string>"`
+   Labels map[string]string `frugal:"3000,optional,map<string:string>"`
+   Code itemEnum `frugal:"31911,default,itemEnum"`
+}
+
+func TestReuseItemOffsets(t *testing.T){
+    text:="\x00\xff"; rank:=int32(-199)
+    a:=itemStrided{ID:-99,Title:&text,Rank:&rank,Score:-3.25,Code:-42}
+    p:=itemProgram(reflect.TypeOf(a))
+    if len(p)!=7{t.Fatal("missed renamed fields or nonstandard offsets")}
+    for mask:=0;mask<16;mask++{
+        x:=a
+        if mask&1==0{x.Title=nil}
+        if mask&2==0{x.Rank=nil}
+        if mask&4!=0{x.Data=[]string{"","a","very\x00old"}}
+        if mask&8!=0{x.Labels=map[string]string{"":"", "k":text}}
+        written:=rowWire(t,&x)
+        var slab noscanSlab
+        slab.buf=make([]byte,9)
+        slab.pos=7
+        slab.reusable=true
+        var stash reuseStash
+        var result itemStrided
+        if n:=p.try(written,unsafe.Pointer(&result),&slab,&stash,nil);n!=len(written){t.Fatalf("mask %d got %d of %d",mask,n,len(written))}
+        for i:=range written{written[i]=0}
+        if !reflect.DeepEqual(result,x){t.Fatalf("mask %d mismatch %#v",mask,result)}
+        if result.Rank!=nil{*result.Rank=0}
+        if len(x.Labels)!=0&&result.Labels["k"]!=text{t.Fatal("mutable scalar aliases a string")}
+    }
+    if p:=itemProgram(reflect.TypeOf(struct{
+        Tags []string `frugal:"1,optional,list<string>"`
+        Meta map[string]string `frugal:"2,optional,map<string:string>"`
+    }{})); p!=nil{t.Fatal("unexpected layout")}
+}
+

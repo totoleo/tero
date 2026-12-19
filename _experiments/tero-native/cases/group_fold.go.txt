@@ -1,0 +1,69 @@
+
+// The outer map is still a normal Go range. Collapse the inner list
+// traversal and use one length or write operation for each attribute map.
+func groupMeasure(table map[int32][]map[string]string,pair *stringMapPair) int {
+    n:=6+9*len(table)
+    for _,list:=range table{
+        for _,m:=range list{
+            PROBEMEASURE
+            if len(m)==2{
+                if keys,x,y:=pair.lookup(m);keys!=nil {
+                    n+=22+len(keys.first)+len(x)+len(keys.second)+len(y)
+                    continue
+                }
+            }
+            left:=len(m)
+            n+=6+8*left
+            for k,v:=range m {
+                n+=len(k)+len(v)
+                left--
+                if left==0 {break}
+            }
+        }
+    }
+    return n
+}
+
+func groupWrite(buf []byte,table map[int32][]map[string]string,pair *stringMapPair) (int,error) {
+    if len(buf)<6{return 0,errNoMem}
+    binary.BigEndian.PutUint16(buf,0x080f)
+    binary.BigEndian.PutUint32(buf[2:],uint32(len(table)))
+    pos:=6
+    for key,list:=range table{
+        if len(buf)-pos<4{return pos,errNoMem}
+        binary.BigEndian.PutUint32(buf[pos:],uint32(key))
+        pos+=4
+        start:=pos
+        if len(buf)-pos<5{return start,errNoMem}
+        buf[pos]=13
+        binary.BigEndian.PutUint32(buf[pos+1:],uint32(len(list)))
+        pos+=5
+        for _,m:=range list{
+            PROBEWRITE
+            if len(buf)-pos<6{return start,errNoMem}
+            binary.BigEndian.PutUint16(buf[pos:],0x0b0b)
+            binary.BigEndian.PutUint32(buf[pos+2:],uint32(len(m)))
+            pos+=6
+            if len(m)==2 {
+                if keys,x,y:=pair.lookup(m);keys!=nil{
+                    var err error
+                    pos,err=writeStringEntry(buf,pos,keys.first,x)
+                    if err!=nil{return start,err}
+                    pos,err=writeStringEntry(buf,pos,keys.second,y)
+                    if err!=nil{return start,err}
+                    continue
+                }
+            }
+            left:=len(m)
+            for k,v:=range m{
+                var err error
+                pos,err=writeStringEntry(buf,pos,k,v)
+                if err!=nil{return start,err}
+                left--
+                if left==0{break}
+            }
+        }
+    }
+    return pos,nil
+}
+

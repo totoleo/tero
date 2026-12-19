@@ -1,0 +1,13 @@
+ok  	github.com/cloudwego/frugal/internal/jit/codec	0.041s
+Offline recipe passed four presets, invalid values, rounding ties and 300 randomized configurations.
+Matched 18 measured Go batches for Fleet, Plus5 and Plus20.
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built accepted
+built revised
+start 11027 GroupsWide
+done 11027 GroupsWide 8.8 s
+start 11027 GroupsWideBlock
+done 11027 GroupsWideBlock 10.0 s
+PASS three code identities, completed work and frame multiset checks

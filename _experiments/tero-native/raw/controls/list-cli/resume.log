@@ -1,0 +1,2 @@
+PASS configuration mismatch rejected --list-run
+PASS resume 2 unchanged batches, 1 new batch, wrong plan and completed output rejected

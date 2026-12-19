@@ -1,0 +1,6 @@
+=== RUN   TestReuseRejectedStringRows
+    reuse_rejected_test.go:107: collision: rejected element still holds the old row
+--- FAIL: TestReuseRejectedStringRows (0.01s)
+FAIL
+FAIL	github.com/cloudwego/frugal/internal/jit/codec	0.014s
+FAIL

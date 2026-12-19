@@ -1,0 +1,126 @@
+//go:build gc && linux && (amd64 || arm64) && !race && !msan && !asan && go1.26 && !go1.28
+
+package codec
+
+import (
+	"bytes"
+	"fmt"
+	"maps"
+	"reflect"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+)
+
+type probeMapRow struct {
+	Values map[string]string `frugal:"1,default,map<string:string>"`
+}
+
+func checkReadOnlyMap(t *testing.T, m map[string]string, small bool) {
+	t.Helper()
+	before := maps.Clone(m)
+	v := probeMapRow{m}
+	want := 6
+	for k, s := range m {
+		want += 8 + len(k) + len(s)
+	}
+	got, ok := measureSmallStrings(m)
+	if ok != small || (ok && got != want) {
+		t.Fatalf("length %d, small %v, expected %d and %v", got, ok, want, small)
+	}
+	if small {
+		for cut := 0; cut < want; cut++ {
+			if cut > 180 && cut < want-20 {
+				cut = want - 20
+			}
+			buf := bytes.Repeat([]byte{0xaa}, want+9)
+			pos, err, hit := writeSmallStrings(buf[:cut], m)
+			if !hit || err != errNoMem || pos > cut || !bytes.Equal(buf[cut:], bytes.Repeat([]byte{0xaa}, len(buf)-cut)) {
+				t.Fatalf("bad short write length=%d cut=%d consumed=%d err=%v", want, cut, pos, err)
+			}
+		}
+	}
+	want += 4 // one field header, one STOP
+	if n := EncodedSize(&v); n != want {
+		t.Fatalf("measure=%d want %d", n, want)
+	}
+	buf := make([]byte, want+13)
+	n, err := EncodeObject(buf[:want], nil, &v)
+	if err != nil || n != want {
+		t.Fatalf("write=%d err=%v", n, err)
+	}
+	var out probeMapRow
+	used, err := DecodeObject(buf[:want], &out)
+	if err != nil || used != want || !maps.Equal(out.Values, before) || !reflect.DeepEqual(before, m) {
+		t.Fatalf("input mutated or incorrect round trip, used=%d/%d err=%v", used, want, err)
+	}
+}
+
+func TestTeroReadOnlyGroups(t *testing.T) {
+	checkReadOnlyMap(t, nil, true)
+	// Every occupancy pattern of an eight-slot group.
+	for mask := 0; mask < 256; mask++ {
+		m := make(map[string]string)
+		for j := 0; j < 8; j++ {
+			m[fmt.Sprint(j)] = strings.Repeat(string(rune('a'+j)), j+1)
+		}
+		for j := 0; j < 8; j++ {
+			if (mask>>j)&1 == 0 {
+				delete(m, fmt.Sprint(j))
+			}
+		}
+		checkReadOnlyMap(t, m, true)
+	}
+	m := map[string]string{"": "", "\x00奇": "value"}
+	checkReadOnlyMap(t, m, true)
+	alias := m
+	alias[""] = strings.Repeat("x", 65536)
+	runtime.GC()
+	checkReadOnlyMap(t, m, true)
+	reflect.ValueOf(alias).SetMapIndex(reflect.ValueOf(""), reflect.ValueOf("new"))
+	checkReadOnlyMap(t, m, true)
+	for j := 0; j < 64; j++ {
+		alias[fmt.Sprint(j)] = "more"
+	}
+	checkReadOnlyMap(t, m, false)
+	for j := 0; j < 64; j++ {
+		delete(alias, fmt.Sprint(j))
+	}
+	checkReadOnlyMap(t, m, false)
+	// A map with a large initial hint and two live entries has a directory.
+	hinted := make(map[string]string, 128)
+	hinted["b"] = "V"
+	hinted["c"] = "W"
+	checkReadOnlyMap(t, hinted, false)
+}
+
+func TestTeroParallelReaders(t *testing.T) {
+	m := map[string]string{"hello": "world", "zero": "", "route": "here"}
+	row := probeMapRow{m}
+	size := EncodedSize(&row)
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			buf := make([]byte, size)
+			for j := 0; j < 2000; j++ {
+				n, err := EncodeObject(buf, nil, &row)
+				if n != size || err != nil {
+					t.Errorf("bad write: %d/%d %v", n, size, err)
+					return
+				}
+				if j%500 == 0 {
+					runtime.GC()
+				}
+				var got probeMapRow
+				if n, err := DecodeObject(buf, &got); err != nil || n != size || !maps.Equal(m, got.Values) {
+					t.Error("bad concurrent result")
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+}

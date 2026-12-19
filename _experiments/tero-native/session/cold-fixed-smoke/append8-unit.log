@@ -1,0 +1,4 @@
+=== RUN   TestMapListCursor
+--- PASS: TestMapListCursor (0.00s)
+PASS
+ok  	github.com/cloudwego/frugal/internal/jit/codec	0.010s

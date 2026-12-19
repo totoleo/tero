@@ -1,0 +1,29 @@
+func writeFlatRows(p *encProg,buf []byte,m map[int32][]unsafe.Pointer)(int,error){
+    SETUP
+    pos:=6
+    for k,row:=range m{
+        if len(buf)-pos<4{return pos,errNoMem}
+        binary.BigEndian.PutUint32(buf[pos:],uint32(k))
+        pos+=4
+        start:=pos
+        if len(buf)-pos<5{return start,errNoMem}
+        buf[pos]=byte(defs.T_struct)
+        binary.BigEndian.PutUint32(buf[pos+1:],uint32(len(row)))
+        pos+=5
+        for _,el:=range row{
+            if el==nil{
+                if len(buf)==pos{return start,errNoMem}
+                buf[pos]=0
+                pos++
+                continue
+            }
+            DIRECT
+            // Preserve partial writes and the existing error position on
+            // a short buffer. The original path can return a nested error.
+            n,err:=encodeMapStruct(p,buf[pos:],nil,el)
+            if err!=nil{return start,err}
+            pos+=n
+        }
+    }
+    return pos,nil
+}

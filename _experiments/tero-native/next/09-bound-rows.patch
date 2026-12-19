@@ -1,0 +1,142 @@
+From a2f6cded2f07f7aac0c04175812ac24d574089d3 Mon Sep 17 00:00:00 2001
+From: Dusting Dee <dust1977.dee@gmail.com>
+Date: Fri, 18 Dec 2026 02:08:18 +0000
+Subject: [PATCH] perf(jit): bound row visits and discard oversized inner maps
+
+Reserve a slot for the outer map and visit at most 256 rows even when the old map has more keys. Skip tables with over 64 entries to avoid retaining their full capacity after a large frame.
+---
+ internal/jit/codec/dec_reuse.go       | 12 +++++--
+ internal/jit/codec/dec_reuse_rows.go  | 17 +++++++--
+ internal/jit/codec/reuse_rows_test.go | 51 +++++++++++++++++++++++++++
+ 3 files changed, 75 insertions(+), 5 deletions(-)
+
+diff --git a/internal/jit/codec/dec_reuse.go b/internal/jit/codec/dec_reuse.go
+index 3189070..0ce5a38 100644
+--- a/internal/jit/codec/dec_reuse.go
++++ b/internal/jit/codec/dec_reuse.go
+@@ -820,17 +820,25 @@ func harvestMap(mi *reuseMapInfo, raw unsafe.Pointer, stash *reuseStash, depth i
+ 	switch mi.kind {
+ 	case reuseMapI32Rows:
+ 		m := *(*map[int32][]map[string]string)(unsafe.Pointer(&raw))
+-		if !stash.skipRows && depth+1 < maxHarvestDepth && len(m) <= maxStashSlices {
++		// The map temporarily owns all its rows. Reserve one slot for the
++		// outer map before considering the inner maps, even at saturation.
++		if keepMap {
++			stash.pushMap(mi.rtKey, raw)
++		}
++		if !stash.skipRows && depth+1 < maxHarvestDepth {
++			visits := 0
+ 			for _, row := range m {
+-				if stash.totalSlices >= maxStashSlices {
++				if visits >= maxStashSlices || stash.totalSlices >= maxStashSlices {
+ 					break
+ 				}
++				visits++
+ 				mi.row.harvest(stash, unsafe.Pointer(unsafe.SliceData(row)), len(row), cap(row), depth+1)
+ 			}
+ 		}
+ 		if keepMap {
+ 			clearMap(m)
+ 		}
++		return
+ 	case reuseMapStrListStr:
+ 		m := *(*map[string][]string)(unsafe.Pointer(&raw))
+ 		if stash.totalSlices < maxStashSlices {
+diff --git a/internal/jit/codec/dec_reuse_rows.go b/internal/jit/codec/dec_reuse_rows.go
+index 73bd0d2..4eaa257 100644
+--- a/internal/jit/codec/dec_reuse_rows.go
++++ b/internal/jit/codec/dec_reuse_rows.go
+@@ -23,6 +23,11 @@ import (
+ 	"unsafe"
+ )
+ 
++// Cap newly recovered inner tables by their current entry count. This
++// limits the cost of clearing them after large frames. Go does not expose
++// the capacity of an externally preallocated or manually shrunk map.
++const maxRowMapEntries = 64
++
+ // A []*T field can use either the native loop or a per-child decoder,
+ // depending on the struct pointers in the stash. This affects partial
+ // results and error offsets on malformed input. For such roots keep the
+@@ -101,10 +106,16 @@ func (r *reuseRow) harvest(s *reuseStash, data unsafe.Pointer, n, capacity, dept
+ 		clearSlice(children)
+ 		return
+ 	}
+-	tables := unsafe.Slice((*unsafe.Pointer)(data), n)
++	tables := unsafe.Slice((*map[string]string)(data), n)
+ 	if depth+1 < maxHarvestDepth {
+-		for _, p := range tables {
+-			harvestMap(r.table, p, s, depth+1)
++		for i, m := range tables {
++			if s.totalMaps >= maxStashMaps {
++				break
++			}
++			// A cleared Go map can retain all its old buckets.
++			if len(m) <= maxRowMapEntries {
++				harvestMap(r.table, *(*unsafe.Pointer)(unsafe.Pointer(&tables[i])), s, depth+1)
++			}
+ 		}
+ 	}
+ 	clearSlice(tables)
+diff --git a/internal/jit/codec/reuse_rows_test.go b/internal/jit/codec/reuse_rows_test.go
+index e5a3d93..fc5e91e 100644
+--- a/internal/jit/codec/reuse_rows_test.go
++++ b/internal/jit/codec/reuse_rows_test.go
+@@ -214,3 +214,54 @@ func TestReuseRowsNestedStorage(t *testing.T) {
+ 	require.True(t, inner == unsafe.SliceData(dst.Nested[0][0]))
+ 	require.True(t, *(*unsafe.Pointer)(unsafe.Pointer(&prev)) == *(*unsafe.Pointer)(unsafe.Pointer(&dst.Nested[0][0][0])))
+ }
++
++// The budget counts visits, including empty values. Keep the outer map
++// and recover a bounded subset of its rows at the 256/257 boundary.
++func TestReuseRowsOuterLimit(t *testing.T) {
++	for _, n := range []int{maxStashMaps - 1, maxStashMaps, maxStashMaps + 1, 2*maxStashMaps + 1} {
++		src := rowReuseMaps{Tables: make(map[int32][]map[string]string, n)}
++		for i := 0; i < n; i++ {
++			src.Tables[int32(i)] = []map[string]string{{"a": fmt.Sprint(i), "b": "c"}}
++		}
++		d := NewReusableDecoder()
++		wire := rowWire(t, &src)
++		var dst rowReuseMaps
++		_, err := d.DecodeObject(wire, &dst)
++		require.NoError(t, err)
++		old := dst.Tables
++		rows := make(map[*map[string]string]bool, n)
++		for _, v := range old {
++			rows[unsafe.SliceData(v)] = true
++		}
++		count, err := d.DecodeObject(wire, &dst)
++		require.NoError(t, err)
++		require.Equal(t, len(wire), count)
++		require.Equal(t, src, dst)
++		require.True(t, *(*unsafe.Pointer)(unsafe.Pointer(&old)) == *(*unsafe.Pointer)(unsafe.Pointer(&dst.Tables)))
++		same := 0
++		for _, v := range dst.Tables {
++			if rows[unsafe.SliceData(v)] {
++				same++
++			}
++		}
++		require.Greater(t, same, 0)
++		require.LessOrEqual(t, same, maxStashSlices)
++	}
++}
++
++func TestReuseRowsDropLargeTable(t *testing.T) {
++	large := make(map[string]string, maxRowMapEntries+1)
++	for i := 0; i <= maxRowMapEntries; i++ {
++		large[fmt.Sprint(i)] = "discarded"
++	}
++	dst := rowReuseMaps{Tables: map[int32][]map[string]string{1: {large}}}
++	src := rowReuseMaps{Tables: map[int32][]map[string]string{1: {{"a": "b", "c": "d"}}}}
++	d := NewReusableDecoder()
++	wire := rowWire(t, &src)
++	n, err := d.DecodeObject(wire, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(wire), n)
++	require.Equal(t, src, dst)
++	require.Len(t, large, maxRowMapEntries+1)
++	require.False(t, *(*unsafe.Pointer)(unsafe.Pointer(&large)) == *(*unsafe.Pointer)(unsafe.Pointer(&dst.Tables[1][0])))
++}
+-- 
+2.56.1
+

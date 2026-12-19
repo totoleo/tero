@@ -1,0 +1,122 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS 396 view cases per build
+built release8
+built revised
+built countRows
+built rootHint
+start 921217 Plan10Solo
+start 921217 Plan10Scalar
+start 921217 Plan10Init
+start 921217 Plan10Rpc
+PASS 4 versions and equal timed inputs
+PASS 1 sets of identical incoming streams, capped header search
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS 396 view cases per build
+PASS release8 28672
+PASS rootHint 28672
+PASS release8 32768 successes 16384 rejections
+PASS rootHint 32768 successes 16384 rejections
+built release8
+built revised
+built countRows
+built rootHint
+start 921217 Plan10Solo
+start 921217 Plan10Scalar
+start 921217 Plan10Init
+start 921217 Plan10Rpc
+start 921217 GroupsWideSolo
+start 921217 GroupsWideScalar
+start 921217 GroupsWideInit
+start 921217 GroupsWideRpc
+start 921217 TenFrontSolo
+start 921217 TenFrontScalar
+start 921217 TenFrontInit
+start 921217 TenFrontRpc
+start 921217 GroupsFrontSolo
+start 921217 GroupsFrontScalar
+start 921217 GroupsFrontInit
+start 921217 GroupsFrontRpc
+start 921217 TenWideSolo
+start 921217 TenWideScalar
+start 921217 TenWideInit
+start 921217 TenWideRpc
+start 921217 OneI32WideSolo
+start 921217 OneI32WideScalar
+start 921217 OneI32WideInit
+start 921217 OneI32WideRpc
+start 943409 Plan10Solo
+start 943409 OneI32WideRpc
+start 943409 OneI32WideInit
+start 943409 OneI32WideScalar
+start 943409 OneI32WideSolo
+start 943409 TenWideRpc
+start 943409 TenWideInit
+start 943409 TenWideScalar
+start 943409 TenWideSolo
+start 943409 GroupsFrontRpc
+start 943409 GroupsFrontInit
+start 943409 GroupsFrontScalar
+start 943409 GroupsFrontSolo
+start 943409 TenFrontRpc
+start 943409 TenFrontInit
+start 943409 TenFrontScalar
+start 943409 TenFrontSolo
+start 943409 GroupsWideRpc
+start 943409 GroupsWideInit
+start 943409 GroupsWideScalar
+start 943409 GroupsWideSolo
+start 943409 Plan10Rpc
+start 943409 Plan10Init
+start 943409 Plan10Scalar
+start 965983 Plan10Init
+start 965983 Plan10Rpc
+start 965983 GroupsWideSolo
+start 965983 GroupsWideScalar
+start 965983 GroupsWideInit
+start 965983 GroupsWideRpc
+start 965983 TenFrontSolo
+start 965983 TenFrontScalar
+start 965983 TenFrontInit
+start 965983 TenFrontRpc
+start 965983 GroupsFrontSolo
+start 965983 GroupsFrontScalar
+start 965983 GroupsFrontInit
+start 965983 GroupsFrontRpc
+start 965983 TenWideSolo
+start 965983 TenWideScalar
+start 965983 TenWideInit
+start 965983 TenWideRpc
+start 965983 OneI32WideSolo
+start 965983 OneI32WideScalar
+start 965983 OneI32WideInit
+start 965983 OneI32WideRpc
+start 965983 Plan10Solo
+start 965983 Plan10Scalar
+start 988003 Plan10Init
+start 988003 Plan10Scalar
+start 988003 Plan10Solo
+start 988003 OneI32WideRpc
+start 988003 OneI32WideInit
+start 988003 OneI32WideScalar
+start 988003 OneI32WideSolo
+start 988003 TenWideRpc
+start 988003 TenWideInit
+start 988003 TenWideScalar
+start 988003 TenWideSolo
+start 988003 GroupsFrontRpc
+start 988003 GroupsFrontInit
+start 988003 GroupsFrontScalar
+start 988003 GroupsFrontSolo
+start 988003 TenFrontRpc
+start 988003 TenFrontInit
+start 988003 TenFrontScalar
+start 988003 TenFrontSolo
+start 988003 GroupsWideRpc
+start 988003 GroupsWideInit
+start 988003 GroupsWideScalar
+start 988003 GroupsWideSolo
+start 988003 Plan10Rpc
+PASS 4 versions and equal timed inputs
+PASS 24 sets of identical incoming streams, capped header search

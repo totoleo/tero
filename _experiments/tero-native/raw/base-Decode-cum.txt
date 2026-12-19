@@ -1,0 +1,49 @@
+File: base.test
+Build ID: fcd2d29e7f81c88b72e826a2aebf143e9f602b64
+Type: cpu
+Time: 2026-12-17 23:26:36 UTC
+Duration: 7.35s, Total samples = 7.25s (98.63%)
+Showing nodes accounting for 2.38s, 32.83% of 7.25s total
+Dropped 158 nodes (cum <= 0.04s)
+Showing top 40 nodes out of 156
+      flat  flat%   sum%        cum   cum%
+         0     0%     0%      5.81s 80.14%  command-line-arguments.TestSyntheticLab
+         0     0%     0%      5.81s 80.14%  testing.tRunner
+         0     0%     0%      4.90s 67.59%  github.com/cloudwego/frugal.DecodeObject
+         0     0%     0%      4.90s 67.59%  github.com/cloudwego/frugal.jitDecodeObject (inline)
+         0     0%     0%      4.90s 67.59%  github.com/cloudwego/frugal/internal/jit/codec.DecodeObject
+     0.29s  4.00%  4.00%      4.90s 67.59%  github.com/cloudwego/frugal/internal/jit/codec.runDecodeVM
+         0     0%  4.00%      4.87s 67.17%  command-line-arguments.labMeasure
+     0.01s  0.14%  4.14%      4.85s 66.90%  command-line-arguments.(*simWorker).do
+         0     0%  4.14%      4.85s 66.90%  command-line-arguments.(*simWorker).pass (inline)
+         0     0%  4.14%      4.83s 66.62%  command-line-arguments.labMeasure.func1 (inline)
+     0.12s  1.66%  5.79%      3.22s 44.41%  github.com/cloudwego/frugal/internal/jit/codec.decodeMap
+     0.04s  0.55%  6.34%      2.87s 39.59%  runtime.mallocgc
+         0     0%  6.34%      2.28s 31.45%  runtime.systemstack
+     0.07s  0.97%  7.31%      2.20s 30.34%  runtime.mapassign_faststr
+     0.02s  0.28%  7.59%      1.69s 23.31%  runtime.newarray
+     0.01s  0.14%  7.72%      1.45s 20.00%  internal/runtime/maps.(*Map).growToSmall
+     0.10s  1.38%  9.10%      1.45s 20.00%  runtime.scanSpan
+     0.01s  0.14%  9.24%      1.44s 19.86%  internal/runtime/maps.newGroups (inline)
+         0     0%  9.24%      1.43s 19.72%  internal/runtime/maps.newarray
+     0.18s  2.48% 11.72%      1.41s 19.45%  runtime.mallocgcSmallScanNoHeader
+     0.77s 10.62% 22.34%         1s 13.79%  runtime.tryDeferToSpanScan
+     0.02s  0.28% 22.62%      0.94s 12.97%  runtime.deductAssistCredit
+         0     0% 22.62%      0.92s 12.69%  runtime.gcAssistAlloc
+         0     0% 22.62%      0.92s 12.69%  runtime.gcAssistAlloc.func2
+     0.01s  0.14% 22.76%      0.92s 12.69%  runtime.gcAssistAlloc1
+     0.01s  0.14% 22.90%      0.90s 12.41%  runtime.gcDrainN
+         0     0% 22.90%      0.89s 12.28%  runtime.(*mcache).nextFree
+     0.01s  0.14% 23.03%      0.88s 12.14%  runtime.(*mcache).refill
+     0.02s  0.28% 23.31%      0.77s 10.62%  runtime.(*mcentral).cacheSpan
+         0     0% 23.31%      0.75s 10.34%  command-line-arguments.(*simTrace).validate
+     0.01s  0.14% 23.45%      0.75s 10.34%  command-line-arguments.simCheckFrame
+         0     0% 23.45%      0.74s 10.21%  runtime.gcBgMarkWorker
+         0     0% 23.45%      0.73s 10.07%  runtime.gcBgMarkWorker.func2
+         0     0% 23.45%      0.73s 10.07%  runtime.gcDrain
+         0     0% 23.45%      0.70s  9.66%  runtime.gcDrainMarkWorkerFractional (inline)
+         0     0% 23.45%      0.65s  8.97%  runtime.makeslice
+     0.64s  8.83% 32.28%      0.64s  8.83%  runtime._ExternalCode
+         0     0% 32.28%      0.64s  8.83%  runtime._System
+     0.01s  0.14% 32.41%      0.56s  7.72%  github.com/cloudwego/frugal/internal/jit/codec.reuseOrMakeMap[go.shape.string,go.shape.string]
+     0.03s  0.41% 32.83%      0.56s  7.72%  runtime.makemap_small

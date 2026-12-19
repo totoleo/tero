@@ -1,0 +1,37 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestAPIContract_AppendObjectApacheRead
+--- PASS: TestAPIContract_AppendObjectApacheRead (0.00s)
+=== RUN   TestAPIContract_ApacheFramesAndCopyLifetime
+--- PASS: TestAPIContract_ApacheFramesAndCopyLifetime (0.00s)
+=== RUN   TestAPIContract_ReusableRecoveryAfterTruncation
+--- PASS: TestAPIContract_ReusableRecoveryAfterTruncation (0.00s)
+=== RUN   TestSyntheticOutputBuffers
+--- PASS: TestSyntheticOutputBuffers (0.28s)
+=== RUN   TestSyntheticSchedule
+--- PASS: TestSyntheticSchedule (0.21s)
+=== RUN   TestSyntheticCompatibility
+=== RUN   TestSyntheticCompatibility/Fleet
+=== RUN   TestSyntheticCompatibility/Evolved
+=== RUN   TestSyntheticCompatibility/Nested
+=== RUN   TestSyntheticCompatibility/Churn
+--- PASS: TestSyntheticCompatibility (0.35s)
+    --- PASS: TestSyntheticCompatibility/Fleet (0.04s)
+    --- PASS: TestSyntheticCompatibility/Evolved (0.04s)
+    --- PASS: TestSyntheticCompatibility/Nested (0.13s)
+    --- PASS: TestSyntheticCompatibility/Churn (0.15s)
+=== RUN   TestSyntheticWeights
+--- PASS: TestSyntheticWeights (0.00s)
+=== RUN   TestSyntheticSpread
+--- PASS: TestSyntheticSpread (0.35s)
+=== RUN   TestSyntheticGeometry
+--- PASS: TestSyntheticGeometry (0.64s)
+=== RUN   TestSyntheticRPC
+--- PASS: TestSyntheticRPC (0.02s)
+=== RUN   TestSyntheticLab
+    simlab_linux_test.go:177: controlled by run.py
+--- SKIP: TestSyntheticLab (0.00s)
+=== RUN   TestSyntheticRPCLab
+    rpclab_linux_test.go:57: controlled by run.py
+--- SKIP: TestSyntheticRPCLab (0.00s)
+PASS

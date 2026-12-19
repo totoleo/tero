@@ -1,0 +1,26 @@
+{
+  "release8": {
+    "snapshot": "release8",
+    "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772",
+    "harness": "2a4b3edcde437b829e83d3c023898521563dc591ae5d57bbc4163574fed8c2d4",
+    "source_sha256": "fa71ee533be274c4697568db5a6dd47fa9b693e7c91f0496cc1b0356d611ca7d"
+  },
+  "countRows": {
+    "snapshot": "countRows",
+    "library": "c6302d37a959f6a700513867110e1aad7e32db7678a4a49f0c98df7d7bb14b75",
+    "harness": "2a4b3edcde437b829e83d3c023898521563dc591ae5d57bbc4163574fed8c2d4",
+    "source_sha256": "bdc7e3025efb02317921803cf87d9da1925b20283cb2dab68f058791a4f7a7a7"
+  },
+  "append8": {
+    "snapshot": "release8",
+    "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772",
+    "harness": "1144a2ecbadb3b6308b29c1d7d7efc1f54fdb0fae4b2c6d3eabc51a9a44de891",
+    "source_sha256": "9408f1ee1852b45b38d9a21c92a73f666d93f187108cc0d179e8144639c08ee8"
+  },
+  "appendCount": {
+    "snapshot": "countRows",
+    "library": "c6302d37a959f6a700513867110e1aad7e32db7678a4a49f0c98df7d7bb14b75",
+    "harness": "1144a2ecbadb3b6308b29c1d7d7efc1f54fdb0fae4b2c6d3eabc51a9a44de891",
+    "source_sha256": "3a51f4d964253cea73275eb84b0aed08d1f8bdf731a007ea682a06b1ba502f13"
+  }
+}

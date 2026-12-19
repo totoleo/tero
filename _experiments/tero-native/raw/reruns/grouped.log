@@ -1,0 +1,15 @@
+verified pr6 8d0650cd7cb4b5e109383feb742a48b33e8b64cd137825649e26c8994bc161cb
+built pr6
+verified native bc13fb4fb13f3c7bb8db07920bc7cf6bc4b70eb72aef7c5c360fb5e6a89ac64e
+built native
+verified finalprobe f1d633359624e43562d06dcbc3bece021c0668e933c6996dc3fa762d7345b9fe
+built finalprobe
+verified foldprobe bc13fb4fb13f3c7bb8db07920bc7cf6bc4b70eb72aef7c5c360fb5e6a89ac64e
+built foldprobe
+start 65537 Groups pr6 native finalprobe foldprobe
+done 65537 Groups 5.7 s
+Checked 1 batches, 12 comparisons.
+Groups Encode pr6 -> foldprobe wall 9.165 2 / 2
+Groups EditWrite pr6 -> foldprobe wall 5.879 2 / 2
+Verified inputs for 1 batches.
+Smoke run only. Do not use these timings to claim a speedup.

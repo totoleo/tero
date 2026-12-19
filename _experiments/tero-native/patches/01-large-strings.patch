@@ -1,0 +1,115 @@
+From 8097426e6908fe5522035519a4760f7edffc71dd Mon Sep 17 00:00:00 2001
+From: Dusting Dee <dust1977.dee@gmail.com>
+Date: Thu, 17 Dec 2026 23:42:40 +0000
+Subject: [PATCH] fix(jit): isolate large optional strings from shared header
+ slabs
+
+A retained pointer to a short string can keep all other slots alive, even when populated by subsequent calls. Give large owning *string values independent headers and preserve the reusable decoder path.
+---
+ internal/jit/codec/dec_runtime.go      |  6 ++-
+ internal/jit/codec/string_slot_test.go | 74 ++++++++++++++++++++++++++
+ 2 files changed, 78 insertions(+), 2 deletions(-)
+ create mode 100644 internal/jit/codec/string_slot_test.go
+
+diff --git a/internal/jit/codec/dec_runtime.go b/internal/jit/codec/dec_runtime.go
+index ab98399..e9fd9a3 100644
+--- a/internal/jit/codec/dec_runtime.go
++++ b/internal/jit/codec/dec_runtime.go
+@@ -842,10 +842,12 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
+ 				case 1:
+ 					*(*[]byte)(dst) = cp
+ 				case 2:
+-					slot := (*string)(slab.allocStrSlot())
++					// A pointer into strBuf keeps every slot alive, including
++					// slots filled by later decodes. Keep large payloads out
++					// of that shared array in the owning decoder.
++					slot := new(string)
+ 					*slot = unsafe.String(unsafe.SliceData(cp), n)
+ 					*(*unsafe.Pointer)(dst) = unsafe.Pointer(slot)
+-					syncStrSlabCtx(ctx, slab)
+ 				}
+ 			}
+ 			ctx.IC += 4 + int64(n)
+diff --git a/internal/jit/codec/string_slot_test.go b/internal/jit/codec/string_slot_test.go
+new file mode 100644
+index 0000000..4910a58
+--- /dev/null
++++ b/internal/jit/codec/string_slot_test.go
+@@ -0,0 +1,74 @@
++//go:build (arm64 || amd64) && !race
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"reflect"
++	"runtime"
++	"strings"
++	"testing"
++	"unsafe"
++
++	"github.com/cloudwego/frugal/internal/opts"
++	"github.com/stretchr/testify/require"
++)
++
++type pointerText struct {
++	First  *string `frugal:"1,optional,string"`
++	Second *string `frugal:"2,optional,string"`
++	Last   *string `frugal:"3,optional,string"`
++}
++
++func TestLargeStringSlotOwnership(t *testing.T) {
++	typ := reflect.TypeOf(pointerText{})
++	prog, err := resolveDecoder(rtypeKey(typ), typ, opts.GetDefaultOptions())
++	require.NoError(t, err)
++	for _, n := range []int{defaultSlabSize / 2, defaultSlabSize/2 + 1, 64 << 10} {
++		first, second, last := "head", strings.Repeat("x", n), "tail"
++		input := pointerText{&first, &second, &last}
++		wire, err := AppendObject(nil, &input)
++		require.NoError(t, err)
++		// Start from a known header array so the retention check doesn't
++		// depend on sync.Pool reuse or GC scheduling.
++		slab := noscanSlab{buf: make([]byte, defaultSlabSize), strBuf: make([]string, defaultStrSlabLen)}
++		var got pointerText
++		used, err := runDecode(prog, wire, unsafe.Pointer(&got), &slab, &decCtxBuf{}, 0, nil)
++		require.NoError(t, err)
++		require.Equal(t, len(wire), used)
++		for i := range wire {
++			wire[i] = 0
++		}
++		runtime.GC()
++		require.Equal(t, input, got)
++		require.Same(t, &slab.strBuf[0], got.First)
++		if n > defaultSlabSize/2 {
++			require.Equal(t, 2, slab.strPos)
++			require.Same(t, &slab.strBuf[1], got.Last)
++			for i := range slab.strBuf {
++				require.NotSame(t, &slab.strBuf[i], got.Second)
++			}
++		} else {
++			require.Equal(t, 3, slab.strPos)
++			require.Same(t, &slab.strBuf[1], got.Second)
++		}
++		*got.Second = "changed"
++		require.Equal(t, first, *got.First)
++		require.Equal(t, last, *got.Last)
++	}
++}
+-- 
+2.56.1
+

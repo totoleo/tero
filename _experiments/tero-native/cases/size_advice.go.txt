@@ -1,0 +1,36 @@
+// One numeric estimate per size class. Never retain a message, a payload
+// or an address. A miss always uses the ordinary exact measurement.
+type sizeAdvice struct {
+    offset uintptr
+    column reflect.Type
+    bytes [16]atomic.Uint32
+}
+
+func newSizeAdvice(vt reflect.Type) *sizeAdvice {
+    if vt.Kind()!=reflect.Struct{return nil}
+    for i:=0;i<vt.NumField();i++{
+        f:=vt.Field(i)
+        if f.Anonymous || f.PkgPath!="" {continue}
+        if _,ok:=f.Tag.Lookup("frugal");!ok{
+            if _,ok:=f.Tag.Lookup("thrift");!ok{continue}
+        }
+        switch f.Type.Kind(){
+        case reflect.Map,reflect.Slice:
+            return &sizeAdvice{offset:f.Offset,column:f.Type}
+        }
+    }
+    return nil
+}
+
+func (a *sizeAdvice) slot(src unsafe.Pointer) *atomic.Uint32{
+    p:=unsafe.Add(src,a.offset)
+    n:=0
+    if a.column.Kind()==reflect.Slice {
+        n=(*sliceHeader)(p).len
+    }else{
+        n=reflect.NewAt(a.column,p).Elem().Len()
+    }
+    i:=bits.Len(uint(n))
+    if i>=len(a.bytes){i=len(a.bytes)-1}
+    return &a.bytes[i]
+}

@@ -1,0 +1,828 @@
+diff --git a/internal/jit/codec/dec_reuse.go b/internal/jit/codec/dec_reuse.go
+index df8b998..d39d7d9 100644
+--- a/internal/jit/codec/dec_reuse.go
++++ b/internal/jit/codec/dec_reuse.go
+@@ -48,7 +48,6 @@ type mapBucket struct {
+ 
+ type sliceItem struct {
+ 	data unsafe.Pointer
+-	end  uintptr
+ 	cap  int
+ }
+ 
+@@ -68,17 +67,20 @@ type seenEntry struct {
+ }
+ 
+ type reuseStash struct {
+-	maps         []mapBucket
+-	slices       []sliceBucket
+-	structs      []structBucket
+-	totalMaps    int
+-	totalSlices  int
+-	totalStructs int
+-	gen          uint32
+-	mapIterBusy  bool
+-	tmpPtr       unsafe.Pointer
+-	mapIter      reflect.MapIter
+-	seen         [seenTableSize]seenEntry
++	trackStructRanges bool
++	bits              [64]uint64
++	ranges            []reuseRange
++	maps              []mapBucket
++	slices            []sliceBucket
++	structs           []structBucket
++	totalMaps         int
++	totalSlices       int
++	totalStructs      int
++	gen               uint32
++	mapIterBusy       bool
++	tmpPtr            unsafe.Pointer
++	mapIter           reflect.MapIter
++	seen              [seenTableSize]seenEntry
+ }
+ 
+ func (s *reuseStash) nextGen() {
+@@ -159,38 +161,63 @@ func sliceByteEnd(data unsafe.Pointer, c int, elemSize uintptr) (uintptr, bool)
+ 	return start + span, true
+ }
+ 
+-func (s *reuseStash) overlapsSlice(data unsafe.Pointer, c int, elemSize uintptr) bool {
+-	if s.totalSlices == 0 {
+-		return false
+-	}
+-	end, ok := sliceByteEnd(data, c, elemSize)
++// Half-open byte range. Only compare these addresses during harvesting.
++// The root and typed buckets keep the reusable allocations alive.
++type reuseRange struct{ lo, hi uintptr }
++
++// reserve rejects storage already claimed for another result. In particular,
++// the start of an embedded field or a list element can differ from the start
++// of its containing allocation, so markSeen alone cannot detect the overlap.
++func (s *reuseStash) reserve(data unsafe.Pointer, n int, width uintptr) bool {
++	end, ok := sliceByteEnd(data, n, width)
+ 	if !ok {
+-		return true
++		return false
+ 	}
+ 	start := uintptr(data)
+-	for i := range s.slices {
+-		items := s.slices[i].items
+-		for j := range items {
+-			it := items[j]
+-			if uintptr(it.data) < end && start < it.end {
+-				return true
++	if s.markBlocks(start, end) {
++		for _, other := range s.ranges {
++			if start < other.hi && other.lo < end {
++				return false
+ 			}
+ 		}
+ 	}
+-	return false
++	s.ranges = append(s.ranges, reuseRange{start, end})
++	return true
+ }
+ 
+-func (s *reuseStash) pushSlice(elemRT uintptr, data unsafe.Pointer, c int, elemSize uintptr) {
+-	if s.totalSlices >= maxStashSlices || c <= 0 || data == nil {
+-		return
++// markBlocks sets one bit per touched eight-byte block. Each 512-byte
++// region maps to one word. Mixing higher address bits reduces collisions
++// between aligned allocations. Collisions, including those introduced by
++// rejected candidates, only cause an exact range check.
++func (s *reuseStash) markBlocks(start, end uintptr) bool {
++	first, last := start>>3, (end-1)>>3
++	conflict := false
++	// Bound the work for very large backing arrays.
++	if last-first >= 64*uintptr(len(s.bits)) {
++		for i := range s.bits {
++			s.bits[i] = ^uint64(0)
++		}
++		return true
+ 	}
+-	end, ok := sliceByteEnd(data, c, elemSize)
+-	if !ok {
+-		return
++	for first <= last {
++		i := ((first >> 6) ^ (first >> 14)) & (uintptr(len(s.bits)) - 1)
++		mask := ^uint64(0) << (first & 63)
++		if first>>6 == last>>6 {
++			mask &= ^uint64(0) >> (63 - (last & 63))
++		}
++		if s.bits[i]&mask != 0 {
++			conflict = true
++		}
++		s.bits[i] |= mask
++		first = (first | 63) + 1
+ 	}
++	return conflict
++}
++
++func (s *reuseStash) pushSlice(elemRT uintptr, data unsafe.Pointer, c int) {
+ 	for i := range s.slices {
+ 		if s.slices[i].elemRT == elemRT {
+-			s.slices[i].items = append(s.slices[i].items, sliceItem{data: data, end: end, cap: c})
++			s.slices[i].items = append(s.slices[i].items, sliceItem{data: data, cap: c})
+ 			s.totalSlices++
+ 			return
+ 		}
+@@ -198,7 +225,7 @@ func (s *reuseStash) pushSlice(elemRT uintptr, data unsafe.Pointer, c int, elemS
+ 	if len(s.slices) >= maxStashBuckets {
+ 		return
+ 	}
+-	s.slices = append(s.slices, sliceBucket{elemRT: elemRT, items: []sliceItem{{data: data, end: end, cap: c}}})
++	s.slices = append(s.slices, sliceBucket{elemRT: elemRT, items: []sliceItem{{data: data, cap: c}}})
+ 	s.totalSlices++
+ }
+ 
+@@ -278,6 +305,10 @@ func (s *reuseStash) hasStruct(rt uintptr) bool {
+ }
+ 
+ func (s *reuseStash) wipe() {
++	if len(s.ranges) > 0 {
++		s.ranges = s.ranges[:0]
++		s.bits = [64]uint64{}
++	}
+ 	if s.totalMaps > 0 {
+ 		for i := range s.maps {
+ 			raws := s.maps[i].raws
+@@ -314,6 +345,7 @@ func (s *reuseStash) wipe() {
+ 
+ func (s *reuseStash) reset() {
+ 	s.wipe()
++	s.ranges = nil
+ 	s.maps = nil
+ 	s.slices = nil
+ 	s.structs = nil
+@@ -400,12 +432,13 @@ type reuseField struct {
+ }
+ 
+ type reusePlan struct {
+-	vt            reflect.Type
+-	rtKey         uintptr
+-	size          uintptr
+-	hasContainers bool
+-	isNoscan      bool
+-	fields        []reuseField
++	trackStructRanges bool
++	vt                reflect.Type
++	rtKey             uintptr
++	size              uintptr
++	hasContainers     bool
++	isNoscan          bool
++	fields            []reuseField
+ }
+ 
+ var (
+@@ -413,6 +446,35 @@ var (
+ 	reusePlanMap = make(map[reflect.Type]*reusePlan)
+ )
+ 
++// A struct pointer can refer to the interior of an inline aggregate
++// or to an element of a struct slice. Include untagged and unexported
++// fields, since the decoder clears the whole struct. For pointer-only
++// relationships markSeen is sufficient. Slices always use capacity checks.
++func needsStructRanges(t reflect.Type, seen map[reflect.Type]bool) bool {
++	if seen[t] {
++		return false
++	}
++	seen[t] = true
++	switch t.Kind() {
++	case reflect.Array:
++		return true
++	case reflect.Struct:
++		for i := 0; i < t.NumField(); i++ {
++			f := t.Field(i).Type
++			if f.Kind() == reflect.Struct || needsStructRanges(f, seen) {
++				return true
++			}
++		}
++	case reflect.Map:
++		return needsStructRanges(t.Key(), seen) || needsStructRanges(t.Elem(), seen)
++	case reflect.Slice:
++		return t.Elem().Kind() == reflect.Struct || needsStructRanges(t.Elem(), seen)
++	case reflect.Pointer:
++		return needsStructRanges(t.Elem(), seen)
++	}
++	return false
++}
++
+ func getReusePlan(prog *decProg) *reusePlan {
+ 	if p := prog.reusePlan.Load(); p != nil {
+ 		return p
+@@ -568,10 +630,11 @@ func buildReusePlanLocked(vt reflect.Type) *reusePlan {
+ 		return p
+ 	}
+ 	plan := &reusePlan{
+-		vt:       vt,
+-		rtKey:    rtypeKey(vt),
+-		size:     vt.Size(),
+-		isNoscan: isNoscanType(vt),
++		vt:                vt,
++		rtKey:             rtypeKey(vt),
++		trackStructRanges: needsStructRanges(vt, make(map[reflect.Type]bool)),
++		size:              vt.Size(),
++		isNoscan:          isNoscanType(vt),
+ 	}
+ 	// Register before recursing to handle cyclic/self-referential structs safely.
+ 	reusePlanMap[vt] = plan
+@@ -665,11 +728,11 @@ func clearAndPushStrSlice(v []string, stash *reuseStash) {
+ 		return
+ 	}
+ 	data := unsafe.Pointer(unsafe.SliceData(v))
+-	if data == nil || !stash.markSeen(data) || stash.overlapsSlice(data, c, unsafe.Sizeof("")) {
++	if data == nil || !stash.markSeen(data) || !stash.reserve(data, c, unsafe.Sizeof("")) {
+ 		return
+ 	}
+ 	clearSlice(v)
+-	stash.pushSlice(stringElemKey, data, c, unsafe.Sizeof(""))
++	stash.pushSlice(stringElemKey, data, c)
+ }
+ 
+ //go:noinline
+@@ -891,7 +954,7 @@ func zeroStruct(plan *reusePlan, ptr unsafe.Pointer) {
+ }
+ 
+ func harvestPtrStruct(plan *reusePlan, ptr unsafe.Pointer, stash *reuseStash, depth int) {
+-	if ptr == nil || !stash.markSeen(ptr) {
++	if ptr == nil || !stash.markSeen(ptr) || (stash.trackStructRanges && !stash.reserve(ptr, 1, plan.size)) {
+ 		return
+ 	}
+ 	if depth < maxHarvestDepth && plan.hasContainers {
+@@ -918,7 +981,13 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
+ 			if hdr.cap <= 0 || hdr.data == nil || !stash.markSeen(hdr.data) {
+ 				continue
+ 			}
+-			keepSlice := stash.totalSlices < maxStashSlices && !stash.overlapsSlice(hdr.data, hdr.cap, f.elemSize)
++			keepSlice := stash.totalSlices < maxStashSlices && stash.reserve(hdr.data, hdr.cap, f.elemSize)
++			// Reserve the full capacity before descending. A nested slice
++			// can start inside this range, even past the parent's length.
++			// Nothing is popped until the entire harvest is complete.
++			if keepSlice {
++				stash.pushSlice(f.elemKey, hdr.data, hdr.cap)
++			}
+ 			switch f.sliceKind {
+ 			case reuseSliceNoscan:
+ 				// Noscan elements contain 0 GC pointers and ExitAllocSlice overwrites [0:cnt].
+@@ -988,9 +1057,6 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
+ 					}
+ 				}
+ 			}
+-			if keepSlice {
+-				stash.pushSlice(f.elemKey, hdr.data, hdr.cap, f.elemSize)
+-			}
+ 		case reuseFieldPtrStruct:
+ 			subPtr := *(*unsafe.Pointer)(fieldPtr)
+ 			if subPtr != nil {
+@@ -1006,7 +1072,10 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
+ 
+ func harvestAndZeroRoot(plan *reusePlan, root unsafe.Pointer, stash *reuseStash) {
+ 	stash.markSeen(root)
+-	harvestFields(plan, root, stash, 0)
++	stash.trackStructRanges = plan.trackStructRanges
++	if !stash.trackStructRanges || stash.reserve(root, 1, plan.size) {
++		harvestFields(plan, root, stash, 0)
++	}
+ 	zeroStruct(plan, root)
+ }
+ 
+diff --git a/internal/jit/codec/dec_runtime.go b/internal/jit/codec/dec_runtime.go
+index ab98399..ea3623a 100644
+--- a/internal/jit/codec/dec_runtime.go
++++ b/internal/jit/codec/dec_runtime.go
+@@ -842,10 +842,12 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
+ 				case 1:
+ 					*(*[]byte)(dst) = cp
+ 				case 2:
+-					slot := (*string)(slab.allocStrSlot())
++					// A pointer into strBuf keeps every slot alive, including
++					// slots filled by later decodes. Keep large payloads out
++					// of that shared array in the owning decoder.
++					slot := new(string)
+ 					*slot = unsafe.String(unsafe.SliceData(cp), n)
+ 					*(*unsafe.Pointer)(dst) = unsafe.Pointer(slot)
+-					syncStrSlabCtx(ctx, slab)
+ 				}
+ 			}
+ 			ctx.IC += 4 + int64(n)
+@@ -986,14 +988,17 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
+ 					sh.len = cnt
+ 					sh.cap = capN
+ 					// A miss leaves the cursor and dst untouched for dStr.
+-					if slab.reusable && cnt >= 16 {
+-						values := unsafe.Slice((*string)(elemBase), cnt)
+-						if used := copyStringRun(buf[ctx.IC:], values, slab); used != 0 {
+-							ctx.IC += int64(used)
+-							ctx.SlabPos = int64(slab.pos)
+-							top.Counter = 0
+-							decodedInGo = true
+-						}
++					var used int
++					if cnt == 3 {
++						used = tryStringTriple(buf[ctx.IC:], unsafe.Slice((*string)(elemBase), cnt), slab)
++					} else if slab.reusable && cnt >= 16 {
++						used = copyStringRun(buf[ctx.IC:], unsafe.Slice((*string)(elemBase), cnt), slab)
++					}
++					if used != 0 {
++						ctx.IC += int64(used)
++						ctx.SlabPos = int64(slab.pos)
++						top.Counter = 0
++						decodedInGo = true
+ 					}
+ 				case sliceAllocBinary:
+ 					var capN int
+@@ -1112,6 +1117,15 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
+ 		case vm.ExitDecodeMap:
+ 			md := prog.maps[ctx.Arg0]
+ 			dst := unsafe.Add(objs[ctx.ObjIdx], uintptr(ctx.ObjOff))
++			if md.fast == mapFastStrStr {
++				if m, n := tryStringMapPair(buf[ctx.IC:], slab, stash, md.rtKey); n != 0 {
++					*(*map[string]string)(dst) = m
++					ctx.IC += int64(n)
++					ctx.SlabPos = int64(slab.pos)
++					pc = prog.entryPC + uintptr(ctx.ResumeOff)
++					continue
++				}
++			}
+ 			raw, newIC, err := decodeMap(md, buf, int(ctx.IC), slab, cur, depth, stash)
+ 			if err != nil {
+ 				if heapObjs != nil {
+@@ -1208,6 +1222,86 @@ func decodeErrFromCtx(prog *decProg, ctx *vm.DecodeCtx) error {
+ 
+ // --- SwissMap-Native Map Decoding (zero go:linkname) ---
+ 
++// shortStringEnds validates three length-prefixed strings without changing
++// the destination or allocation cursor. Offsets exclude all length words.
++// The caller reserves room for the exact number of words in the run and
++// bounds payloads by half a slab. This also rejects negative wire lengths.
++func shortStringEnds(src []byte, limit int) (int, int, int) {
++	a := int(binary.BigEndian.Uint32(src))
++	if a == 0 || a > limit {
++		return 0, 0, 0
++	}
++	b := a + int(binary.BigEndian.Uint32(src[4+a:]))
++	if b == a || b > limit {
++		return 0, 0, 0
++	}
++	c := b + int(binary.BigEndian.Uint32(src[8+b:]))
++	if c == b || c > limit {
++		return 0, 0, 0
++	}
++	return a, b, c
++}
++
++// Finish a three-string list in the allocation exit, without adding the
++// backing array to the VM roots or queuing a pointer write per string.
++func tryStringTriple(src []byte, dst []string, s *noscanSlab) int {
++	const words = 3 * 4
++	if len(src) < words {
++		return 0
++	}
++	limit := len(src) - words
++	if limit > defaultSlabSize/2 {
++		limit = defaultSlabSize / 2
++	}
++	a, b, c := shortStringEnds(src, limit)
++	if c == 0 || c > len(s.buf)-s.pos {
++		return 0
++	}
++	out := s.buf[s.pos : s.pos+c]
++	s.pos += c
++	copy(out[:a], src[4:4+a])
++	copy(out[a:b], src[8+a:8+b])
++	copy(out[b:], src[12+b:12+c])
++	text := unsafe.String(unsafe.SliceData(out), c)
++	dst[0], dst[1], dst[2] = text[:a], text[a:b], text[b:]
++	return words + c
++}
++
++// Check both entries before consuming any slab space or popping a map.
++// Leave every miss to decodeMap for the original error and partial result.
++func tryStringMapPair(src []byte, s *noscanSlab, stash *reuseStash, key uintptr) (map[string]string, int) {
++	const header = 6
++	const overhead = header + 4*4
++	if len(src) < overhead || src[0] != byte(defs.T_string) || src[1] != byte(defs.T_string) || binary.BigEndian.Uint32(src[2:]) != 2 {
++		return nil, 0
++	}
++	payload := src[header:]
++	limit := len(src) - overhead
++	if limit > defaultSlabSize/2 {
++		limit = defaultSlabSize / 2
++	}
++	a, b, c := shortStringEnds(payload, limit)
++	if c == 0 {
++		return nil, 0
++	}
++	n := c + int(binary.BigEndian.Uint32(payload[12+c:]))
++	if n == c || n > limit || n > len(s.buf)-s.pos {
++		return nil, 0
++	}
++	out := s.buf[s.pos : s.pos+n]
++	s.pos += n
++	copy(out[:a], payload[4:4+a])
++	copy(out[a:b], payload[8+a:8+b])
++	copy(out[b:c], payload[12+b:12+c])
++	copy(out[c:], payload[16+c:16+n])
++	text := unsafe.String(unsafe.SliceData(out), n)
++	m := reuseOrMakeMap[string, string](stash, key, 2)
++	// Insert in wire order so the last value wins for duplicate keys.
++	m[text[:a]] = text[a:b]
++	m[text[b:c]] = text[c:]
++	return m, overhead + n
++}
++
+ // Decode adjacent key/value strings together when both fit in the
+ // current slab. Leave a miss to readStr for large values and exact errors.
+ func tryStringEntry(src []byte, s *noscanSlab) (string, string, int) {
+@@ -1516,6 +1610,13 @@ func decodeMapList(md *mapDesc, buf []byte, pos, count int, dst unsafe.Pointer,
+ 	}
+ 	*(*[]unsafe.Pointer)(dst) = items
+ 	for i := range items {
++		if md.fast == mapFastStrStr {
++			if m, n := tryStringMapPair(buf[pos:], slab, stash, md.rtKey); n != 0 {
++				items[i] = *(*unsafe.Pointer)(unsafe.Pointer(&m))
++				pos += n
++				continue
++			}
++		}
+ 		raw, end, err := decodeMap(md, buf, pos, slab, cur, depth, stash)
+ 		if err != nil {
+ 			return end, err
+diff --git a/internal/jit/codec/reuse_overlap_test.go b/internal/jit/codec/reuse_overlap_test.go
+new file mode 100644
+index 0000000..7dd6482
+--- /dev/null
++++ b/internal/jit/codec/reuse_overlap_test.go
+@@ -0,0 +1,166 @@
++//go:build (arm64 || amd64) && !race
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"math/rand"
++	"runtime"
++	"testing"
++	"unsafe"
++
++	"github.com/stretchr/testify/require"
++)
++
++type overlapNode struct {
++	ID       int32          `frugal:"1,required,i32"`
++	Children []*overlapNode `frugal:"2,optional,list<overlapNode>"`
++}
++
++func TestReuseNestedSliceOverlap(t *testing.T) {
++	// The visible ranges are disjoint, but the parent has spare capacity
++	// that includes the child's slice.
++	storage := []*overlapNode{{ID: 1}, {ID: 2}, nil}
++	dst := overlapNode{Children: storage[:1]}
++	dst.Children[0].Children = storage[1:2]
++	want := overlapNode{ID: 9, Children: []*overlapNode{
++		{ID: 10, Children: []*overlapNode{{ID: 11}}},
++		{ID: 12},
++	}}
++	data, err := AppendObject(nil, &want)
++	require.NoError(t, err)
++	d := NewReusableDecoder()
++	n, err := d.DecodeObject(data, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(data), n)
++	require.Equal(t, want, dst)
++	dst.Children[1] = nil
++	require.NotNil(t, dst.Children[0].Children[0])
++}
++
++type overlapValue struct {
++	ID int64 `frugal:"1,required,i64"`
++}
++
++type overlapFields struct {
++	Lead  int64         `frugal:"1,required,i64"`
++	Value overlapValue  `frugal:"2,default,overlapValue"`
++	Other *overlapValue `frugal:"3,optional,overlapValue"`
++}
++type overlapValues struct {
++	Rows  []overlapValue `frugal:"1,default,list<overlapValue>"`
++	Other *overlapValue  `frugal:"2,optional,overlapValue"`
++}
++
++func TestReusePointerToField(t *testing.T) {
++	dst := overlapFields{}
++	dst.Other = &dst.Value
++	want := overlapFields{Lead: 1, Value: overlapValue{ID: 2}, Other: &overlapValue{ID: 3}}
++	data, err := AppendObject(nil, &want)
++	require.NoError(t, err)
++	d := NewReusableDecoder()
++	n, err := d.DecodeObject(data, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(data), n)
++	require.Equal(t, want, dst)
++	require.NotSame(t, &dst.Value, dst.Other)
++}
++
++func TestReusePointerToSlice(t *testing.T) {
++	dst := overlapValues{Rows: make([]overlapValue, 2)}
++	dst.Other = &dst.Rows[1]
++	want := overlapValues{Rows: []overlapValue{{ID: 1}, {ID: 2}}, Other: &overlapValue{ID: 3}}
++	data, err := AppendObject(nil, &want)
++	require.NoError(t, err)
++	d := NewReusableDecoder()
++	n, err := d.DecodeObject(data, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(data), n)
++	require.Equal(t, want, dst)
++	require.NotSame(t, &dst.Rows[1], dst.Other)
++}
++
++type overlapReverse struct {
++	Other *overlapValue  `frugal:"1,optional,overlapValue"`
++	Rows  []overlapValue `frugal:"2,default,list<overlapValue>"`
++}
++
++func TestReusePointerBeforeSlice(t *testing.T) {
++	dst := overlapReverse{Rows: make([]overlapValue, 2)}
++	dst.Other = &dst.Rows[1]
++	want := overlapReverse{Rows: []overlapValue{{ID: 1}, {ID: 2}}, Other: &overlapValue{ID: 3}}
++	data, err := AppendObject(nil, &want)
++	require.NoError(t, err)
++	d := NewReusableDecoder()
++	n, err := d.DecodeObject(data, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(data), n)
++	require.Equal(t, want, dst)
++	require.NotSame(t, &dst.Rows[1], dst.Other)
++}
++
++func TestReusableRanges(t *testing.T) {
++	var s reuseStash
++	data := make([]byte, 128<<10)
++	defer runtime.KeepAlive(data)
++	rng := rand.New(rand.NewSource(39))
++	type interval struct{ lo, hi int }
++	for trial := 0; trial < 24; trial++ {
++		s.wipe()
++		var accepted []interval
++		check := func(lo, n int) {
++			t.Helper()
++			hi := lo + n
++			want := true
++			for _, v := range accepted {
++				if v.lo < hi && lo < v.hi {
++					want = false
++					break
++				}
++			}
++			if got := s.reserve(unsafe.Pointer(&data[lo]), n, 1); got != want {
++				t.Fatalf("trial %d, [%d,%d), got %v, want %v", trial, lo, hi, got, want)
++			}
++			if want {
++				accepted = append(accepted, interval{lo, hi})
++			}
++		}
++		check(0, 1)
++		check(1, 7)
++		check(8, 504)
++		check(511, 2)
++		check(512, 9)
++		check(65536, 128)
++		if trial%4 == 0 {
++			check(70000, 50000)
++		}
++		for i := 0; i < 600; i++ {
++			n := rng.Intn(2000) + 1
++			check(rng.Intn(len(data)-n+1), n)
++		}
++	}
++	p := unsafe.Pointer(&data[0])
++	require.False(t, s.reserve(nil, 1, 1))
++	require.False(t, s.reserve(p, -1, 1))
++	require.False(t, s.reserve(p, 0, 1))
++	require.False(t, s.reserve(p, 1, 0))
++	require.False(t, s.reserve(p, 2, ^uintptr(0)))
++	s.reset()
++	require.Nil(t, s.ranges)
++	require.True(t, s.reserve(p, len(data), 1))
++}
+diff --git a/internal/jit/codec/short_strings_test.go b/internal/jit/codec/short_strings_test.go
+new file mode 100644
+index 0000000..fc1d076
+--- /dev/null
++++ b/internal/jit/codec/short_strings_test.go
+@@ -0,0 +1,120 @@
++//go:build (arm64 || amd64) && !race
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"bytes"
++	"encoding/binary"
++	"runtime"
++	"strings"
++	"testing"
++	"unsafe"
++
++	"github.com/stretchr/testify/require"
++)
++
++func stringRunWire(values ...string) []byte {
++	var buf []byte
++	for _, v := range values {
++		buf = binary.BigEndian.AppendUint32(buf, uint32(len(v)))
++		buf = append(buf, v...)
++	}
++	return buf
++}
++
++func TestShortStringsCommit(t *testing.T) {
++	const limit = defaultSlabSize / 2
++	long := strings.Repeat("a", limit-3)
++	s := noscanSlab{buf: make([]byte, 2*limit)}
++	list := stringRunWire(long, "bc", "d")
++	var values [3]string
++	require.Equal(t, len(list), tryStringTriple(list, values[:], &s))
++	require.Equal(t, limit, s.pos)
++	pair := append([]byte{11, 11, 0, 0, 0, 2}, stringRunWire("k", long, "k", "z")...)
++	recycled := make(map[string]string)
++	stash := new(reuseStash)
++	stash.pushMap(1, *(*unsafe.Pointer)(unsafe.Pointer(&recycled)))
++	got, n := tryStringMapPair(pair, &s, stash, 1)
++	require.Equal(t, len(pair), n)
++	require.Equal(t, 2*limit, s.pos)
++	require.Equal(t, 0, stash.totalMaps)
++	for _, wire := range [][]byte{list, pair} {
++		for j := range wire {
++			wire[j] = 0
++		}
++	}
++	runtime.GC()
++	require.Equal(t, [3]string{long, "bc", "d"}, values)
++	require.Equal(t, map[string]string{"k": "z"}, got)
++	got["new"] = "value"
++	require.Equal(t, "value", recycled["new"])
++}
++
++func TestShortStringsMiss(t *testing.T) {
++	list := stringRunWire("a", "bb", "ccc")
++	pair := append([]byte{11, 11, 0, 0, 0, 2}, stringRunWire("a", "bb", "ccc", "dddd")...)
++	s := noscanSlab{buf: bytes.Repeat([]byte{0xcc}, 24), pos: 4}
++	original := bytes.Clone(s.buf)
++	old := make(map[string]string)
++	stash := new(reuseStash)
++	stash.pushMap(1, *(*unsafe.Pointer)(unsafe.Pointer(&old)))
++	check := func(data []byte, isMap bool) {
++		t.Helper()
++		if isMap {
++			got, n := tryStringMapPair(data, &s, stash, 1)
++			require.Nil(t, got)
++			require.Zero(t, n)
++			require.Equal(t, 1, stash.totalMaps)
++		} else {
++			before := [3]string{"before", "any", "write"}
++			dst := before
++			require.Zero(t, tryStringTriple(data, dst[:], &s))
++			require.Equal(t, before, dst)
++		}
++		require.Equal(t, 4, s.pos)
++		require.Equal(t, original, s.buf)
++	}
++	for i := range list {
++		check(list[:i], false)
++	}
++	for i := range pair {
++		check(pair[:i], true)
++	}
++	for _, off := range []int{0, 5, 11, 18} {
++		for _, bad := range []uint32{0, 0x80000000, 0xffffffff} {
++			if off < 18 {
++				b := bytes.Clone(list)
++				binary.BigEndian.PutUint32(b[off:], bad)
++				check(b, false)
++			}
++			b := bytes.Clone(pair)
++			binary.BigEndian.PutUint32(b[6+off:], bad)
++			check(b, true)
++		}
++	}
++	for _, off := range []int{0, 1, 5} {
++		b := bytes.Clone(pair)
++		b[off]++
++		check(b, true)
++	}
++	s.buf = s.buf[:9]
++	original = original[:9]
++	check(list, false)
++	check(pair, true)
++}
+diff --git a/internal/jit/codec/string_slot_test.go b/internal/jit/codec/string_slot_test.go
+new file mode 100644
+index 0000000..4910a58
+--- /dev/null
++++ b/internal/jit/codec/string_slot_test.go
+@@ -0,0 +1,74 @@
++//go:build (arm64 || amd64) && !race
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"reflect"
++	"runtime"
++	"strings"
++	"testing"
++	"unsafe"
++
++	"github.com/cloudwego/frugal/internal/opts"
++	"github.com/stretchr/testify/require"
++)
++
++type pointerText struct {
++	First  *string `frugal:"1,optional,string"`
++	Second *string `frugal:"2,optional,string"`
++	Last   *string `frugal:"3,optional,string"`
++}
++
++func TestLargeStringSlotOwnership(t *testing.T) {
++	typ := reflect.TypeOf(pointerText{})
++	prog, err := resolveDecoder(rtypeKey(typ), typ, opts.GetDefaultOptions())
++	require.NoError(t, err)
++	for _, n := range []int{defaultSlabSize / 2, defaultSlabSize/2 + 1, 64 << 10} {
++		first, second, last := "head", strings.Repeat("x", n), "tail"
++		input := pointerText{&first, &second, &last}
++		wire, err := AppendObject(nil, &input)
++		require.NoError(t, err)
++		// Start from a known header array so the retention check doesn't
++		// depend on sync.Pool reuse or GC scheduling.
++		slab := noscanSlab{buf: make([]byte, defaultSlabSize), strBuf: make([]string, defaultStrSlabLen)}
++		var got pointerText
++		used, err := runDecode(prog, wire, unsafe.Pointer(&got), &slab, &decCtxBuf{}, 0, nil)
++		require.NoError(t, err)
++		require.Equal(t, len(wire), used)
++		for i := range wire {
++			wire[i] = 0
++		}
++		runtime.GC()
++		require.Equal(t, input, got)
++		require.Same(t, &slab.strBuf[0], got.First)
++		if n > defaultSlabSize/2 {
++			require.Equal(t, 2, slab.strPos)
++			require.Same(t, &slab.strBuf[1], got.Last)
++			for i := range slab.strBuf {
++				require.NotSame(t, &slab.strBuf[i], got.Second)
++			}
++		} else {
++			require.Equal(t, 3, slab.strPos)
++			require.Same(t, &slab.strBuf[1], got.Second)
++		}
++		*got.Second = "changed"
++		require.Equal(t, first, *got.First)
++		require.Equal(t, last, *got.Last)
++	}
++}

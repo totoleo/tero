@@ -1,0 +1,20 @@
+{
+  "sources": {
+    "append8": {
+      "complete": "5912e31ef4aa7b6fca92a64a677bfe2475c4234846f9f865361c1457cf8f3af3",
+      "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772",
+      "harness": "a391d6cce7a8268643ad735b0ec5f7dc82ac4669e8ba3c412914fb873e0a26ff"
+    },
+    "bands8": {
+      "complete": "9359b63201eaa94d849eeb4a7a9ae39e9032efbd94c81512301488d1b45a7a0e",
+      "library": "131e9c6bc286c5ab85f42fd53452a786657daf8f2057cf75aaece65db378947e",
+      "harness": "a391d6cce7a8268643ad735b0ec5f7dc82ac4669e8ba3c412914fb873e0a26ff"
+    },
+    "deep8": {
+      "complete": "cf2f07faa8a6c42722cb255ef9795ad7e332524021e1663cda8da6e9a7d95cf5",
+      "library": "9df5d8aae34c2def16aa55d0c73a9aab913eaf9c56a82c5d47f6fb8ad23223bf",
+      "harness": "a391d6cce7a8268643ad735b0ec5f7dc82ac4669e8ba3c412914fb873e0a26ff"
+    }
+  },
+  "compiler": "go version go1.26.12 linux/amd64"
+}

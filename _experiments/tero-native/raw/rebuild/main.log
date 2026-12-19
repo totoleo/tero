@@ -1,0 +1,11 @@
+verified base 6ee00cc9ac233b78561ccb8782bf8fa82a276ff099a3feb3e599d27fd9958875
+built base
+verified clean 66bec86bce98f621371b008479038980c07324d09a02a4673e5a231f663d03b4
+built clean
+verified native bc13fb4fb13f3c7bb8db07920bc7cf6bc4b70eb72aef7c5c360fb5e6a89ac64e
+built native
+start 7301 Fleet base clean native
+done 7301 Fleet 1.9 s
+Checked 1 batches, 12 comparisons.
+Verified inputs for 1 batches.
+Smoke run only. Do not use these timings to claim a speedup.

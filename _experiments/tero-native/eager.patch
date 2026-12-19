@@ -1,0 +1,3904 @@
+diff --git a/docs/synthetic-workloads.md b/docs/synthetic-workloads.md
+new file mode 100644
+index 0000000..4dc353a
+--- /dev/null
++++ b/docs/synthetic-workloads.md
+@@ -0,0 +1,77 @@
++# 用合成负载比较完整编解码
++
++这组基准在本地构造 Thrift Binary 对象。它复用了 `BenchmarkArchetypes` 的 15 种类型或大小组合，并增加三种嵌套容器。所有比例都是可以证伪的测试假设。运行时只需仓库、测试依赖和一份可选的权重配置。无需录制、读取或上传服务流量。
++
++## 快速运行
++
++在仓库根目录执行下列命令。显式列出文件可以隔离 `tests/frugal_test.go` 初始化时启动的连续强制 GC 循环。常规自动 GC 仍开启。原有压力测试可用单独的 `go test ./...` 运行。
++
++```sh
++cd tests
++FRUGAL_NO_JIT=0 FRUGAL_CONTRACT_BACKEND=jit GOMAXPROCS=1 \
++  TERO_MIX_PROFILES=Fleet,Plus5 TERO_MIX_SEED=7301 \
++  go test -mod=readonly -count=1 -run '^Test(APIContract_Backend|Synthetic)' \
++  -bench '^BenchmarkSynthetic(Mix|RPC)$' -benchmem -benchtime=300ms \
++  archetypes_test.go api_contract_test.go synthetic_*test.go
++```
++
++JIT 探针检查本进程是否首次编译了一个独立类型。需要重复时在 shell 外层循环运行多次命令，每次使用新进程。仅运行反射路径时设 `FRUGAL_NO_JIT=1 FRUGAL_CONTRACT_BACKEND=reflect`。
++
++一次 Go benchmark 迭代恰好遍历一批消息。比较时优先看 `ns/msg`、`messages/s` 或 `ns/rpc`、`rpc/s`。默认 `ns/op`、`B/op`、`allocs/op` 表示整批，折算到单条时要除以批量大小。MB/s 使用每次实际读写的字节数。
++
++| 路径 | 每条计入的工作 |
++|---|---|
++| Mix / Encode | 调用 `EncodedSize` 后用 `EncodeObject` 写入可复用的连续缓冲区 |
++| Mix / Decode | 创建新对象，`DecodeObject` 完整解码，保留最近 8 个结果（默认批量） |
++| Mix / Reuse | 每种 Go 类型使用独立的 `ReusableDecoder` 和目的对象，单独报告 |
++| Mix / EditWrite | 完整普通解码，按类型读取和更改字段，部分追加元素或键，再量长和写出 |
++| Mix / ReuseEdit | 使用和 Reuse 相同的解码器与目标，完整解码，执行和 EditWrite 相同的修改，再量长和写出。下一条消息复用上次改过的对象 |
++| RPC / Server | 解码一个独立生成的 `SmallRPCEnvelope` 请求，再量长和写出一条混合响应 |
++| RPC / Client | 量长和写出同分布的小请求，再完整解码一条混合响应 |
++
++RPC 两个方向分别计时。请求和响应按索引配对，内容彼此独立。不含网络、协议外层消息头、业务计算和排队。普通解码没有推迟到访问时的工作。
++
++## 负载假设
++
++[默认配置](../tests/synthetic_mix.json) 每批 1,000 条，先按服务权重分配，再按各服务的类型权重分配。两层都按消息条数用最大余数法分配，余数相同时按名称排序。字节占比和耗时占比需要另行测量。每个种子固定同一服务和类型的生成序列，长度、字段缺失、字符串内容和键的变化方式随样本变化。
++
++| 配置 | 目的 |
++|---|---|
++| Gateway、Feed、Batch | 单测以小请求、结构体列表、批处理为主的三种服务 |
++| Fleet | 三个服务按 60%、30%、10% 组合，默认全部 15 种都出现 |
++| Burst | 与 Fleet 同一批消息，按服务和类型形成最长 16 条的块，再打乱块顺序。相邻同类块可能连起来 |
++| Evolved | 与 Fleet 相同的对象和顺序。随机 20% 在输入前加 7 字节的未知 i32 字段，有多个已知字段时把首字段移至末尾。写回时忽略新增字段 |
++| Plus1、Plus5、Plus20 | 用嵌套压力样本替换 1%、5%、20% 的消息。剩余三类服务仍按 6:3:1 分配 |
++| VariedFleet、VariedPlus5、VariedPlus20 | 调整普通结构体列表中属性表的键数，对应Fleet、Plus5、Plus20，每条输入字节数保持不变 |
++| Nested | 60% ShortI32、20% GroupedMaps、20% TenLists |
++| Stable、Alternating、Phases、Churn | GroupedMaps 和 TenLists 各半，分别固定短键、按生成索引交替两组键、每 16 个索引换键、每个索引换键 |
++
++- ShortI32 为 64 个 i32 键的 Map，每键 1 至 3 个结构体指针，数量分布为 1:2:1。GroupedMaps 为 64 个 i32 键，每键只有一张双键字符串表，放在一个列表里。TenLists 为十层列表，含 64 张同类表。普通 Go Map 遍历顺序无保证，GroupedMaps 生成时的交替或分段不能保证写出时也按那个顺序。
++- 未指定 `keys` 时，每种服务和类型内按 10 条循环，前 5 条固定，接下来依次为 2 条交替、2 条分段、1 条逐项换键。样本不足时取前缀。例如 Plus1 中的 4 条双键表压力消息都使用固定键。这一点会影响跨占比的比较。
++- 短列表和长列表中心长度分别为 8 和 64，长度在上下 25% 内变化。列表每个元素的标题、标签和属性表独立地以 10% 概率缺失。测试的二进制块中心为 4 KiB。
++- 可选 `spread_attrs` 会在每条普通结构体列表消息内重新分配已有的属性键值对，保持每项有无属性表、总条目数和二进制总长度。每 20 张非空指针的表分为 2 张空表、8 张单键表、6 张双键表、2 张三键表、1 张四键表和 1 张十键表，尾组按较小的组合补足。此选项会改变测试值和部分键名，不会更改编解码器。嵌套压力样本保持原状。
++
++## 改用自己的比例
++
++用 `TERO_MIX_CONFIG` 指向本地 JSON 文件，用 `TERO_MIX_PROFILES` 选择逗号分隔的配置名，省略则依次跑文件中所有配置。使用正整数相对权重，删除不需要的项。批量范围为 1 到 20,000，单项最大权重为 1,000,000。大批量的对象和输入都会留在堆中，比较时应保持相同的批量、种子和 GC 设置。
++
++```json
++{
++  "batch": 1000,
++  "services": {
++    "Short": {"SmallRPCEnvelope": 9, "UnionLike": 1},
++    "Long": {"ListOfPtrStructs_64": 3, "ShortI32": 1}
++  },
++  "profiles": {
++    "Trial": {"weights": {"Short": 80, "Long": 20}, "burst": 4, "evolve": 10, "keys": "mixed"}
++  }
++}
++```
++
++上例会生成 720 条小对象、80 条 UnionLike、150 条长列表和 50 条 ShortI32。RPC 基准将这一比例用于响应。请求固定为小对象。
++
++## 比较的有效性
++
++生成、预热与校验在计时之外。先用仓库反射实现产生参考字节，递归规范化生成数据中 Map 的条目顺序，再用固定种子旋转起点。计时中的编码仍遍历普通 Go Map。每条都检查普通解码、复用解码、消费长度、覆盖输入后的结果、写入边界、反射互读，以及编辑后的重新编码。按逻辑值比较 Map。任何一条失败会使整批失败。此检查不能代替现有的 Apache Thrift 互通、截断输入和异常路径测试。
++
++PR #6 的 `22a872f` 对部分合法的 `map<i32,list<struct>>` 输入会报错。含 ShortI32 的配方应从能读完整批次的 `52ad3ff` 起比较。不要丢弃失败消息或用提前返回的耗时计算加速比。
+diff --git a/internal/jit/codec/dec_reuse.go b/internal/jit/codec/dec_reuse.go
+index df8b998..14a8625 100644
+--- a/internal/jit/codec/dec_reuse.go
++++ b/internal/jit/codec/dec_reuse.go
+@@ -48,7 +48,6 @@ type mapBucket struct {
+ 
+ type sliceItem struct {
+ 	data unsafe.Pointer
+-	end  uintptr
+ 	cap  int
+ }
+ 
+@@ -63,22 +62,29 @@ type structBucket struct {
+ }
+ 
+ type seenEntry struct {
+-	ptr uintptr
+-	gen uint32
++	ptr      uintptr
++	gen      uint32
++	rowPhase uint8 // 1..64 for a destination, zero for non-root entries
+ }
+ 
+ type reuseStash struct {
+-	maps         []mapBucket
+-	slices       []sliceBucket
+-	structs      []structBucket
+-	totalMaps    int
+-	totalSlices  int
+-	totalStructs int
+-	gen          uint32
+-	mapIterBusy  bool
+-	tmpPtr       unsafe.Pointer
+-	mapIter      reflect.MapIter
+-	seen         [seenTableSize]seenEntry
++	trackStructRanges bool
++	skipRows          bool
++	leafRows          bool
++	renewGroup        uint8 // zero between scheduled row replacements
++	bits              [64]uint64
++	ranges            []reuseRange
++	maps              []mapBucket
++	slices            []sliceBucket
++	structs           []structBucket
++	totalMaps         int
++	totalSlices       int
++	totalStructs      int
++	gen               uint32
++	mapIterBusy       bool
++	tmpPtr            unsafe.Pointer
++	mapIter           reflect.MapIter
++	seen              [seenTableSize]seenEntry
+ }
+ 
+ func (s *reuseStash) nextGen() {
+@@ -89,16 +95,44 @@ func (s *reuseStash) nextGen() {
+ 	}
+ }
+ 
++func reuseHash(u uintptr) uintptr {
++	return (u >> 4) ^ (u >> 13)
++}
++
++// The root is always the first address claimed in a generation. Keep
++// its replacement phase in the existing seen slot, so round-robin
++// destinations cannot miss a global schedule. The old address is
++// compared as an integer only. It never grants permission to reuse.
++func (s *reuseStash) markRoot(p unsafe.Pointer) {
++	u := uintptr(p)
++	h := reuseHash(u)
++	e := &s.seen[h&(seenTableSize-1)]
++	phase := uint8(1)
++	s.renewGroup = 0
++	switch {
++	case e.gen == 0:
++		// First visit to this slot.
++	case e.ptr == u && e.rowPhase != 0:
++		phase = e.rowPhase%rowMapRenewalPeriod + 1
++		if phase%rowMapRenewalStep == 0 {
++			s.renewGroup = phase / rowMapRenewalStep
++		}
++	default:
++		// A collision lost the previous phase. Skip row reuse this time.
++		s.renewGroup = renewEveryGroup
++	}
++	*e = seenEntry{ptr: u, gen: s.gen, rowPhase: phase}
++}
++
+ func (s *reuseStash) markSeen(p unsafe.Pointer) bool {
+ 	u := uintptr(p)
+-	h := (u >> 4) ^ (u >> 13)
++	h := reuseHash(u)
+ 	g := s.gen
+ 	for probe := uintptr(0); probe < 8; probe++ {
+ 		idx := (h + probe) & (seenTableSize - 1)
+ 		e := &s.seen[idx]
+ 		if e.gen != g {
+-			e.ptr = u
+-			e.gen = g
++			*e = seenEntry{ptr: u, gen: g}
+ 			return true
+ 		}
+ 		if e.ptr == u {
+@@ -159,38 +193,63 @@ func sliceByteEnd(data unsafe.Pointer, c int, elemSize uintptr) (uintptr, bool)
+ 	return start + span, true
+ }
+ 
+-func (s *reuseStash) overlapsSlice(data unsafe.Pointer, c int, elemSize uintptr) bool {
+-	if s.totalSlices == 0 {
+-		return false
+-	}
+-	end, ok := sliceByteEnd(data, c, elemSize)
++// Half-open byte range. Only compare these addresses during harvesting.
++// The root and typed buckets keep the reusable allocations alive.
++type reuseRange struct{ lo, hi uintptr }
++
++// reserve rejects storage already claimed for another result. In particular,
++// the start of an embedded field or a list element can differ from the start
++// of its containing allocation, so markSeen alone cannot detect the overlap.
++func (s *reuseStash) reserve(data unsafe.Pointer, n int, width uintptr) bool {
++	end, ok := sliceByteEnd(data, n, width)
+ 	if !ok {
+-		return true
++		return false
+ 	}
+ 	start := uintptr(data)
+-	for i := range s.slices {
+-		items := s.slices[i].items
+-		for j := range items {
+-			it := items[j]
+-			if uintptr(it.data) < end && start < it.end {
+-				return true
++	if s.markBlocks(start, end) {
++		for _, other := range s.ranges {
++			if start < other.hi && other.lo < end {
++				return false
+ 			}
+ 		}
+ 	}
+-	return false
++	s.ranges = append(s.ranges, reuseRange{start, end})
++	return true
+ }
+ 
+-func (s *reuseStash) pushSlice(elemRT uintptr, data unsafe.Pointer, c int, elemSize uintptr) {
+-	if s.totalSlices >= maxStashSlices || c <= 0 || data == nil {
+-		return
++// markBlocks sets one bit per touched eight-byte block. Each 512-byte
++// region maps to one word. Mixing higher address bits reduces collisions
++// between aligned allocations. Collisions, including those introduced by
++// rejected candidates, only cause an exact range check.
++func (s *reuseStash) markBlocks(start, end uintptr) bool {
++	first, last := start>>3, (end-1)>>3
++	conflict := false
++	// Bound the work for very large backing arrays.
++	if last-first >= 64*uintptr(len(s.bits)) {
++		for i := range s.bits {
++			s.bits[i] = ^uint64(0)
++		}
++		return true
+ 	}
+-	end, ok := sliceByteEnd(data, c, elemSize)
+-	if !ok {
+-		return
++	for first <= last {
++		i := ((first >> 6) ^ (first >> 14)) & (uintptr(len(s.bits)) - 1)
++		mask := ^uint64(0) << (first & 63)
++		if first>>6 == last>>6 {
++			mask &= ^uint64(0) >> (63 - (last & 63))
++		}
++		if s.bits[i]&mask != 0 {
++			conflict = true
++		}
++		s.bits[i] |= mask
++		first = (first | 63) + 1
+ 	}
++	return conflict
++}
++
++func (s *reuseStash) pushSlice(elemRT uintptr, data unsafe.Pointer, c int) {
+ 	for i := range s.slices {
+ 		if s.slices[i].elemRT == elemRT {
+-			s.slices[i].items = append(s.slices[i].items, sliceItem{data: data, end: end, cap: c})
++			s.slices[i].items = append(s.slices[i].items, sliceItem{data: data, cap: c})
+ 			s.totalSlices++
+ 			return
+ 		}
+@@ -198,7 +257,7 @@ func (s *reuseStash) pushSlice(elemRT uintptr, data unsafe.Pointer, c int, elemS
+ 	if len(s.slices) >= maxStashBuckets {
+ 		return
+ 	}
+-	s.slices = append(s.slices, sliceBucket{elemRT: elemRT, items: []sliceItem{{data: data, end: end, cap: c}}})
++	s.slices = append(s.slices, sliceBucket{elemRT: elemRT, items: []sliceItem{{data: data, cap: c}}})
+ 	s.totalSlices++
+ }
+ 
+@@ -278,6 +337,10 @@ func (s *reuseStash) hasStruct(rt uintptr) bool {
+ }
+ 
+ func (s *reuseStash) wipe() {
++	if len(s.ranges) > 0 {
++		s.ranges = s.ranges[:0]
++		s.bits = [64]uint64{}
++	}
+ 	if s.totalMaps > 0 {
+ 		for i := range s.maps {
+ 			raws := s.maps[i].raws
+@@ -314,6 +377,7 @@ func (s *reuseStash) wipe() {
+ 
+ func (s *reuseStash) reset() {
+ 	s.wipe()
++	s.ranges = nil
+ 	s.maps = nil
+ 	s.slices = nil
+ 	s.structs = nil
+@@ -365,6 +429,7 @@ const (
+ 	reuseMapI64Ptr
+ 	reuseMapI32Ptr
+ 	reuseMapStrPtr
++	reuseMapI32Rows
+ )
+ 
+ type reuseSliceKind uint8
+@@ -386,6 +451,7 @@ type reuseMapInfo struct {
+ 	kPtrPlan *reusePlan
+ 	vPtrPlan *reusePlan
+ 	vMapInfo *reuseMapInfo
++	row      *reuseRow
+ }
+ 
+ type reuseField struct {
+@@ -397,15 +463,19 @@ type reuseField struct {
+ 	sliceKind reuseSliceKind
+ 	mapInfo   *reuseMapInfo
+ 	subPlan   *reusePlan
++	row       *reuseRow
+ }
+ 
+ type reusePlan struct {
+-	vt            reflect.Type
+-	rtKey         uintptr
+-	size          uintptr
+-	hasContainers bool
+-	isNoscan      bool
+-	fields        []reuseField
++	trackStructRanges bool
++	skipRows          bool
++	leafRows          bool
++	vt                reflect.Type
++	rtKey             uintptr
++	size              uintptr
++	hasContainers     bool
++	isNoscan          bool
++	fields            []reuseField
+ }
+ 
+ var (
+@@ -413,6 +483,35 @@ var (
+ 	reusePlanMap = make(map[reflect.Type]*reusePlan)
+ )
+ 
++// A struct pointer can refer to the interior of an inline aggregate
++// or to an element of a struct slice. Include untagged and unexported
++// fields, since the decoder clears the whole struct. For pointer-only
++// relationships markSeen is sufficient. Slices always use capacity checks.
++func needsStructRanges(t reflect.Type, seen map[reflect.Type]bool) bool {
++	if seen[t] {
++		return false
++	}
++	seen[t] = true
++	switch t.Kind() {
++	case reflect.Array:
++		return true
++	case reflect.Struct:
++		for i := 0; i < t.NumField(); i++ {
++			f := t.Field(i).Type
++			if f.Kind() == reflect.Struct || needsStructRanges(f, seen) {
++				return true
++			}
++		}
++	case reflect.Map:
++		return needsStructRanges(t.Key(), seen) || needsStructRanges(t.Elem(), seen)
++	case reflect.Slice:
++		return t.Elem().Kind() == reflect.Struct || needsStructRanges(t.Elem(), seen)
++	case reflect.Pointer:
++		return needsStructRanges(t.Elem(), seen)
++	}
++	return false
++}
++
+ func getReusePlan(prog *decProg) *reusePlan {
+ 	if p := prog.reusePlan.Load(); p != nil {
+ 		return p
+@@ -464,6 +563,9 @@ func buildReuseMapInfoLocked(ft reflect.Type) *reuseMapInfo {
+ 	}
+ 	k := ft.Key()
+ 	v := ft.Elem()
++	if mi.kind == reuseMapI32Rows {
++		mi.row = buildMapRowLocked(v, 0)
++	}
+ 	if k.Kind() == reflect.Pointer && k.Elem().Kind() == reflect.Struct {
+ 		mi.kPtrPlan = buildReusePlanLocked(k.Elem())
+ 	}
+@@ -496,6 +598,8 @@ func classifyReuseMap(ft reflect.Type) reuseMapKind {
+ 	vIsPtrOrMap := (v.Kind() == reflect.Pointer || v.Kind() == reflect.Map) && v.Size() == 8
+ 
+ 	switch {
++	case kIsI32 && v == reflect.TypeOf([]map[string]string(nil)):
++		return reuseMapI32Rows
+ 	case kIsStr && vIsStr:
+ 		return reuseMapStrStr
+ 	case kIsStr && vIsI64:
+@@ -568,10 +672,12 @@ func buildReusePlanLocked(vt reflect.Type) *reusePlan {
+ 		return p
+ 	}
+ 	plan := &reusePlan{
+-		vt:       vt,
+-		rtKey:    rtypeKey(vt),
+-		size:     vt.Size(),
+-		isNoscan: isNoscanType(vt),
++		vt:                vt,
++		rtKey:             rtypeKey(vt),
++		trackStructRanges: needsStructRanges(vt, make(map[reflect.Type]bool)),
++		skipRows:          containsStructList(vt, make(map[reflect.Type]bool)),
++		size:              vt.Size(),
++		isNoscan:          isNoscanType(vt),
+ 	}
+ 	// Register before recursing to handle cyclic/self-referential structs safely.
+ 	reusePlanMap[vt] = plan
+@@ -583,8 +689,16 @@ func buildReusePlanLocked(vt reflect.Type) *reusePlan {
+ 	n := vt.NumField()
+ 	for i := 0; i < n; i++ {
+ 		f := vt.Field(i)
+-		if f.PkgPath != "" {
+-			continue // skip unexported fields
++		// Match the field selection in defs.DoResolveFields. A reset
++		// clears the entire destination, but must not clear or reuse
++		// objects reached only through fields absent from the schema.
++		if f.Anonymous || f.PkgPath != "" {
++			continue
++		}
++		if _, ok := f.Tag.Lookup("frugal"); !ok {
++			if _, ok := f.Tag.Lookup("thrift"); !ok {
++				continue
++			}
+ 		}
+ 		ft := f.Type
+ 		switch ft.Kind() {
+@@ -613,6 +727,8 @@ func buildReusePlanLocked(vt reflect.Type) *reusePlan {
+ 				rf.sliceKind = reuseSliceString
+ 			case elem.Kind() == reflect.Slice && elem.Elem().Kind() == reflect.Uint8 && elem.PkgPath() == "" && elem.Elem().PkgPath() == "":
+ 				rf.sliceKind = reuseSliceBinary
++			case elem.Kind() == reflect.Slice:
++				rf.row = buildMapRowLocked(ft, 0)
+ 			case elem.Kind() == reflect.Pointer && elem.Elem().Kind() == reflect.Struct:
+ 				rf.sliceKind = reuseSlicePtrStruct
+ 				rf.subPlan = buildReusePlanLocked(elem.Elem())
+@@ -651,6 +767,7 @@ func buildReusePlanLocked(vt reflect.Type) *reusePlan {
+ 		}
+ 	}
+ 	plan.hasContainers = len(plan.fields) > 0
++	plan.leafRows = hasLeafRows(plan)
+ 	return plan
+ }
+ 
+@@ -665,11 +782,11 @@ func clearAndPushStrSlice(v []string, stash *reuseStash) {
+ 		return
+ 	}
+ 	data := unsafe.Pointer(unsafe.SliceData(v))
+-	if data == nil || !stash.markSeen(data) || stash.overlapsSlice(data, c, unsafe.Sizeof("")) {
++	if data == nil || !stash.markSeen(data) || !stash.reserve(data, c, unsafe.Sizeof("")) {
+ 		return
+ 	}
+ 	clearSlice(v)
+-	stash.pushSlice(stringElemKey, data, c, unsafe.Sizeof(""))
++	stash.pushSlice(stringElemKey, data, c)
+ }
+ 
+ //go:noinline
+@@ -734,6 +851,27 @@ func harvestMap(mi *reuseMapInfo, raw unsafe.Pointer, stash *reuseStash, depth i
+ 	}
+ 	keepMap := stash.totalMaps < maxStashMaps
+ 	switch mi.kind {
++	case reuseMapI32Rows:
++		m := *(*map[int32][]map[string]string)(unsafe.Pointer(&raw))
++		// The map temporarily owns all its rows. Reserve one slot for the
++		// outer map before considering the inner maps, even at saturation.
++		if keepMap {
++			stash.pushMap(mi.rtKey, raw)
++		}
++		if !stash.skipRows && depth+1 < maxHarvestDepth {
++			visits := 0
++			for _, row := range m {
++				if visits >= maxStashSlices || stash.totalSlices >= maxStashSlices {
++					break
++				}
++				visits++
++				mi.row.harvest(stash, unsafe.Pointer(unsafe.SliceData(row)), len(row), cap(row), depth+1)
++			}
++		}
++		if keepMap {
++			clearMap(m)
++		}
++		return
+ 	case reuseMapStrListStr:
+ 		m := *(*map[string][]string)(unsafe.Pointer(&raw))
+ 		if stash.totalSlices < maxStashSlices {
+@@ -891,7 +1029,7 @@ func zeroStruct(plan *reusePlan, ptr unsafe.Pointer) {
+ }
+ 
+ func harvestPtrStruct(plan *reusePlan, ptr unsafe.Pointer, stash *reuseStash, depth int) {
+-	if ptr == nil || !stash.markSeen(ptr) {
++	if ptr == nil || !stash.markSeen(ptr) || (stash.trackStructRanges && !stash.reserve(ptr, 1, plan.size)) {
+ 		return
+ 	}
+ 	if depth < maxHarvestDepth && plan.hasContainers {
+@@ -915,10 +1053,20 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
+ 			}
+ 		case reuseFieldSlice:
+ 			hdr := (*sliceHeader)(fieldPtr)
++			if f.row != nil && !stash.skipRows {
++				f.row.harvest(stash, hdr.data, hdr.len, hdr.cap, depth)
++				continue
++			}
+ 			if hdr.cap <= 0 || hdr.data == nil || !stash.markSeen(hdr.data) {
+ 				continue
+ 			}
+-			keepSlice := stash.totalSlices < maxStashSlices && !stash.overlapsSlice(hdr.data, hdr.cap, f.elemSize)
++			keepSlice := stash.totalSlices < maxStashSlices && stash.reserve(hdr.data, hdr.cap, f.elemSize)
++			// Reserve the full capacity before descending. A nested slice
++			// can start inside this range, even past the parent's length.
++			// Nothing is popped until the entire harvest is complete.
++			if keepSlice {
++				stash.pushSlice(f.elemKey, hdr.data, hdr.cap)
++			}
+ 			switch f.sliceKind {
+ 			case reuseSliceNoscan:
+ 				// Noscan elements contain 0 GC pointers and ExitAllocSlice overwrites [0:cnt].
+@@ -988,9 +1136,6 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
+ 					}
+ 				}
+ 			}
+-			if keepSlice {
+-				stash.pushSlice(f.elemKey, hdr.data, hdr.cap, f.elemSize)
+-			}
+ 		case reuseFieldPtrStruct:
+ 			subPtr := *(*unsafe.Pointer)(fieldPtr)
+ 			if subPtr != nil {
+@@ -1005,8 +1150,19 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
+ }
+ 
+ func harvestAndZeroRoot(plan *reusePlan, root unsafe.Pointer, stash *reuseStash) {
+-	stash.markSeen(root)
+-	harvestFields(plan, root, stash, 0)
++	stash.markRoot(root)
++	stash.trackStructRanges = plan.trackStructRanges
++	stash.skipRows = plan.skipRows
++	stash.leafRows = plan.leafRows
++	if plan.leafRows {
++		harvestLeafField(&plan.fields[0], root, stash)
++		zeroStruct(plan, root)
++		return
++	}
++
++	if !stash.trackStructRanges || stash.reserve(root, 1, plan.size) {
++		harvestFields(plan, root, stash, 0)
++	}
+ 	zeroStruct(plan, root)
+ }
+ 
+diff --git a/internal/jit/codec/dec_reuse_leaf_rows.go b/internal/jit/codec/dec_reuse_leaf_rows.go
+new file mode 100644
+index 0000000..220548a
+--- /dev/null
++++ b/internal/jit/codec/dec_reuse_leaf_rows.go
+@@ -0,0 +1,110 @@
++//go:build arm64 || amd64
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"reflect"
++	"unsafe"
++
++	"github.com/cloudwego/frugal/internal/defs"
++)
++
++// Restrict this path to roots with one reusable container. No ordinary
++// []*T field can observe a new child in its struct bucket. Inline structs
++// and []T fields also stay on the general path with full range tracking.
++func hasLeafRows(plan *reusePlan) bool {
++	if plan.trackStructRanges || len(plan.fields) != 1 || plan.fields[0].kind != reuseFieldMap {
++		return false
++	}
++	t := plan.fields[0].ft
++	if t.PkgPath() != "" || t.Key().PkgPath() != "" || t.Elem().PkgPath() != "" ||
++		t.Elem().Kind() != reflect.Slice || t.Elem().Elem().PkgPath() != "" || t.Elem().Elem().Kind() != reflect.Pointer {
++		return false
++	}
++	switch t.Key().Kind() {
++	case reflect.Int32, reflect.Int64, reflect.String:
++	default:
++		return false
++	}
++	child := t.Elem().Elem().Elem()
++	if child.Kind() != reflect.Struct || child.Size() == 0 || child.NumField() > 32 ||
++		reflect.PointerTo(child).Implements(reflect.TypeOf((*defs.DefaultInitializer)(nil)).Elem()) {
++		return false
++	}
++	for i := 0; i < child.NumField(); i++ {
++		f := child.Field(i)
++		if f.PkgPath != "" || f.Anonymous {
++			return false
++		}
++		switch f.Type.Kind() {
++		case reflect.Bool, reflect.Int8, reflect.Uint8, reflect.Int16, reflect.Int32, reflect.Int64, reflect.Float64, reflect.String:
++		default:
++			return false
++		}
++	}
++	return true
++}
++
++func harvestLeafField(f *reuseField, root unsafe.Pointer, s *reuseStash) {
++	raw := *(*unsafe.Pointer)(unsafe.Add(root, f.offset))
++	if raw == nil || !s.markSeen(raw) {
++		return
++	}
++	key := f.mapInfo.rtKey
++	switch f.ft.Key().Kind() {
++	case reflect.Int32:
++		harvestLeafRows[int32](raw, key, s)
++	case reflect.Int64:
++		harvestLeafRows[int64](raw, key, s)
++	case reflect.String:
++		harvestLeafRows[string](raw, key, s)
++	}
++	s.pushMap(key, raw)
++}
++
++// readPtrStructSlice uses this same one-word GC-scanned representation.
++// Keep unique pointers inside their original slice, identified by the
++// enclosing map type. The ordinary struct stash is never populated here.
++func harvestLeafRows[K int32 | int64 | string](raw unsafe.Pointer, key uintptr, s *reuseStash) {
++	m := *(*map[K][]unsafe.Pointer)(unsafe.Pointer(&raw))
++	budget := maxStashStructs
++	if len(m) <= maxStashSlices {
++		for _, row := range m {
++			n := len(row)
++			if n == 0 || n > budget || cap(row) > maxStashStructs {
++				continue
++			}
++			data := unsafe.Pointer(unsafe.SliceData(row))
++			// A retained row also owns its child pointers, which may point
++			// inside unrelated large arrays supplied by the caller.
++			if s.renewStorage(data) || !s.markSeen(data) || !s.reserve(data, cap(row), unsafe.Sizeof(data)) {
++				continue
++			}
++			budget -= n
++			for j, ptr := range row {
++				if ptr != nil && !s.markSeen(ptr) {
++					row[j] = nil
++				}
++			}
++			// Do not read, zero or lend the hidden suffix of a subslice.
++			s.pushSlice(key, data, n)
++		}
++	}
++	clearMap(m)
++}
+diff --git a/internal/jit/codec/dec_reuse_rows.go b/internal/jit/codec/dec_reuse_rows.go
+new file mode 100644
+index 0000000..354c7ec
+--- /dev/null
++++ b/internal/jit/codec/dec_reuse_rows.go
+@@ -0,0 +1,147 @@
++//go:build arm64 || amd64
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"reflect"
++	"unsafe"
++)
++
++// Cap newly recovered inner tables by their current entry count. This
++// limits the cost of clearing them after large frames. Go does not expose
++// the capacity of an externally preallocated or manually shrunk map.
++const maxRowMapEntries = 64
++
++// Neither a Go map's length nor a slice's capacity reveals the size
++// of a hidden backing allocation. Renew a fraction of row storage on
++// each scheduled visit without keeping the original objects alive.
++const (
++	rowMapRenewalPeriod = 64
++	rowMapRenewalStep   = 8
++	renewalGroups       = rowMapRenewalPeriod / rowMapRenewalStep
++	renewEveryGroup     = renewalGroups + 1
++)
++
++func (s *reuseStash) renewStorage(p unsafe.Pointer) bool {
++	if s.renewGroup == 0 {
++		return false
++	}
++	u := uintptr(p)
++	group := uint8(reuseHash(u)%renewalGroups) + 1
++	return s.renewGroup == renewEveryGroup || s.renewGroup == group
++}
++
++// A []*T field can use either the native loop or a per-child decoder,
++// depending on the struct pointers in the stash. This affects partial
++// results and error offsets on malformed input. For such roots keep the
++// original harvesting order, including the bounded alias table.
++func containsStructList(t reflect.Type, seen map[reflect.Type]bool) bool {
++	if seen[t] {
++		return false
++	}
++	seen[t] = true
++	switch t.Kind() {
++	case reflect.Struct:
++		for i := 0; i < t.NumField(); i++ {
++			if containsStructList(t.Field(i).Type, seen) {
++				return true
++			}
++		}
++	case reflect.Map:
++		return containsStructList(t.Key(), seen) || containsStructList(t.Elem(), seen)
++	case reflect.Slice:
++		if t.Elem().Kind() == reflect.Pointer && t.Elem().Elem().Kind() == reflect.Struct {
++			return true
++		}
++		return containsStructList(t.Elem(), seen)
++	case reflect.Array, reflect.Pointer:
++		return containsStructList(t.Elem(), seen)
++	}
++	return false
++}
++
++// A row is an unnamed slice of string maps, or a nested list of rows.
++type reuseRow struct {
++	key   uintptr
++	width uintptr
++	next  *reuseRow
++	table *reuseMapInfo
++}
++
++// Called with reusePlanMu held. Stop at named/unsupported containers.
++func buildMapRowLocked(t reflect.Type, depth int) *reuseRow {
++	if depth >= maxHarvestDepth || t.Kind() != reflect.Slice || t.PkgPath() != "" || t.Elem().PkgPath() != "" {
++		return nil
++	}
++	elem := t.Elem()
++	r := &reuseRow{key: rtypeKey(elem), width: elem.Size()}
++	switch {
++	case elem == reflect.TypeOf(map[string]string(nil)):
++		r.table = buildReuseMapInfoLocked(elem)
++	case elem.Kind() == reflect.Slice:
++		r.next = buildMapRowLocked(elem, depth+1)
++		if r.next == nil {
++			return nil
++		}
++	default:
++		return nil
++	}
++	return r
++}
++
++func (r *reuseRow) harvest(s *reuseStash, data unsafe.Pointer, n, capacity, depth int) {
++	// Bound the number of rows visited, including those we retire.
++	// Reserve all visible capacity before visiting any children.
++	if depth >= maxHarvestDepth || data == nil || n <= 0 || capacity > maxStashStructs ||
++		len(s.ranges) >= maxStashSlices || s.totalSlices >= maxStashSlices ||
++		!s.markSeen(data) || !s.reserve(data, capacity, r.width) {
++		return
++	}
++	// Only lend the visible prefix. Do not read or clear the hidden
++	// tail. A retired slice can still contribute its children,
++	// whose replacement schedule is independent of the parent.
++	if !s.renewStorage(data) {
++		s.pushSlice(r.key, data, n)
++	}
++	if r.next != nil {
++		children := unsafe.Slice((*sliceHeader)(data), n)
++		for _, ch := range children {
++			r.next.harvest(s, ch.data, ch.len, ch.cap, depth+1)
++		}
++		clearSlice(children)
++		return
++	}
++	tables := unsafe.Slice((*map[string]string)(data), n)
++	if depth+1 < maxHarvestDepth {
++		for i, m := range tables {
++			if s.totalMaps >= maxStashMaps {
++				break
++			}
++			if len(m) > maxRowMapEntries {
++				continue
++			}
++			raw := *(*unsafe.Pointer)(unsafe.Pointer(&tables[i]))
++			if s.renewStorage(raw) {
++				continue
++			}
++			harvestMap(r.table, raw, s, depth+1)
++		}
++	}
++	clearSlice(tables)
++}
+diff --git a/internal/jit/codec/dec_runtime.go b/internal/jit/codec/dec_runtime.go
+index ab98399..573b33e 100644
+--- a/internal/jit/codec/dec_runtime.go
++++ b/internal/jit/codec/dec_runtime.go
+@@ -71,11 +71,12 @@ func (e DecodeError) Error() string {
+ }
+ 
+ type decodeLeaf struct {
+-	pc       uintptr
+-	minSize  int
+-	lenOff   int // wire offset of the payload length, zero for scalar-only frames
+-	fieldOff uintptr
+-	binary   bool
++	pc          uintptr
++	minSize     int
++	lenOff      int // wire offset of the payload length, zero for scalar-only frames
++	fieldOff    uintptr
++	binary      bool
++	fillsStruct bool // a hit replaces every Go field, including non-optional fields
+ }
+ 
+ // The JIT validates headers and stores only scalars. Go owns the single
+@@ -227,6 +228,7 @@ func loadDecoder(ir *decIR, elemType reflect.Type, o opts.Options) (*decProg, er
+ 	}
+ 	if leaf.minSize != 0 {
+ 		leaf.pc = pc + uintptr(mainSize)
++		leaf.fillsStruct = elemType.Kind() == reflect.Struct && len(ir.leafFields) == elemType.NumField()
+ 	}
+ 	atomic.AddUint64(&DecTypeCount, 1)
+ 	return &decProg{
+@@ -842,10 +844,12 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
+ 				case 1:
+ 					*(*[]byte)(dst) = cp
+ 				case 2:
+-					slot := (*string)(slab.allocStrSlot())
++					// A pointer into strBuf keeps every slot alive, including
++					// slots filled by later decodes. Keep large payloads out
++					// of that shared array in the owning decoder.
++					slot := new(string)
+ 					*slot = unsafe.String(unsafe.SliceData(cp), n)
+ 					*(*unsafe.Pointer)(dst) = unsafe.Pointer(slot)
+-					syncStrSlabCtx(ctx, slab)
+ 				}
+ 			}
+ 			ctx.IC += 4 + int64(n)
+@@ -986,14 +990,17 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
+ 					sh.len = cnt
+ 					sh.cap = capN
+ 					// A miss leaves the cursor and dst untouched for dStr.
+-					if slab.reusable && cnt >= 16 {
+-						values := unsafe.Slice((*string)(elemBase), cnt)
+-						if used := copyStringRun(buf[ctx.IC:], values, slab); used != 0 {
+-							ctx.IC += int64(used)
+-							ctx.SlabPos = int64(slab.pos)
+-							top.Counter = 0
+-							decodedInGo = true
+-						}
++					var used int
++					if cnt == 3 {
++						used = tryStringTriple(buf[ctx.IC:], unsafe.Slice((*string)(elemBase), cnt), slab)
++					} else if slab.reusable && cnt >= 16 {
++						used = copyStringRun(buf[ctx.IC:], unsafe.Slice((*string)(elemBase), cnt), slab)
++					}
++					if used != 0 {
++						ctx.IC += int64(used)
++						ctx.SlabPos = int64(slab.pos)
++						top.Counter = 0
++						decodedInGo = true
+ 					}
+ 				case sliceAllocBinary:
+ 					var capN int
+@@ -1112,6 +1119,15 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
+ 		case vm.ExitDecodeMap:
+ 			md := prog.maps[ctx.Arg0]
+ 			dst := unsafe.Add(objs[ctx.ObjIdx], uintptr(ctx.ObjOff))
++			if md.fast == mapFastStrStr {
++				if m, n := tryStringMapPair(buf[ctx.IC:], slab, stash, md.rtKey); n != 0 {
++					*(*map[string]string)(dst) = m
++					ctx.IC += int64(n)
++					ctx.SlabPos = int64(slab.pos)
++					pc = prog.entryPC + uintptr(ctx.ResumeOff)
++					continue
++				}
++			}
+ 			raw, newIC, err := decodeMap(md, buf, int(ctx.IC), slab, cur, depth, stash)
+ 			if err != nil {
+ 				if heapObjs != nil {
+@@ -1208,6 +1224,86 @@ func decodeErrFromCtx(prog *decProg, ctx *vm.DecodeCtx) error {
+ 
+ // --- SwissMap-Native Map Decoding (zero go:linkname) ---
+ 
++// shortStringEnds validates three length-prefixed strings without changing
++// the destination or allocation cursor. Offsets exclude all length words.
++// The caller reserves room for the exact number of words in the run and
++// bounds payloads by half a slab. This also rejects negative wire lengths.
++func shortStringEnds(src []byte, limit int) (int, int, int) {
++	a := int(binary.BigEndian.Uint32(src))
++	if a == 0 || a > limit {
++		return 0, 0, 0
++	}
++	b := a + int(binary.BigEndian.Uint32(src[4+a:]))
++	if b == a || b > limit {
++		return 0, 0, 0
++	}
++	c := b + int(binary.BigEndian.Uint32(src[8+b:]))
++	if c == b || c > limit {
++		return 0, 0, 0
++	}
++	return a, b, c
++}
++
++// Finish a three-string list in the allocation exit, without adding the
++// backing array to the VM roots or queuing a pointer write per string.
++func tryStringTriple(src []byte, dst []string, s *noscanSlab) int {
++	const words = 3 * 4
++	if len(src) < words {
++		return 0
++	}
++	limit := len(src) - words
++	if limit > defaultSlabSize/2 {
++		limit = defaultSlabSize / 2
++	}
++	a, b, c := shortStringEnds(src, limit)
++	if c == 0 || c > len(s.buf)-s.pos {
++		return 0
++	}
++	out := s.buf[s.pos : s.pos+c]
++	s.pos += c
++	copy(out[:a], src[4:4+a])
++	copy(out[a:b], src[8+a:8+b])
++	copy(out[b:], src[12+b:12+c])
++	text := unsafe.String(unsafe.SliceData(out), c)
++	dst[0], dst[1], dst[2] = text[:a], text[a:b], text[b:]
++	return words + c
++}
++
++// Check both entries before consuming any slab space or popping a map.
++// Leave every miss to decodeMap for the original error and partial result.
++func tryStringMapPair(src []byte, s *noscanSlab, stash *reuseStash, key uintptr) (map[string]string, int) {
++	const header = 6
++	const overhead = header + 4*4
++	if len(src) < overhead || src[0] != byte(defs.T_string) || src[1] != byte(defs.T_string) || binary.BigEndian.Uint32(src[2:]) != 2 {
++		return nil, 0
++	}
++	payload := src[header:]
++	limit := len(src) - overhead
++	if limit > defaultSlabSize/2 {
++		limit = defaultSlabSize / 2
++	}
++	a, b, c := shortStringEnds(payload, limit)
++	if c == 0 {
++		return nil, 0
++	}
++	n := c + int(binary.BigEndian.Uint32(payload[12+c:]))
++	if n == c || n > limit || n > len(s.buf)-s.pos {
++		return nil, 0
++	}
++	out := s.buf[s.pos : s.pos+n]
++	s.pos += n
++	copy(out[:a], payload[4:4+a])
++	copy(out[a:b], payload[8+a:8+b])
++	copy(out[b:c], payload[12+b:12+c])
++	copy(out[c:], payload[16+c:16+n])
++	text := unsafe.String(unsafe.SliceData(out), n)
++	m := reuseOrMakeMap[string, string](stash, key, 2)
++	// Insert in wire order so the last value wins for duplicate keys.
++	m[text[:a]] = text[a:b]
++	m[text[b:c]] = text[c:]
++	return m, overhead + n
++}
++
+ // Decode adjacent key/value strings together when both fit in the
+ // current slab. Leave a miss to readStr for large values and exact errors.
+ func tryStringEntry(src []byte, s *noscanSlab) (string, string, int) {
+@@ -1408,6 +1504,24 @@ func (b *mapChildBlock) alloc(md *mapDesc, n, remaining int, stride uintptr) uns
+ 	return ptr
+ }
+ 
++// The caller has checked the struct tag and the positive list count.
++// Decode new objects from the payload without checking the reuse stash
++// for every entry. Each row owns a separate backing allocation.
++func readFreshRow(backing *smallArrCache, prog *decProg, count int, buf []byte, pos int, slab *noscanSlab, child *decCtxBuf, depth int, stride uintptr) ([]unsafe.Pointer, int, error) {
++	out := make([]unsafe.Pointer, count)
++	base := backing.alloc(count)
++	for i := range out {
++		ep := unsafe.Add(base, uintptr(i)*stride)
++		n, err := runDecode(prog, buf[pos:], ep, slab, child, depth+1, nil)
++		if err != nil {
++			return nil, pos + n, err
++		}
++		pos += n
++		out[i] = ep
++	}
++	return out, pos, nil
++}
++
+ func readPtrStructSlice(md *mapDesc, vProg *decProg, block *mapChildBlock, remaining int, buf []byte, pos int, slab *noscanSlab, child *decCtxBuf, depth int, stash *reuseStash) ([]unsafe.Pointer, int, error) {
+ 	if pos+5 > len(buf) {
+ 		return nil, pos, fmt.Errorf("frugal: unexpected EOF decoding struct list header")
+@@ -1425,9 +1539,19 @@ func readPtrStructSlice(md *mapDesc, vProg *decProg, block *mapChildBlock, remai
+ 		return emptyPtrSlice, pos, nil
+ 	}
+ 	var ptrs []unsafe.Pointer
++	borrowed := false
+ 	if stash != nil {
+-		if data, capN := stash.popSlice(md.vListElemKey, cnt); data != nil {
+-			ptrs = unsafe.Slice((*unsafe.Pointer)(data), capN)[:cnt]
++		key := md.vListElemKey
++		if stash.leafRows {
++			key = md.rtKey
++		}
++		if data, capN := stash.popSlice(key, cnt); data != nil {
++			ptrs = unsafe.Slice((*unsafe.Pointer)(data), capN)
++			borrowed = stash.leafRows
++			if borrowed {
++				clearSlice(ptrs[cnt:])
++			}
++			ptrs = ptrs[:cnt]
+ 		}
+ 	}
+ 	if ptrs == nil {
+@@ -1438,7 +1562,21 @@ func readPtrStructSlice(md *mapDesc, vProg *decProg, block *mapChildBlock, remai
+ 	stride := md.v.V.V.S.Size()
+ 	for i := 0; i < cnt; i++ {
+ 		var ep unsafe.Pointer
+-		if stash != nil {
++		if borrowed {
++			ep = ptrs[i]
++			if ep != nil {
++				// A complete leaf checks all headers and STOP before
++				// writing. Sparse, reordered or truncated frames must
++				// start from a zero object, as must Go-only fields.
++				if vProg.leaf.fillsStruct {
++					if n := vProg.leaf.try(buf[pos:], ep, slab); n != 0 {
++						pos += n
++						continue
++					}
++				}
++				reflect.NewAt(vProg.vt, ep).Elem().SetZero()
++			}
++		} else if stash != nil {
+ 			ep = stash.popStruct(md.vStructKey)
+ 		}
+ 		if ep == nil {
+@@ -1516,6 +1654,13 @@ func decodeMapList(md *mapDesc, buf []byte, pos, count int, dst unsafe.Pointer,
+ 	}
+ 	*(*[]unsafe.Pointer)(dst) = items
+ 	for i := range items {
++		if md.fast == mapFastStrStr {
++			if m, n := tryStringMapPair(buf[pos:], slab, stash, md.rtKey); n != 0 {
++				items[i] = *(*unsafe.Pointer)(unsafe.Pointer(&m))
++				pos += n
++				continue
++			}
++		}
+ 		raw, end, err := decodeMap(md, buf, pos, slab, cur, depth, stash)
+ 		if err != nil {
+ 			return end, err
+@@ -2289,6 +2434,7 @@ func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBu
+ 	case mapFastI32ListRef:
+ 		m := reuseOrMakeMap[int32, []unsafe.Pointer](stash, md.rtKey, cnt)
+ 		var prog *decProg
++		var stride uintptr
+ 		var child *decCtxBuf
+ 		for i := 0; i < cnt; i++ {
+ 			if len(buf)-pos < 4 {
+@@ -2319,10 +2465,15 @@ func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBu
+ 						return nil, pos + 5, err
+ 					}
+ 					child = cur.getChild(depth)
++					stride = md.v.V.V.S.Size()
+ 				}
+ 				// Keep a separate backing allocation for each key so that a
+ 				// retained child cannot pin objects from discarded lists.
+-				row, pos, err = readPtrStructSlice(md, prog, nil, 0, buf, pos, slab, child, depth, stash)
++				if stash == nil {
++					row, pos, err = readFreshRow(md.vBacking, prog, count, buf, pos+5, slab, child, depth, stride)
++				} else {
++					row, pos, err = readPtrStructSlice(md, prog, nil, 0, buf, pos, slab, child, depth, stash)
++				}
+ 			default:
+ 				var other []unsafe.Pointer
+ 				pos, err = decodeElem(md.v, md.vMapDesc, nil, buf, pos, unsafe.Pointer(&other), slab, md.opts, cur, depth, stash)
+diff --git a/internal/jit/codec/reuse_leaf_rows_test.go b/internal/jit/codec/reuse_leaf_rows_test.go
+new file mode 100644
+index 0000000..7f7ef81
+--- /dev/null
++++ b/internal/jit/codec/reuse_leaf_rows_test.go
+@@ -0,0 +1,227 @@
++//go:build (amd64 || arm64) && !race
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"bytes"
++	"fmt"
++	"reflect"
++	"runtime"
++	"testing"
++	"unsafe"
++
++	"github.com/stretchr/testify/require"
++)
++
++type leafRow struct {
++	ID   int32   `frugal:"1,required,i32"`
++	Text string  `frugal:"2,default,string"`
++	V    float64 `frugal:"4,default,double"`
++}
++type leafI32Group struct {
++	Rows map[int32][]*leafRow `frugal:"1,default,map<i32:list<leafRow>>"`
++	Tail int64                `frugal:"3,default,i64"`
++}
++type leafI64Group struct {
++	Rows map[int64][]*leafRow `frugal:"1,default,map<i64:list<leafRow>>"`
++}
++type leafTextGroup struct {
++	Rows map[string][]*leafRow `frugal:"1,default,map<string:list<leafRow>>"`
++}
++type leafLocal struct {
++	ID      int32 `frugal:"1,required,i32"`
++	Private string
++}
++type leafLocalGroup struct {
++	Rows map[int32][]*leafLocal `frugal:"1,default,map<i32:list<leafLocal>>"`
++}
++type leafInit struct {
++	ID      int32 `frugal:"1,required,i32"`
++	Default int64 `frugal:"2,default,i64"`
++}
++
++func (s *leafInit) InitDefault() { s.Default = 778 }
++
++type leafInitGroup struct {
++	Rows map[int32][]*leafInit `frugal:"1,default,map<i32:list<leafInit>>"`
++}
++
++func TestReuseLeafRowsReplace(t *testing.T) {
++	d := NewReusableDecoder()
++	row := []*leafRow{{9, "a", 7.25}, {10, "new", 88}}
++	var a leafI32Group
++	var b leafI64Group
++	var c leafTextGroup
++	for _, e := range []struct {
++		in, dst any
++		access  func() []*leafRow
++	}{
++		{&leafI32Group{Rows: map[int32][]*leafRow{-7: row}, Tail: 5}, &a, func() []*leafRow { return a.Rows[-7] }},
++		{&leafI64Group{Rows: map[int64][]*leafRow{1 << 48: row}}, &b, func() []*leafRow { return b.Rows[1<<48] }},
++		{&leafTextGroup{Rows: map[string][]*leafRow{"key": row}}, &c, func() []*leafRow { return c.Rows["key"] }},
++	} {
++		wire := rowWire(t, e.in)
++		n, err := d.DecodeObject(wire, e.dst)
++		require.NoError(t, err)
++		require.Equal(t, len(wire), n)
++		old := e.access()
++		require.Len(t, old, 2)
++		first, second := old[0], old[1]
++		*first = leafRow{7, "old", -8}
++		*second = leafRow{8, "another", 66}
++		buf := bytes.Clone(wire)
++		n, err = d.DecodeObject(buf, e.dst)
++		require.NoError(t, err)
++		require.Equal(t, len(wire), n)
++		for i := range buf {
++			buf[i] = 0
++		}
++		runtime.GC()
++		require.Equal(t, e.in, e.dst)
++		now := e.access()
++		require.True(t, unsafe.SliceData(old) == unsafe.SliceData(now))
++		require.Same(t, first, now[0])
++		require.Same(t, second, now[1])
++		require.Zero(t, d.stash.totalSlices)
++		require.Zero(t, d.stash.totalStructs)
++	}
++	// Changing root types must not lend old pointers to another target.
++	require.NotSame(t, a.Rows[-7][0], b.Rows[1<<48][0])
++	require.NotSame(t, b.Rows[1<<48][0], c.Rows["key"][0])
++}
++
++func TestReuseLeafRowsSparse(t *testing.T) {
++	// A single row with only field 1. In contrast to the preceding
++	// message, neither the string nor the double is present.
++	wire := []byte{13, 0, 1, 8, 15, 0, 0, 0, 1, 0, 0, 0, 5, 12, 0, 0, 0, 1, 8, 0, 1, 0, 0, 0, 42, 0, 0}
++	d := NewReusableDecoder()
++	old := &leafRow{17, "stale", 33}
++	stale := &leafRow{12, "outside", 2}
++	storage := []*leafRow{old, {7, "remove", 5}, stale}
++	out := leafI32Group{Rows: map[int32][]*leafRow{-1: storage[:2]}, Tail: 100}
++	n, err := d.DecodeObject(wire, &out)
++	require.NoError(t, err)
++	require.Equal(t, len(wire), n)
++	require.Equal(t, leafI32Group{Rows: map[int32][]*leafRow{5: {{ID: 42}}}}, out)
++	require.Same(t, old, out.Rows[5][0])
++	require.Nil(t, storage[1])
++	require.Same(t, stale, storage[2])
++	require.Equal(t, leafRow{12, "outside", 2}, *stale)
++
++	local := leafLocalGroup{Rows: map[int32][]*leafLocal{3: {{1, "cannot escape"}}}}
++	n, err = d.DecodeObject(wire, &local)
++	require.NoError(t, err)
++	require.Equal(t, len(wire), n)
++	require.Equal(t, leafLocalGroup{Rows: map[int32][]*leafLocal{5: {{ID: 42}}}}, local)
++	initial := &leafInit{1, 7}
++	initDst := leafInitGroup{Rows: map[int32][]*leafInit{1: {initial}}}
++	n, err = d.DecodeObject(wire, &initDst)
++	require.NoError(t, err)
++	require.Equal(t, len(wire), n)
++	require.NotSame(t, initial, initDst.Rows[5][0])
++	require.Equal(t, leafInit{42, 778}, *initDst.Rows[5][0])
++}
++
++func TestReuseLeafRowsAlias(t *testing.T) {
++	src := leafI32Group{Rows: map[int32][]*leafRow{}}
++	for j := int32(0); j < 6; j++ {
++		src.Rows[j] = []*leafRow{{j, fmt.Sprint(j), float64(j)}, {j + 20, "second", 55}}
++	}
++	wire := rowWire(t, &src)
++	d := NewReusableDecoder()
++	for k := 0; k < 64; k++ {
++		old := &leafRow{-1, "same", 666}
++		side := &leafRow{22, "side", 777}
++		slots := []*leafRow{old, old, nil, old, old, nil, old, side}
++		dst := leafI32Group{Rows: map[int32][]*leafRow{0: slots[:2], 1: slots[1:3], 2: slots[2:4], 3: slots[3:5], 4: slots[4:6], 5: slots[5:7]}}
++		n, err := d.DecodeObject(wire, &dst)
++		require.NoError(t, err)
++		require.Equal(t, len(wire), n)
++		require.Equal(t, src, dst)
++		require.Same(t, side, slots[7])
++		require.Equal(t, leafRow{22, "side", 777}, *side)
++		dst.Rows[1][0].Text = "changed"
++		dst.Rows[0][1] = nil
++		require.Equal(t, src.Rows[2], dst.Rows[2])
++		require.Equal(t, src.Rows[1][1], dst.Rows[1][1])
++		if k%8 == 0 {
++			runtime.GC()
++		}
++	}
++}
++
++// Every truncated prefix must preserve the cursor, error and partially
++// decoded destination, including after a previous successful message.
++func TestReuseLeafRowsRecovery(t *testing.T) {
++	src := leafI32Group{Rows: map[int32][]*leafRow{-7: {{1, "abc", 7}, {2, "def", 1.25}}}, Tail: 441}
++	wire := rowWire(t, &src)
++	d := NewReusableDecoder()
++	var dst leafI32Group
++	for i := 0; i < len(wire); i++ {
++		var fresh leafI32Group
++		want, fail := d.DecodeObject(wire[:i], &fresh)
++		require.Error(t, fail)
++		_, err := d.DecodeObject(wire, &dst)
++		require.NoError(t, err)
++		n, err := d.DecodeObject(wire[:i], &dst)
++		require.EqualError(t, err, fail.Error(), "prefix %d", i)
++		require.Equal(t, want, n)
++		require.True(t, reflect.DeepEqual(fresh, dst), "prefix %d", i)
++		n, err = d.DecodeObject(wire, &dst)
++		require.NoError(t, err)
++		require.Equal(t, len(wire), n)
++		require.Equal(t, src, dst)
++	}
++}
++
++// The ordinary i32 path skips the list header after validating it.
++// Compare every truncated prefix with the general reusable row reader.
++func TestMapListFreshRows(t *testing.T) {
++	src := leafI32Group{Rows: map[int32][]*leafRow{
++		-1: {}, 0: {{ID: 1, Text: "a"}}, 7: {{2, "bc", 1.25}, {3, "def", 1.5}, {4, "g", 3}},
++	}, Tail: 441}
++	wire := rowWire(t, &src)
++	d := NewReusableDecoder()
++	for i := range wire {
++		var ordinary, other leafI32Group
++		expected, fail := d.DecodeObject(wire[:i], &other)
++		require.Error(t, fail)
++		n, err := DecodeObject(wire[:i], &ordinary)
++		require.EqualError(t, err, fail.Error(), "cut %d", i)
++		require.Equal(t, expected, n, "cut %d", i)
++		require.Equal(t, other, ordinary, "cut %d", i)
++	}
++	var keep leafI32Group
++	n, err := DecodeObject(wire, &keep)
++	require.NoError(t, err)
++	require.Equal(t, len(wire), n)
++	require.Equal(t, src, keep)
++	for i := 0; i < 64; i++ {
++		var fresh leafI32Group
++		_, err = DecodeObject(wire, &fresh)
++		require.NoError(t, err)
++		fresh.Rows[0][0].Text = "changed"
++		fresh.Rows[7][1] = nil
++	}
++	for i := range wire {
++		wire[i] = 0
++	}
++	runtime.GC()
++	require.Equal(t, src, keep)
++}
+diff --git a/internal/jit/codec/reuse_overlap_test.go b/internal/jit/codec/reuse_overlap_test.go
+new file mode 100644
+index 0000000..7dd6482
+--- /dev/null
++++ b/internal/jit/codec/reuse_overlap_test.go
+@@ -0,0 +1,166 @@
++//go:build (arm64 || amd64) && !race
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"math/rand"
++	"runtime"
++	"testing"
++	"unsafe"
++
++	"github.com/stretchr/testify/require"
++)
++
++type overlapNode struct {
++	ID       int32          `frugal:"1,required,i32"`
++	Children []*overlapNode `frugal:"2,optional,list<overlapNode>"`
++}
++
++func TestReuseNestedSliceOverlap(t *testing.T) {
++	// The visible ranges are disjoint, but the parent has spare capacity
++	// that includes the child's slice.
++	storage := []*overlapNode{{ID: 1}, {ID: 2}, nil}
++	dst := overlapNode{Children: storage[:1]}
++	dst.Children[0].Children = storage[1:2]
++	want := overlapNode{ID: 9, Children: []*overlapNode{
++		{ID: 10, Children: []*overlapNode{{ID: 11}}},
++		{ID: 12},
++	}}
++	data, err := AppendObject(nil, &want)
++	require.NoError(t, err)
++	d := NewReusableDecoder()
++	n, err := d.DecodeObject(data, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(data), n)
++	require.Equal(t, want, dst)
++	dst.Children[1] = nil
++	require.NotNil(t, dst.Children[0].Children[0])
++}
++
++type overlapValue struct {
++	ID int64 `frugal:"1,required,i64"`
++}
++
++type overlapFields struct {
++	Lead  int64         `frugal:"1,required,i64"`
++	Value overlapValue  `frugal:"2,default,overlapValue"`
++	Other *overlapValue `frugal:"3,optional,overlapValue"`
++}
++type overlapValues struct {
++	Rows  []overlapValue `frugal:"1,default,list<overlapValue>"`
++	Other *overlapValue  `frugal:"2,optional,overlapValue"`
++}
++
++func TestReusePointerToField(t *testing.T) {
++	dst := overlapFields{}
++	dst.Other = &dst.Value
++	want := overlapFields{Lead: 1, Value: overlapValue{ID: 2}, Other: &overlapValue{ID: 3}}
++	data, err := AppendObject(nil, &want)
++	require.NoError(t, err)
++	d := NewReusableDecoder()
++	n, err := d.DecodeObject(data, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(data), n)
++	require.Equal(t, want, dst)
++	require.NotSame(t, &dst.Value, dst.Other)
++}
++
++func TestReusePointerToSlice(t *testing.T) {
++	dst := overlapValues{Rows: make([]overlapValue, 2)}
++	dst.Other = &dst.Rows[1]
++	want := overlapValues{Rows: []overlapValue{{ID: 1}, {ID: 2}}, Other: &overlapValue{ID: 3}}
++	data, err := AppendObject(nil, &want)
++	require.NoError(t, err)
++	d := NewReusableDecoder()
++	n, err := d.DecodeObject(data, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(data), n)
++	require.Equal(t, want, dst)
++	require.NotSame(t, &dst.Rows[1], dst.Other)
++}
++
++type overlapReverse struct {
++	Other *overlapValue  `frugal:"1,optional,overlapValue"`
++	Rows  []overlapValue `frugal:"2,default,list<overlapValue>"`
++}
++
++func TestReusePointerBeforeSlice(t *testing.T) {
++	dst := overlapReverse{Rows: make([]overlapValue, 2)}
++	dst.Other = &dst.Rows[1]
++	want := overlapReverse{Rows: []overlapValue{{ID: 1}, {ID: 2}}, Other: &overlapValue{ID: 3}}
++	data, err := AppendObject(nil, &want)
++	require.NoError(t, err)
++	d := NewReusableDecoder()
++	n, err := d.DecodeObject(data, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(data), n)
++	require.Equal(t, want, dst)
++	require.NotSame(t, &dst.Rows[1], dst.Other)
++}
++
++func TestReusableRanges(t *testing.T) {
++	var s reuseStash
++	data := make([]byte, 128<<10)
++	defer runtime.KeepAlive(data)
++	rng := rand.New(rand.NewSource(39))
++	type interval struct{ lo, hi int }
++	for trial := 0; trial < 24; trial++ {
++		s.wipe()
++		var accepted []interval
++		check := func(lo, n int) {
++			t.Helper()
++			hi := lo + n
++			want := true
++			for _, v := range accepted {
++				if v.lo < hi && lo < v.hi {
++					want = false
++					break
++				}
++			}
++			if got := s.reserve(unsafe.Pointer(&data[lo]), n, 1); got != want {
++				t.Fatalf("trial %d, [%d,%d), got %v, want %v", trial, lo, hi, got, want)
++			}
++			if want {
++				accepted = append(accepted, interval{lo, hi})
++			}
++		}
++		check(0, 1)
++		check(1, 7)
++		check(8, 504)
++		check(511, 2)
++		check(512, 9)
++		check(65536, 128)
++		if trial%4 == 0 {
++			check(70000, 50000)
++		}
++		for i := 0; i < 600; i++ {
++			n := rng.Intn(2000) + 1
++			check(rng.Intn(len(data)-n+1), n)
++		}
++	}
++	p := unsafe.Pointer(&data[0])
++	require.False(t, s.reserve(nil, 1, 1))
++	require.False(t, s.reserve(p, -1, 1))
++	require.False(t, s.reserve(p, 0, 1))
++	require.False(t, s.reserve(p, 1, 0))
++	require.False(t, s.reserve(p, 2, ^uintptr(0)))
++	s.reset()
++	require.Nil(t, s.ranges)
++	require.True(t, s.reserve(p, len(data), 1))
++}
+diff --git a/internal/jit/codec/reuse_rows_test.go b/internal/jit/codec/reuse_rows_test.go
+new file mode 100644
+index 0000000..53fcd9a
+--- /dev/null
++++ b/internal/jit/codec/reuse_rows_test.go
+@@ -0,0 +1,392 @@
++//go:build (amd64 || arm64) && !race
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"bytes"
++	"fmt"
++	"reflect"
++	"runtime"
++	"testing"
++	"unsafe"
++
++	"github.com/stretchr/testify/require"
++)
++
++type rowReuseCase struct {
++	Named  map[int32][]map[string]string `frugal:"1,default,map<i32:list<map<string:string>>>"`
++	Nested [][][]map[string]string       `frugal:"2,default,list<list<list<map<string:string>>>>"`
++	Flat   []map[string]string           `frugal:"3,default,list<map<string:string>>"`
++}
++
++func rowWire(t *testing.T, x any) []byte {
++	t.Helper()
++	b := make([]byte, EncodedSize(x))
++	n, err := EncodeObject(b, nil, x)
++	require.NoError(t, err)
++	require.Equal(t, len(b), n)
++	return b
++}
++
++func TestReuseRowsAlias(t *testing.T) {
++	attrs := func(n int) map[string]string { return map[string]string{"x": fmt.Sprint(n), "y": "z"} }
++	source := rowReuseCase{
++		Named:  map[int32][]map[string]string{1: {attrs(10), attrs(11)}, 2: {attrs(12)}},
++		Nested: [][][]map[string]string{{{attrs(13)}, {attrs(14), attrs(15)}}},
++		Flat:   []map[string]string{attrs(16), attrs(17)},
++	}
++	wire := rowWire(t, &source)
++	d := NewReusableDecoder()
++	for i := 0; i < 64; i++ {
++		shared := attrs(-1)
++		tables := []map[string]string{shared, shared, shared}
++		list := [][]map[string]string{tables[:1], tables[1:]}
++		dst := rowReuseCase{
++			Named:  map[int32][]map[string]string{1: tables[:1], 2: tables[1:]},
++			Nested: [][][]map[string]string{list, list[1:]},
++			Flat:   tables[1:],
++		}
++		n, err := d.DecodeObject(wire, &dst)
++		require.NoError(t, err)
++		require.Equal(t, len(wire), n)
++		require.Equal(t, source, dst)
++		dst.Named[1][0]["x"] = "changed"
++		require.Equal(t, "13", dst.Nested[0][0][0]["x"])
++		dst.Flat[0]["x"] = "also changed"
++		require.Equal(t, "11", dst.Named[1][1]["x"])
++		dst.Nested[0][0][0] = nil
++		require.Equal(t, "12", dst.Named[2][0]["x"])
++		if i%7 == 0 {
++			runtime.GC()
++		}
++		_, err = d.DecodeObject(wire[:len(wire)-1], &dst)
++		require.Error(t, err)
++		n, err = d.DecodeObject(wire, &dst)
++		require.NoError(t, err)
++		require.Equal(t, len(wire), n)
++		require.Equal(t, source, dst)
++		d.Reset()
++		require.Nil(t, d.stash.ranges)
++	}
++}
++
++type rowReuseMaps struct {
++	Tables map[int32][]map[string]string `frugal:"1,default,map<i32:list<map<string:string>>>"`
++}
++
++func TestReuseRowsStorage(t *testing.T) {
++	d := NewReusableDecoder()
++	var dst rowReuseMaps
++	wire := rowWire(t, &rowReuseMaps{Tables: map[int32][]map[string]string{2: {{"k": "v", "one": "two"}}}})
++	next := rowWire(t, &rowReuseMaps{Tables: map[int32][]map[string]string{5: {{"x": "y", "a": "b"}}}})
++	n, err := d.DecodeObject(wire, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(wire), n)
++	old := dst.Tables[2]
++	prev := unsafe.SliceData(old)
++	table := old[0]
++	data := bytes.Clone(next)
++	n, err = d.DecodeObject(data, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(next), n)
++	for k := range data {
++		data[k] = 0
++	}
++	runtime.GC()
++	require.Len(t, dst.Tables, 1)
++	require.Equal(t, map[string]string{"x": "y", "a": "b"}, dst.Tables[5][0])
++	require.True(t, prev == unsafe.SliceData(dst.Tables[5]))
++	require.True(t, *(*unsafe.Pointer)(unsafe.Pointer(&table)) == *(*unsafe.Pointer)(unsafe.Pointer(&dst.Tables[5][0])))
++	n, err = d.DecodeObject(wire, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(wire), n)
++	require.Equal(t, map[string]string{"k": "v", "one": "two"}, dst.Tables[2][0])
++}
++
++// The view carries spare capacity, but the decoder must not erase
++// entries outside the previous value's visible prefix on a smaller read.
++func TestReuseRowsHiddenTail(t *testing.T) {
++	empty := &rowReuseMaps{Tables: map[int32][]map[string]string{}}
++	wire := rowWire(t, empty)
++	backing := []map[string]string{{"old": "row"}, {"still": "owned"}}
++	dst := rowReuseMaps{Tables: map[int32][]map[string]string{1: backing[:1]}}
++	d := NewReusableDecoder()
++	n, err := d.DecodeObject(wire, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(wire), n)
++	require.Equal(t, empty, &dst)
++	require.Equal(t, map[string]string{"still": "owned"}, backing[1])
++}
++
++type rowChild struct {
++	N     int32  `frugal:"1,required,i32"`
++	Label string `frugal:"2,default,string"`
++}
++
++type rowPointerCase struct {
++	Direct []*rowChild                   `frugal:"1,optional,list<rowChild>"`
++	ByID   map[int32][]*rowChild         `frugal:"2,optional,map<i32:list<rowChild>>"`
++	Nested [][]*rowChild                 `frugal:"3,optional,list<list<rowChild>>"`
++	Tables map[int32][]map[string]string `frugal:"4,optional,map<i32:list<map<string:string>>>"`
++}
++
++// Harvesting *rowChild through a map or nested list can change which
++// decoder the next flat list runs. Check the error and partial value at
++// every cut, including after the header of the first child's first field.
++func TestReuseRowsPartial(t *testing.T) {
++	list := []*rowChild{{1, "a"}, {2, "bb"}, {3, "ccc"}}
++	input := rowWire(t, &rowPointerCase{Direct: list})
++	d := NewReusableDecoder()
++	for _, warm := range []rowPointerCase{
++		{ByID: map[int32][]*rowChild{1: list}},
++		{Nested: [][]*rowChild{list}},
++		{Tables: map[int32][]map[string]string{1: {{"k": "v"}}}},
++	} {
++		pre := rowWire(t, &warm)
++		for i := 0; i < len(input); i++ {
++			var dst, fresh rowPointerCase
++			d.Reset()
++			n, err := d.DecodeObject(pre, &dst)
++			require.NoError(t, err)
++			require.Equal(t, len(pre), n)
++			expected, wantErr := d.DecodeObject(input[:i], &fresh)
++			require.Error(t, wantErr)
++			n, err = d.DecodeObject(input[:i], &dst)
++			require.Equal(t, expected, n, "cut %d", i)
++			require.EqualError(t, err, wantErr.Error(), "cut %d", i)
++			require.Equal(t, fresh, dst, "cut %d", i)
++		}
++	}
++}
++
++func TestReuseRowsBound(t *testing.T) {
++	old := make([]map[string]string, maxStashStructs+1)
++	old[0] = map[string]string{"untouched": "too large"}
++	dst := rowReuseMaps{Tables: map[int32][]map[string]string{1: old}}
++	src := &rowReuseMaps{Tables: map[int32][]map[string]string{1: {{"key": "new"}}}}
++	wire := rowWire(t, src)
++	d := NewReusableDecoder()
++	n, err := d.DecodeObject(wire, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(wire), n)
++	require.Equal(t, src, &dst)
++	require.Equal(t, map[string]string{"untouched": "too large"}, old[0])
++	require.False(t, unsafe.SliceData(old) == unsafe.SliceData(dst.Tables[1]))
++	require.Zero(t, d.stash.totalSlices)
++	require.Zero(t, d.stash.totalMaps)
++	require.Zero(t, d.stash.totalStructs)
++}
++
++func TestReuseRowsNestedStorage(t *testing.T) {
++	src := &rowReuseCase{Named: map[int32][]map[string]string{}, Nested: [][][]map[string]string{{{{"a": "b"}}}}, Flat: []map[string]string{}}
++	wire := rowWire(t, src)
++	d := NewReusableDecoder()
++	var dst rowReuseCase
++	n, err := d.DecodeObject(wire, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(wire), n)
++	prev := dst.Nested[0][0][0]
++	inner := unsafe.SliceData(dst.Nested[0][0])
++	middle := unsafe.SliceData(dst.Nested[0])
++	outer := unsafe.SliceData(dst.Nested)
++	prev["stale"] = "must disappear"
++	n, err = d.DecodeObject(wire, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(wire), n)
++	require.Equal(t, src, &dst)
++	require.True(t, outer == unsafe.SliceData(dst.Nested))
++	require.True(t, middle == unsafe.SliceData(dst.Nested[0]))
++	require.True(t, inner == unsafe.SliceData(dst.Nested[0][0]))
++	require.True(t, *(*unsafe.Pointer)(unsafe.Pointer(&prev)) == *(*unsafe.Pointer)(unsafe.Pointer(&dst.Nested[0][0][0])))
++}
++
++// The budget counts visits, including empty values. Keep the outer map
++// and recover a bounded subset of its rows at the 256/257 boundary.
++func TestReuseRowsOuterLimit(t *testing.T) {
++	for _, n := range []int{maxStashMaps - 1, maxStashMaps, maxStashMaps + 1, 2*maxStashMaps + 1} {
++		src := rowReuseMaps{Tables: make(map[int32][]map[string]string, n)}
++		for i := 0; i < n; i++ {
++			src.Tables[int32(i)] = []map[string]string{{"a": fmt.Sprint(i), "b": "c"}}
++		}
++		d := NewReusableDecoder()
++		wire := rowWire(t, &src)
++		var dst rowReuseMaps
++		_, err := d.DecodeObject(wire, &dst)
++		require.NoError(t, err)
++		old := dst.Tables
++		rows := make(map[*map[string]string]bool, n)
++		for _, v := range old {
++			rows[unsafe.SliceData(v)] = true
++		}
++		count, err := d.DecodeObject(wire, &dst)
++		require.NoError(t, err)
++		require.Equal(t, len(wire), count)
++		require.Equal(t, src, dst)
++		require.True(t, *(*unsafe.Pointer)(unsafe.Pointer(&old)) == *(*unsafe.Pointer)(unsafe.Pointer(&dst.Tables)))
++		same := 0
++		for _, v := range dst.Tables {
++			if rows[unsafe.SliceData(v)] {
++				same++
++			}
++		}
++		require.Greater(t, same, 0)
++		require.LessOrEqual(t, same, maxStashSlices)
++	}
++}
++
++func TestReuseRowsDropLargeTable(t *testing.T) {
++	large := make(map[string]string, maxRowMapEntries+1)
++	for i := 0; i <= maxRowMapEntries; i++ {
++		large[fmt.Sprint(i)] = "discarded"
++	}
++	dst := rowReuseMaps{Tables: map[int32][]map[string]string{1: {large}}}
++	src := rowReuseMaps{Tables: map[int32][]map[string]string{1: {{"a": "b", "c": "d"}}}}
++	d := NewReusableDecoder()
++	wire := rowWire(t, &src)
++	n, err := d.DecodeObject(wire, &dst)
++	require.NoError(t, err)
++	require.Equal(t, len(wire), n)
++	require.Equal(t, src, dst)
++	require.Len(t, large, maxRowMapEntries+1)
++	require.False(t, *(*unsafe.Pointer)(unsafe.Pointer(&large)) == *(*unsafe.Pointer)(unsafe.Pointer(&dst.Tables[1][0])))
++}
++
++func TestReuseRowsRetireShrunkTables(t *testing.T) {
++	src := rowReuseMaps{Tables: map[int32][]map[string]string{1: {{"a": "b", "c": "d"}}}}
++	wire := rowWire(t, &src)
++	for _, fill := range []bool{false, true} {
++		old := make(map[string]string, 8192)
++		if fill {
++			for i := 0; i < 8192; i++ {
++				old[fmt.Sprint(i)] = "v"
++			}
++			for k := range old {
++				delete(old, k)
++			}
++		}
++		old["a"], old["c"] = "b", "d"
++		dst := rowReuseMaps{Tables: map[int32][]map[string]string{1: {old}}}
++		d := NewReusableDecoder()
++		for i := 0; i < rowMapRenewalPeriod+4; i++ {
++			n, err := d.DecodeObject(wire, &dst)
++			require.NoError(t, err)
++			require.Equal(t, len(wire), n)
++			require.Equal(t, src, dst)
++			same := *(*unsafe.Pointer)(unsafe.Pointer(&old)) == *(*unsafe.Pointer)(unsafe.Pointer(&dst.Tables[1][0]))
++			if i == 0 {
++				require.True(t, same)
++			}
++			if i >= rowMapRenewalPeriod-1 {
++				require.False(t, same)
++			}
++		}
++		runtime.KeepAlive(old)
++	}
++}
++
++// A value with cap == len == 1 may keep a much larger backing array
++// alive. An individual pointer may keep an entire []T alive as well.
++func TestReuseRowsDropHiddenStorage(t *testing.T) {
++	input := leafI32Group{Rows: map[int32][]*leafRow{7: {{42, "v", 3}}}}
++	wire := rowWire(t, &input)
++	var dst leafI32Group
++	d := NewReusableDecoder()
++	for _, start := range []int{0, 1, 3, 7, 8, 29, 62, 63, 127} {
++		for i := 0; i < start; i++ {
++			_, err := d.DecodeObject(wire, &dst)
++			require.NoError(t, err)
++		}
++		backing := make([]leafRow, 8192)
++		pointers := make([]*leafRow, len(backing))
++		pointers[0] = &backing[4096]
++		pointers[4097] = &backing[8191]
++		backing[8191].Text = "tail"
++		dst.Rows = map[int32][]*leafRow{7: pointers[:1:1]}
++		for i := 0; i < rowMapRenewalPeriod; i++ {
++			n, err := d.DecodeObject(wire, &dst)
++			require.NoError(t, err)
++			require.Equal(t, len(wire), n)
++			require.Equal(t, input, dst)
++		}
++		require.NotSame(t, &backing[4096], dst.Rows[7][0])
++		require.False(t, unsafe.SliceData(pointers) == unsafe.SliceData(dst.Rows[7]))
++		require.Same(t, &backing[8191], pointers[4097])
++		require.Equal(t, "tail", backing[8191].Text)
++	}
++	runtime.KeepAlive(dst)
++}
++
++func TestReuseRowsInterleave(t *testing.T) {
++	src := rowReuseMaps{Tables: map[int32][]map[string]string{2: {{"x": "1", "y": "2"}}}}
++	wire := rowWire(t, &src)
++	for _, width := range []int{1, 2, 8, 64, 65, 67, 128, 131} {
++		t.Run(fmt.Sprint(width), func(t *testing.T) {
++			dst := make([]rowReuseMaps, width)
++			old := make([]map[string]string, width)
++			buffers := make([][]map[string]string, width)
++			d := NewReusableDecoder()
++			for i := range dst {
++				old[i] = make(map[string]string, 512)
++				old[i]["x"] = "old"
++				backing := make([]map[string]string, 256)
++				backing[0] = old[i]
++				backing[255] = map[string]string{"tail": "intact"}
++				buffers[i] = backing
++				dst[i].Tables = map[int32][]map[string]string{2: backing[:1:1]}
++			}
++			for k := 0; k < rowMapRenewalPeriod; k++ {
++				for i := range dst {
++					n, err := d.DecodeObject(wire, &dst[i])
++					if err != nil || n != len(wire) || len(dst[i].Tables[2]) != 1 || dst[i].Tables[2][0]["x"] != "1" || dst[i].Tables[2][0]["y"] != "2" {
++						t.Fatalf("target %d pass %d failed at %d: %v", i, k, n, err)
++					}
++				}
++			}
++			for i := range dst {
++				row := dst[i].Tables[2]
++				require.False(t, unsafe.SliceData(row) == unsafe.SliceData(buffers[i]))
++				require.NotEqual(t, reflect.ValueOf(old[i]).Pointer(), reflect.ValueOf(row[0]).Pointer())
++				require.Equal(t, "intact", buffers[i][255]["tail"])
++			}
++			runtime.KeepAlive(old)
++		})
++	}
++}
++
++func TestReuseRowsRootSlot(t *testing.T) {
++	d := NewReusableDecoder()
++	dst := new(rowReuseMaps)
++	s := &d.stash
++	s.nextGen()
++	addr := unsafe.Pointer(dst)
++	h := (uintptr(addr) >> 4) ^ (uintptr(addr) >> 13)
++	slot := &s.seen[h&(seenTableSize-1)]
++	slot.ptr, slot.gen, slot.rowPhase = uintptr(addr)^1, 1, 7
++	s.nextGen()
++	s.markRoot(addr)
++	require.True(t, s.renewStorage(addr))
++	require.False(t, s.markSeen(addr))
++	require.Equal(t, uint8(1), slot.rowPhase)
++	s.gen = ^uint32(0)
++	s.nextGen()
++	s.markRoot(addr)
++	require.Equal(t, uint8(1), slot.rowPhase)
++	require.False(t, s.renewStorage(addr))
++	runtime.KeepAlive(dst)
++}
+diff --git a/internal/jit/codec/reuse_unmapped_test.go b/internal/jit/codec/reuse_unmapped_test.go
+new file mode 100644
+index 0000000..dec1ec2
+--- /dev/null
++++ b/internal/jit/codec/reuse_unmapped_test.go
+@@ -0,0 +1,76 @@
++//go:build (amd64 || arm64) && !race
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"testing"
++	"unsafe"
++
++	"github.com/stretchr/testify/require"
++)
++
++type ReuseOutside struct {
++	Data map[string]string `frugal:"11,default,map<string:string>"`
++}
++type reuseUnmapped struct {
++	Value int32 `frugal:"1,default,i32"`
++	Cache map[string]string
++	Other *ReuseOutside
++	ReuseOutside
++}
++
++func TestReuseUnmappedState(t *testing.T) {
++	// The decoder resets all destination fields, but a reference that
++	// the schema ignores is not an offer to reuse its pointee.
++	saved := map[string]string{"key": "value"}
++	other := &ReuseOutside{Data: map[string]string{"other": "obj"}}
++	embedded := map[string]string{"nested": "data"}
++	dst := reuseUnmapped{Value: 1, Cache: saved, Other: other, ReuseOutside: ReuseOutside{Data: embedded}}
++	d := NewReusableDecoder()
++	n, err := d.DecodeObject([]byte{8, 0, 1, 0, 0, 0, 42, 0}, &dst)
++	require.NoError(t, err)
++	require.Equal(t, 8, n)
++	require.Equal(t, reuseUnmapped{Value: 42}, dst)
++	require.Equal(t, map[string]string{"key": "value"}, saved)
++	require.Equal(t, map[string]string{"other": "obj"}, other.Data)
++	require.Equal(t, map[string]string{"nested": "data"}, embedded)
++}
++
++type reuseRecursiveMeta map[string]reuseRecursiveMeta
++
++type reuseTaggedCase struct {
++	Map      map[string]string `thrift:"map,1,default"`
++	Metadata reuseRecursiveMeta
++}
++
++func TestReuseTaggedContainer(t *testing.T) {
++	d := NewReusableDecoder()
++	before := map[string]string{"old": "discard"}
++	extra := reuseRecursiveMeta{"metadata": nil}
++	target := reuseTaggedCase{Map: before, Metadata: extra}
++	// A recursive map hidden from the wire must not enter plan construction.
++	wire := []byte{13, 0, 1, 11, 11, 0, 0, 0, 1, 0, 0, 0, 1, 'x', 0, 0, 0, 1, 'y', 0}
++	n, err := d.DecodeObject(wire, &target)
++	require.NoError(t, err)
++	require.Equal(t, len(wire), n)
++	require.Equal(t, map[string]string{"x": "y"}, target.Map)
++	require.True(t, *(*unsafe.Pointer)(unsafe.Pointer(&before)) == *(*unsafe.Pointer)(unsafe.Pointer(&target.Map)))
++	require.Nil(t, target.Metadata)
++	require.Equal(t, reuseRecursiveMeta{"metadata": nil}, extra)
++}
+diff --git a/internal/jit/codec/short_strings_test.go b/internal/jit/codec/short_strings_test.go
+new file mode 100644
+index 0000000..fc1d076
+--- /dev/null
++++ b/internal/jit/codec/short_strings_test.go
+@@ -0,0 +1,120 @@
++//go:build (arm64 || amd64) && !race
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"bytes"
++	"encoding/binary"
++	"runtime"
++	"strings"
++	"testing"
++	"unsafe"
++
++	"github.com/stretchr/testify/require"
++)
++
++func stringRunWire(values ...string) []byte {
++	var buf []byte
++	for _, v := range values {
++		buf = binary.BigEndian.AppendUint32(buf, uint32(len(v)))
++		buf = append(buf, v...)
++	}
++	return buf
++}
++
++func TestShortStringsCommit(t *testing.T) {
++	const limit = defaultSlabSize / 2
++	long := strings.Repeat("a", limit-3)
++	s := noscanSlab{buf: make([]byte, 2*limit)}
++	list := stringRunWire(long, "bc", "d")
++	var values [3]string
++	require.Equal(t, len(list), tryStringTriple(list, values[:], &s))
++	require.Equal(t, limit, s.pos)
++	pair := append([]byte{11, 11, 0, 0, 0, 2}, stringRunWire("k", long, "k", "z")...)
++	recycled := make(map[string]string)
++	stash := new(reuseStash)
++	stash.pushMap(1, *(*unsafe.Pointer)(unsafe.Pointer(&recycled)))
++	got, n := tryStringMapPair(pair, &s, stash, 1)
++	require.Equal(t, len(pair), n)
++	require.Equal(t, 2*limit, s.pos)
++	require.Equal(t, 0, stash.totalMaps)
++	for _, wire := range [][]byte{list, pair} {
++		for j := range wire {
++			wire[j] = 0
++		}
++	}
++	runtime.GC()
++	require.Equal(t, [3]string{long, "bc", "d"}, values)
++	require.Equal(t, map[string]string{"k": "z"}, got)
++	got["new"] = "value"
++	require.Equal(t, "value", recycled["new"])
++}
++
++func TestShortStringsMiss(t *testing.T) {
++	list := stringRunWire("a", "bb", "ccc")
++	pair := append([]byte{11, 11, 0, 0, 0, 2}, stringRunWire("a", "bb", "ccc", "dddd")...)
++	s := noscanSlab{buf: bytes.Repeat([]byte{0xcc}, 24), pos: 4}
++	original := bytes.Clone(s.buf)
++	old := make(map[string]string)
++	stash := new(reuseStash)
++	stash.pushMap(1, *(*unsafe.Pointer)(unsafe.Pointer(&old)))
++	check := func(data []byte, isMap bool) {
++		t.Helper()
++		if isMap {
++			got, n := tryStringMapPair(data, &s, stash, 1)
++			require.Nil(t, got)
++			require.Zero(t, n)
++			require.Equal(t, 1, stash.totalMaps)
++		} else {
++			before := [3]string{"before", "any", "write"}
++			dst := before
++			require.Zero(t, tryStringTriple(data, dst[:], &s))
++			require.Equal(t, before, dst)
++		}
++		require.Equal(t, 4, s.pos)
++		require.Equal(t, original, s.buf)
++	}
++	for i := range list {
++		check(list[:i], false)
++	}
++	for i := range pair {
++		check(pair[:i], true)
++	}
++	for _, off := range []int{0, 5, 11, 18} {
++		for _, bad := range []uint32{0, 0x80000000, 0xffffffff} {
++			if off < 18 {
++				b := bytes.Clone(list)
++				binary.BigEndian.PutUint32(b[off:], bad)
++				check(b, false)
++			}
++			b := bytes.Clone(pair)
++			binary.BigEndian.PutUint32(b[6+off:], bad)
++			check(b, true)
++		}
++	}
++	for _, off := range []int{0, 1, 5} {
++		b := bytes.Clone(pair)
++		b[off]++
++		check(b, true)
++	}
++	s.buf = s.buf[:9]
++	original = original[:9]
++	check(list, false)
++	check(pair, true)
++}
+diff --git a/internal/jit/codec/string_slot_test.go b/internal/jit/codec/string_slot_test.go
+new file mode 100644
+index 0000000..4910a58
+--- /dev/null
++++ b/internal/jit/codec/string_slot_test.go
+@@ -0,0 +1,74 @@
++//go:build (arm64 || amd64) && !race
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"reflect"
++	"runtime"
++	"strings"
++	"testing"
++	"unsafe"
++
++	"github.com/cloudwego/frugal/internal/opts"
++	"github.com/stretchr/testify/require"
++)
++
++type pointerText struct {
++	First  *string `frugal:"1,optional,string"`
++	Second *string `frugal:"2,optional,string"`
++	Last   *string `frugal:"3,optional,string"`
++}
++
++func TestLargeStringSlotOwnership(t *testing.T) {
++	typ := reflect.TypeOf(pointerText{})
++	prog, err := resolveDecoder(rtypeKey(typ), typ, opts.GetDefaultOptions())
++	require.NoError(t, err)
++	for _, n := range []int{defaultSlabSize / 2, defaultSlabSize/2 + 1, 64 << 10} {
++		first, second, last := "head", strings.Repeat("x", n), "tail"
++		input := pointerText{&first, &second, &last}
++		wire, err := AppendObject(nil, &input)
++		require.NoError(t, err)
++		// Start from a known header array so the retention check doesn't
++		// depend on sync.Pool reuse or GC scheduling.
++		slab := noscanSlab{buf: make([]byte, defaultSlabSize), strBuf: make([]string, defaultStrSlabLen)}
++		var got pointerText
++		used, err := runDecode(prog, wire, unsafe.Pointer(&got), &slab, &decCtxBuf{}, 0, nil)
++		require.NoError(t, err)
++		require.Equal(t, len(wire), used)
++		for i := range wire {
++			wire[i] = 0
++		}
++		runtime.GC()
++		require.Equal(t, input, got)
++		require.Same(t, &slab.strBuf[0], got.First)
++		if n > defaultSlabSize/2 {
++			require.Equal(t, 2, slab.strPos)
++			require.Same(t, &slab.strBuf[1], got.Last)
++			for i := range slab.strBuf {
++				require.NotSame(t, &slab.strBuf[i], got.Second)
++			}
++		} else {
++			require.Equal(t, 3, slab.strPos)
++			require.Same(t, &slab.strBuf[1], got.Second)
++		}
++		*got.Second = "changed"
++		require.Equal(t, first, *got.First)
++		require.Equal(t, last, *got.Last)
++	}
++}
+diff --git a/tests/apache_containers_test.go b/tests/apache_containers_test.go
+new file mode 100644
+index 0000000..b2c096c
+--- /dev/null
++++ b/tests/apache_containers_test.go
+@@ -0,0 +1,285 @@
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package tests
++
++import (
++	"bytes"
++	"fmt"
++	"runtime"
++	"sort"
++	"strings"
++	"testing"
++
++	"github.com/apache/thrift/lib/go/thrift"
++	"github.com/cloudwego/frugal"
++	"github.com/stretchr/testify/require"
++)
++
++type containerInterop struct {
++	ID      int32                         `frugal:"1,required,i32"`
++	Strings []string                      `frugal:"2,default,list<string>"`
++	Attrs   map[string]string             `frugal:"3,default,map<string:string>"`
++	Groups  map[int32][]map[string]string `frugal:"4,default,map<i32:list<map<string:string>>>"`
++	Title   *string                       `frugal:"5,optional,string"`
++	Blob    []byte                        `frugal:"6,default,binary"`
++}
++
++// The reference writer deliberately changes field order and inserts an
++// unknown nested container. No Tero code is used to construct the input.
++func writeContainerApache(t *testing.T, v *containerInterop, duplicate bool) []byte {
++	t.Helper()
++	mem := thrift.NewTMemoryBuffer()
++	p := thrift.NewTBinaryProtocolTransport(mem)
++	check := func(err error) { t.Helper(); require.NoError(t, err) }
++	writeMap := func(m map[string]string) {
++		keys := make([]string, 0, len(m))
++		for k := range m {
++			keys = append(keys, k)
++		}
++		sort.Strings(keys)
++		check(p.WriteMapBegin(thrift.STRING, thrift.STRING, len(m)))
++		for _, k := range keys {
++			check(p.WriteString(k))
++			check(p.WriteString(m[k]))
++		}
++		check(p.WriteMapEnd())
++	}
++	check(p.WriteStructBegin("containerInterop"))
++	check(p.WriteFieldBegin("Groups", thrift.MAP, 4))
++	check(p.WriteMapBegin(thrift.I32, thrift.LIST, len(v.Groups)))
++	for _, key := range []int32{-1234567, 17, 32769} {
++		row, ok := v.Groups[key]
++		if !ok {
++			continue
++		}
++		check(p.WriteI32(key))
++		check(p.WriteListBegin(thrift.MAP, len(row)))
++		for _, attrs := range row {
++			writeMap(attrs)
++		}
++		check(p.WriteListEnd())
++	}
++	check(p.WriteMapEnd())
++	check(p.WriteFieldEnd())
++	check(p.WriteFieldBegin("Ignored", thrift.LIST, 193))
++	check(p.WriteListBegin(thrift.SET, 1))
++	check(p.WriteSetBegin(thrift.STRING, 2))
++	check(p.WriteString("ignore"))
++	check(p.WriteString("me"))
++	check(p.WriteSetEnd())
++	check(p.WriteListEnd())
++	check(p.WriteFieldEnd())
++	check(p.WriteFieldBegin("Strings", thrift.LIST, 2))
++	check(p.WriteListBegin(thrift.STRING, len(v.Strings)))
++	for _, s := range v.Strings {
++		check(p.WriteString(s))
++	}
++	check(p.WriteListEnd())
++	check(p.WriteFieldEnd())
++	if v.Title != nil {
++		check(p.WriteFieldBegin("Title", thrift.STRING, 5))
++		check(p.WriteString(*v.Title))
++		check(p.WriteFieldEnd())
++	}
++	check(p.WriteFieldBegin("Attrs", thrift.MAP, 3))
++	if duplicate {
++		check(p.WriteMapBegin(thrift.STRING, thrift.STRING, 2))
++		for _, item := range []string{"dup", "old", "dup", "last"} {
++			check(p.WriteString(item))
++		}
++		check(p.WriteMapEnd())
++	} else {
++		writeMap(v.Attrs)
++	}
++	check(p.WriteFieldEnd())
++	check(p.WriteFieldBegin("Blob", thrift.STRING, 6))
++	check(p.WriteBinary(v.Blob))
++	check(p.WriteFieldEnd())
++	check(p.WriteFieldBegin("ID", thrift.I32, 1))
++	check(p.WriteI32(v.ID))
++	check(p.WriteFieldEnd())
++	check(p.WriteFieldStop())
++	check(p.WriteStructEnd())
++	return mem.Bytes()
++}
++
++// Read by field id and reject unexpected types or repeated keys emitted
++// by the encoder. Map iteration order has no significance.
++func readContainerApache(t *testing.T, wire []byte) containerInterop {
++	t.Helper()
++	mem := thrift.NewTMemoryBuffer()
++	_, err := mem.Write(wire)
++	require.NoError(t, err)
++	p := thrift.NewTBinaryProtocolTransport(mem)
++	check := func(err error) { t.Helper(); require.NoError(t, err) }
++	text := func() string { s, e := p.ReadString(); check(e); return s }
++	readMap := func() map[string]string {
++		kt, vt, n, e := p.ReadMapBegin()
++		check(e)
++		require.Equal(t, thrift.TType(thrift.STRING), kt)
++		require.Equal(t, thrift.TType(thrift.STRING), vt)
++		require.True(t, n >= 0 && n <= 1000)
++		m := make(map[string]string, n)
++		for i := 0; i < n; i++ {
++			k := text()
++			_, ok := m[k]
++			require.False(t, ok)
++			m[k] = text()
++		}
++		check(p.ReadMapEnd())
++		return m
++	}
++	_, err = p.ReadStructBegin()
++	check(err)
++	var out containerInterop
++	tags := map[int16]thrift.TType{1: thrift.I32, 2: thrift.LIST, 3: thrift.MAP, 4: thrift.MAP, 5: thrift.STRING, 6: thrift.STRING}
++	for {
++		_, tt, id, e := p.ReadFieldBegin()
++		check(e)
++		if tt == thrift.STOP {
++			break
++		}
++		require.Equal(t, tags[id], tt)
++		delete(tags, id)
++		switch id {
++		case 1:
++			out.ID, e = p.ReadI32()
++			check(e)
++		case 2:
++			tag, n, err := p.ReadListBegin()
++			check(err)
++			require.Equal(t, thrift.TType(thrift.STRING), tag)
++			require.True(t, n >= 0 && n <= 2048)
++			out.Strings = make([]string, n)
++			for i := range out.Strings {
++				out.Strings[i] = text()
++			}
++			check(p.ReadListEnd())
++		case 3:
++			out.Attrs = readMap()
++		case 4:
++			k, v, n, err := p.ReadMapBegin()
++			check(err)
++			require.Equal(t, thrift.TType(thrift.I32), k)
++			require.Equal(t, thrift.TType(thrift.LIST), v)
++			require.True(t, n >= 0 && n <= 1000)
++			out.Groups = make(map[int32][]map[string]string, n)
++			for i := 0; i < n; i++ {
++				key, err := p.ReadI32()
++				check(err)
++				_, ok := out.Groups[key]
++				require.False(t, ok)
++				tag, count, err := p.ReadListBegin()
++				check(err)
++				require.Equal(t, thrift.TType(thrift.MAP), tag)
++				require.True(t, count >= 0 && count <= 1024)
++				row := make([]map[string]string, count)
++				for j := range row {
++					row[j] = readMap()
++				}
++				check(p.ReadListEnd())
++				out.Groups[key] = row
++			}
++			check(p.ReadMapEnd())
++		case 5:
++			s := text()
++			out.Title = &s
++		case 6:
++			out.Blob, e = p.ReadBinary()
++			check(e)
++		default:
++			t.Fatalf("unexpected field %d", id)
++		}
++		check(p.ReadFieldEnd())
++	}
++	delete(tags, 5)
++	require.Empty(t, tags)
++	check(p.ReadStructEnd())
++	require.Zero(t, mem.Len())
++	return out
++}
++
++func TestApacheContainerInterop(t *testing.T) {
++	d := frugal.NewReusableDecoder()
++	var reused containerInterop
++	for i, count := range []int{3, 0, 1, 2, 3, 8, 9, 15, 16, 17, 18, 32, 64, 127, 256, 1025, 3} {
++		t.Run(fmt.Sprintf("n%d-case%d", count, i), func(t *testing.T) {
++			v := containerInterop{ID: int32(-i - 1), Strings: make([]string, count),
++				Attrs:  map[string]string{"x": "y", "\x00s": "\xff\x80"},
++				Groups: map[int32][]map[string]string{-1234567: {}, 17: {{}, {"a": "b", "c": "d"}}, 32769: {{"世界": "\x00", "z": "42"}}},
++				Blob:   []byte{0xff, 0, 0x12, 0x80}}
++			for j := range v.Strings {
++				n := []int{1, 2, 3, 0, 31, 32, 33, 63, 64, 65, 2047, 2048, 2049}[(j+i)%13]
++				if count == 3 {
++					n = j + 1
++				}
++				v.Strings[j] = strings.Repeat(string([]byte{byte(j + 1)}), n)
++			}
++			if i%3 != 1 {
++				s := strings.Repeat("p", []int{65536, 3, 2048, 2049}[i%4])
++				v.Title = &s
++			}
++			duplicate := i%4 == 2
++			if duplicate {
++				v.Attrs = map[string]string{"dup": "last"}
++			}
++			wire := writeContainerApache(t, &v, duplicate)
++			stream := append(bytes.Clone(wire), wire...)
++			var owned containerInterop
++			n, err := frugal.DecodeObject(stream, &owned)
++			require.NoError(t, err)
++			require.Equal(t, len(wire), n)
++			_, err = d.DecodeObject(stream[:len(wire)-1], &reused)
++			require.Error(t, err)
++			used, err := d.DecodeObject(stream[n:], &reused)
++			require.NoError(t, err)
++			require.Equal(t, len(wire), used)
++			for k := range stream {
++				stream[k] = 0x9d
++			}
++			if i%5 == 0 {
++				runtime.GC()
++			}
++			require.Equal(t, v, owned)
++			require.Equal(t, v, reused)
++			for _, got := range []*containerInterop{&owned, &reused} {
++				for round := 0; round < 2; round++ {
++					size := frugal.EncodedSize(got)
++					require.True(t, size > 0 && size < 5<<20)
++					buf := bytes.Repeat([]byte{0x71}, size+8)
++					n, err := frugal.EncodeObject(buf[:size], nil, got)
++					require.NoError(t, err)
++					require.Equal(t, size, n)
++					require.Equal(t, bytes.Repeat([]byte{0x71}, 8), buf[size:])
++					require.Equal(t, *got, readContainerApache(t, buf[:size]))
++					out, err := frugal.AppendObject([]byte("pre"), got)
++					require.NoError(t, err)
++					require.Equal(t, size+3, len(out))
++					require.Equal(t, "pre", string(out[:3]))
++					require.Equal(t, *got, readContainerApache(t, out[3:]))
++					if round == 0 {
++						got.Groups[17][1]["fresh"] = "changed"
++						got.Attrs["long"] = strings.Repeat("x", 2201)
++						delete(got.Attrs, "x")
++						got.Strings = append(got.Strings, "more")
++						got.Blob[0] ^= 0x1a
++					}
++				}
++			}
++		})
++	}
++}
+diff --git a/tests/synthetic_checks_test.go b/tests/synthetic_checks_test.go
+new file mode 100644
+index 0000000..436b050
+--- /dev/null
++++ b/tests/synthetic_checks_test.go
+@@ -0,0 +1,181 @@
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package tests
++
++import (
++	"bytes"
++	"crypto/sha256"
++	"reflect"
++	"sort"
++	"testing"
++)
++
++func TestSyntheticSchedule(t *testing.T) {
++	cfg, err := simConfigFrom(simDefault)
++	if err != nil {
++		t.Fatal(err)
++	}
++	gen := func(name string, seed int64) *simTrace {
++		trace, e := simGenerate(cfg, name, seed)
++		if e != nil {
++			t.Fatal(e)
++		}
++		if len(trace.frames) != cfg.Batch {
++			t.Fatal("batch size")
++		}
++		return trace
++	}
++	a := gen("Fleet", 7301)
++	counts := map[string]int{}
++	kinds := map[string]int{}
++	for _, f := range a.frames {
++		counts[f.service]++
++		kinds[f.kind]++
++	}
++	if !reflect.DeepEqual(counts, map[string]int{"Gateway": 600, "Feed": 300, "Batch": 100}) || len(kinds) != 15 {
++		t.Fatal(counts, kinds)
++	}
++	if gen("Fleet", 7301).digest != a.digest || gen("Fleet", 7302).digest == a.digest {
++		t.Fatal("seed reproducibility")
++	}
++	bag := func(x *simTrace) []string {
++		var out []string
++		for _, f := range x.frames {
++			h := sha256.Sum256(f.wire)
++			out = append(out, f.kind+string(h[:]))
++		}
++		sort.Strings(out)
++		return out
++	}
++	b := gen("Burst", 7301)
++	if !reflect.DeepEqual(bag(a), bag(b)) || a.digest == b.digest {
++		t.Fatal("burst ordering changed the workload")
++	}
++	c := gen("Evolved", 7301)
++	evolved := 0
++	for i, f := range c.frames {
++		if f.evolved {
++			evolved++
++		}
++		if !reflect.DeepEqual(f.value, a.frames[i].value) || f.evolved == bytes.Equal(f.wire, a.frames[i].wire) {
++			t.Fatal(i)
++		}
++	}
++	if evolved != 200 {
++		t.Fatal(evolved)
++	}
++	for name, n := range map[string]int{"Plus1": 10, "Plus5": 50, "Plus20": 200} {
++		x := gen(name, 7301)
++		var k int
++		for _, f := range x.frames {
++			if f.service == "Nested" {
++				k++
++			}
++		}
++		if k != n {
++			t.Fatal(name, k)
++		}
++	}
++}
++func TestSyntheticCompatibility(t *testing.T) {
++	c, err := simConfigFrom(simDefault)
++	if err != nil {
++		t.Fatal(err)
++	}
++	c.Batch = 100
++	for _, name := range []string{"Fleet", "Evolved", "Nested", "Churn"} {
++		t.Run(name, func(t *testing.T) {
++			x, e := simGenerate(c, name, 227)
++			if e != nil {
++				t.Fatal(e)
++			}
++			if e = x.validate(); e != nil {
++				t.Fatal(e)
++			}
++		})
++	}
++}
++func TestSyntheticWeights(t *testing.T) {
++	if got := simQuotas(simWeights{"a": 1, "b": 1, "c": 1}, 5); !reflect.DeepEqual(got, []string{"a", "a", "b", "b", "c"}) {
++		t.Fatal(got)
++	}
++	for _, input := range [][]byte{
++		bytes.Replace(simDefault, []byte(`"Gateway": 60,`), []byte(`"Gateway": -1,`), 1),
++		bytes.Replace(simDefault, []byte("SmallRPCEnvelope"), []byte("unrecognized"), 1),
++		bytes.Replace(simDefault, []byte("weights"), []byte("typo"), 1),
++		bytes.Replace(simDefault, []byte("1000"), []byte("0"), 1),
++		append(bytes.Clone(simDefault), 'x'),
++	} {
++		if _, e := simConfigFrom(input); e == nil {
++			t.Fatal("invalid weights accepted")
++		}
++	}
++}
++func TestSyntheticSpread(t *testing.T) {
++	cfg, err := simConfigFrom(simDefault)
++	if err != nil {
++		t.Fatal(err)
++	}
++	normal, err := simGenerate(cfg, "Fleet", 7301)
++	if err != nil {
++		t.Fatal(err)
++	}
++	p := cfg.Profiles["Fleet"]
++	p.SpreadAttrs = true
++	cfg.Profiles["Varied"] = p
++	varied, err := simGenerate(cfg, "Varied", 7301)
++	if err != nil {
++		t.Fatal(err)
++	}
++	histogram := map[int]int{}
++	for i, f := range varied.frames {
++		other := normal.frames[i]
++		if f.kind != other.kind || f.service != other.service || f.size != other.size {
++			t.Fatalf("frame %d changed order or length", i)
++		}
++		a, ok := f.value.(*ArchListOfPtrStructs)
++		if !ok {
++			if !bytes.Equal(f.wire, other.wire) {
++				t.Fatalf("unrelated frame %d changed", i)
++			}
++			continue
++		}
++		b := other.value.(*ArchListOfPtrStructs)
++		diff := 0
++		for j, row := range a.Items {
++			orig := b.Items[j].Attrs
++			if (row.Attrs == nil) != (orig == nil) {
++				t.Fatal("presence changed", i, j)
++			}
++			if orig != nil {
++				histogram[len(row.Attrs)]++
++			}
++			diff += len(row.Attrs) - len(orig)
++		}
++		if diff != 0 {
++			t.Fatal("entry count changed", i)
++		}
++	}
++	for _, n := range []int{0, 1, 2, 3, 4, 10} {
++		if histogram[n] == 0 {
++			t.Fatal(histogram)
++		}
++	}
++	if err = varied.validate(); err != nil {
++		t.Fatal(err)
++	}
++}
+diff --git a/tests/synthetic_data_test.go b/tests/synthetic_data_test.go
+new file mode 100644
+index 0000000..078e95c
+--- /dev/null
++++ b/tests/synthetic_data_test.go
+@@ -0,0 +1,556 @@
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package tests
++
++import (
++	"bytes"
++	"crypto/sha256"
++	_ "embed"
++	"encoding/binary"
++	"encoding/json"
++	"fmt"
++	"hash/fnv"
++	"io"
++	"math/rand"
++	"os"
++	"sort"
++	"strings"
++
++	freflect "github.com/cloudwego/frugal/internal/reflect"
++	"github.com/cloudwego/gopkg/protocol/thrift"
++)
++
++//go:embed synthetic_mix.json
++var simDefault []byte
++
++type simWeights map[string]int
++type simProfile struct {
++	SpreadAttrs bool       `json:"spread_attrs,omitempty"`
++	Weights     simWeights `json:"weights"`
++	Burst       int        `json:"burst"`
++	Evolve      int        `json:"evolve"`
++	Keys        string     `json:"keys"`
++}
++type simConfig struct {
++	Batch    int                   `json:"batch"`
++	Services map[string]simWeights `json:"services"`
++	Profiles map[string]simProfile `json:"profiles"`
++}
++type simShort struct {
++	Rows map[int32][]*ArchMapVal `frugal:"1,default,map<i32:list<ArchMapVal>>"`
++}
++type simGroups struct {
++	Rows map[int32][]map[string]string `frugal:"1,default,map<i32:list<map<string:string>>>"`
++}
++type simDeep struct {
++	Rows [][][][][][][][][][]map[string]string `frugal:"1,default,list<list<list<list<list<list<list<list<list<list<map<string:string>>>>>>>>>>>"`
++}
++
++type simFactory func() any
++type simFrame struct {
++	kind    string
++	service string
++	variant string
++	newV    simFactory
++	value   any
++	wire    []byte
++	size    int
++	edited  int
++	evolved bool
++}
++type simTrace struct {
++	frames []simFrame
++	max    int
++	digest string
++}
++
++func simFactories() map[string]simFactory {
++	out := map[string]simFactory{
++		"ShortI32":    func() any { return new(simShort) },
++		"GroupedMaps": func() any { return new(simGroups) },
++		"TenLists":    func() any { return new(simDeep) },
++	}
++	for _, c := range allArchetypeCases() {
++		out[c.name] = c.newV
++	}
++	return out
++}
++
++func simConfigFrom(src []byte) (simConfig, error) {
++	var c simConfig
++	dec := json.NewDecoder(bytes.NewReader(src))
++	dec.DisallowUnknownFields()
++	if err := dec.Decode(&c); err != nil {
++		return c, err
++	}
++	if dec.Decode(new(any)) != io.EOF {
++		return c, fmt.Errorf("trailing data in workload file")
++	}
++	if c.Batch < 1 || c.Batch > 20000 || len(c.Profiles) == 0 {
++		return c, fmt.Errorf("need profiles and batch in [1,20000]")
++	}
++	names := simFactories()
++	for name, m := range c.Services {
++		if name == "" || len(m) == 0 {
++			return c, fmt.Errorf("empty service %q", name)
++		}
++		for kind, n := range m {
++			if names[kind] == nil || n < 1 || n > 1000000 {
++				return c, fmt.Errorf("%s: invalid weight %s=%d", name, kind, n)
++			}
++		}
++	}
++	for key, p := range c.Profiles {
++		if key == "" || len(p.Weights) == 0 || p.Burst < 0 || p.Burst > c.Batch || p.Evolve < 0 || p.Evolve > 100 {
++			return c, fmt.Errorf("invalid profile %q", key)
++		}
++		switch p.Keys {
++		case "", "mixed", "stable", "alternate", "phase", "churn":
++		default:
++			return c, fmt.Errorf("%s: invalid keys %q", key, p.Keys)
++		}
++		for name, n := range p.Weights {
++			if len(c.Services[name]) == 0 || n < 1 || n > 1000000 {
++				return c, fmt.Errorf("%s: invalid weight %s=%d", key, name, n)
++			}
++		}
++	}
++	return c, nil
++}
++
++func simLoad() (simConfig, error) {
++	b := simDefault
++	if path := os.Getenv("TERO_MIX_CONFIG"); path != "" {
++		var err error
++		if b, err = os.ReadFile(path); err != nil {
++			return simConfig{}, err
++		}
++	}
++	return simConfigFrom(b)
++}
++
++// Largest remainder apportionment, with name as a deterministic tie breaker.
++// Quotas are by message count, never by bytes or observed execution time.
++func simQuotas(m simWeights, total int) []string {
++	var sum int64
++	for _, n := range m {
++		sum += int64(n)
++	}
++	keys := make([]string, 0, len(m))
++	result := make([]string, 0, total)
++	for key, n := range m {
++		keys = append(keys, key)
++		for i := int64(0); i < int64(n)*int64(total)/sum; i++ {
++			result = append(result, key)
++		}
++	}
++	sort.Slice(keys, func(i, j int) bool {
++		a, b := int64(m[keys[i]])*int64(total)%sum, int64(m[keys[j]])*int64(total)%sum
++		if a == b {
++			return keys[i] < keys[j]
++		}
++		return a > b
++	})
++	result = append(result, keys[:total-len(result)]...)
++	sort.Strings(result)
++	return result
++}
++
++func simSeed(seed int64, service, kind string) int64 {
++	h := fnv.New64a()
++	fmt.Fprintf(h, "%d/%q/%q", seed, service, kind)
++	return int64(h.Sum64())
++}
++
++func simText(r *rand.Rand, n int) string {
++	const chars = "0123456789abcdefghijklmnopqrstuvwxyz"
++	buf := make([]byte, n)
++	for i := range buf {
++		buf[i] = chars[r.Intn(len(chars))]
++	}
++	return string(buf)
++}
++func simWidth(r *rand.Rand, n int) int { return n - n/4 + r.Intn(n/2+1) }
++func simKeys(mode string, index int) string {
++	if mode != "" && mode != "mixed" {
++		return mode
++	}
++	switch index % 10 {
++	case 5, 6:
++		return "alternate"
++	case 7, 8:
++		return "phase"
++	case 9:
++		return "churn"
++	default:
++		return "stable"
++	}
++}
++func simAttrs(mode string, i int, token string) map[string]string {
++	k := 0
++	switch mode {
++	case "alternate":
++		k = i % 2
++	case "phase":
++		k = i / 16
++	case "churn":
++		k = i
++	}
++	return map[string]string{fmt.Sprintf("k%03d", k): token, "cat": fmt.Sprintf("c%02d", i%11)}
++}
++
++// Use different values per frame. The key mode never consumes random numbers:
++// changing a prediction scenario preserves string widths and the other fields.
++func simObject(kind, mode string, r *rand.Rand) any {
++	id := r.Int63()
++	token := simText(r, 4+r.Intn(29))
++	switch kind {
++	case "SmallRPCEnvelope":
++		x := makeArchSmallRPCEnvelope()
++		x.Payload.ID = id
++		x.Payload.Token = token
++		x.Base.LogID = simText(r, 24)
++		if id%4 == 0 {
++			x.Payload.Tag = nil
++		}
++		if id%3 == 0 {
++			x.Base.Extra = nil
++		}
++		return x
++	case "StringHeavyOptional_Dense", "StringHeavyOptional_Sparse":
++		x := makeArchStringHeavyOptional(strings.HasSuffix(kind, "_Sparse"))
++		*x.S1 = token
++		*x.I2 = id
++		if id%3 == 0 {
++			x.S5 = nil
++		}
++		if id%5 == 0 {
++			x.S2 = archStrPtr(token)
++		}
++		return x
++	case "DeepStructTree":
++		x := makeArchDeepStructTree()
++		x.ReqID = id
++		x.Main.Title = token
++		if id%4 == 0 {
++			x.Alt = nil
++		}
++		return x
++	case "ListOfPtrStructs_8", "ListOfPtrStructs_64":
++		n := 8
++		if kind == "ListOfPtrStructs_64" {
++			n = 64
++		}
++		x := makeArchListOfPtrStructs(simWidth(r, n))
++		x.Base.LogID = token
++		for i, row := range x.Items {
++			row.ID += id >> 1
++			row.Title = archStrPtr(simText(r, 6+r.Intn(32)))
++			row.Attrs = simAttrs(mode, i, token)
++			if r.Intn(10) == 0 {
++				row.Title = nil
++			}
++			if r.Intn(10) == 0 {
++				row.Tags = nil
++			}
++			if r.Intn(10) == 0 {
++				row.Attrs = nil
++			}
++		}
++		return x
++	case "PrimAndStringSlices_32", "PrimAndStringSlices_256":
++		n := 32
++		if kind == "PrimAndStringSlices_256" {
++			n = 256
++		}
++		x := makeArchPrimAndStringSlices(simWidth(r, n))
++		for i := range x.Strings {
++			x.Strings[i] = simText(r, r.Intn(43))
++			x.I64s[i] ^= id
++		}
++		return x
++	case "ProdMapMatrix":
++		x := makeArchProdMapMatrix()
++		x.I64ListPtr[500][0].ID = id
++		x.StrStr["k01"] = token
++		if id%5 == 0 {
++			x.I64Ptr = nil
++		}
++		return x
++	case "ScalarAndRequiredDense":
++		x := makeArchScalarAndRequiredDense()
++		x.F1 = id
++		x.F9 = r.Float64()
++		return x
++	case "UltraWideSparse_136F":
++		x := makeArchUltraWideSparse()
++		x.R01 = id
++		x.SparseStr = token
++		if id%2 == 0 {
++			x.P01 = nil
++		}
++		return x
++	case "NestedContainersAndSets":
++		x := makeArchNestedContainersAndSets()
++		x.MatI64[0][0] = id
++		x.ListMap[0]["k1"] = token
++		return x
++	case "BinaryPayload_4KB":
++		x := makeArchBinaryPayload()
++		x.ID = id
++		x.Raw = make([]byte, simWidth(r, 4096))
++		r.Read(x.Raw)
++		if id%3 == 0 {
++			x.OptRaw = nil
++		}
++		return x
++	case "UnionLike":
++		x := makeArchUnionLike()
++		x.AsSub.ID = id
++		x.AsSub.Name = token
++		return x
++	case "EmptyStruct":
++		return new(ArchEmptyStruct)
++	case "ShortI32":
++		x := &simShort{Rows: make(map[int32][]*ArchMapVal, 64)}
++		for i := 0; i < 64; i++ {
++			n := []int{1, 2, 2, 3}[r.Intn(4)]
++			a := make([]*ArchMapVal, n)
++			for j := range a {
++				a[j] = &ArchMapVal{ID: r.Int63(), Name: simText(r, 4+r.Intn(12)), Score: r.Float64()}
++			}
++			x.Rows[int32(i-32)] = a
++		}
++		return x
++	case "GroupedMaps":
++		x := &simGroups{Rows: make(map[int32][]map[string]string, 64)}
++		for i := 0; i < 64; i++ {
++			x.Rows[int32(i-32)] = []map[string]string{simAttrs(mode, i, token)}
++		}
++		return x
++	case "TenLists":
++		// 4 branches, 7 single-child levels, 16 siblings, one map per leaf.
++		var rows [][][][][][][][][][]map[string]string
++		for i := 0; i < 4; i++ {
++			var line [][]map[string]string
++			for j := 0; j < 16; j++ {
++				line = append(line, []map[string]string{simAttrs(mode, i*16+j, token)})
++			}
++			rows = append(rows, [][][][][][][][][]map[string]string{{{{{{{line}}}}}}})
++		}
++		return &simDeep{Rows: rows}
++	}
++	panic("unknown synthetic fixture " + kind)
++}
++
++// Redistribute the same number of key/value pairs within each message.
++// Keep nil fields, map count, total string bytes and wire length unchanged.
++// Full groups of 20 present maps include a 10-entry outlier. Shorter tails
++// use smaller groups that each retain a mean of two entries per map.
++func simSpreadAttrs(list *ArchListOfPtrStructs) {
++	type entry struct{ key, value string }
++	var rows []*ArchListItem
++	var items []entry
++	for _, row := range list.Items {
++		if row.Attrs == nil {
++			continue
++		}
++		rows = append(rows, row)
++		// simAttrs always creates "cat" and one four-byte key.
++		items = append(items, entry{"cat", row.Attrs["cat"]})
++		for k, v := range row.Attrs {
++			if k != "cat" {
++				items = append(items, entry{k, v})
++			}
++		}
++	}
++	if len(rows) == 0 {
++		return
++	}
++	var sizes []int
++	for n := len(rows); n > 0; {
++		var group []int
++		switch {
++		case n >= 20:
++			group = []int{0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 4, 10}
++		case n >= 5:
++			group = []int{0, 1, 2, 3, 4}
++		case n >= 2:
++			group = []int{1, 3}
++		default:
++			group = []int{2}
++		}
++		sizes = append(sizes, group...)
++		n -= len(group)
++	}
++	r := rand.New(rand.NewSource(rows[0].ID))
++	r.Shuffle(len(sizes), func(i, j int) { sizes[i], sizes[j] = sizes[j], sizes[i] })
++	for i, row := range rows {
++		m := make(map[string]string, sizes[i])
++		for j, it := range items[:sizes[i]] {
++			key := it.key
++			if _, exists := m[key]; exists {
++				key = fmt.Sprintf("x%0*d", len(key)-1, j)
++			}
++			m[key] = it.value
++		}
++		row.Attrs = m
++		items = items[sizes[i]:]
++	}
++}
++
++// Normalize Go's unspecified Map iteration order ONLY on trusted, generated
++// reference frames. This keeps input bytes identical across test binaries.
++// Encode benchmarks still range over ordinary Go maps.
++func simOrder(buf []byte, tag thrift.TType, seed uint64) int {
++	switch tag {
++	case thrift.STRUCT:
++		pos := 0
++		for buf[pos] != 0 {
++			typ := thrift.TType(buf[pos])
++			pos += 3
++			pos += simOrder(buf[pos:], typ, seed)
++		}
++		return pos + 1
++	case thrift.LIST, thrift.SET:
++		n := int(binary.BigEndian.Uint32(buf[1:]))
++		pos := 5
++		for i := 0; i < n; i++ {
++			pos += simOrder(buf[pos:], thrift.TType(buf[0]), seed)
++		}
++		return pos
++	case thrift.MAP:
++		n := int(binary.BigEndian.Uint32(buf[2:]))
++		pos := 6
++		entries := make([][]byte, 0, n)
++		for i := 0; i < n; i++ {
++			start := pos
++			pos += simOrder(buf[pos:], thrift.TType(buf[0]), seed)
++			pos += simOrder(buf[pos:], thrift.TType(buf[1]), seed)
++			entries = append(entries, buf[start:pos])
++		}
++		sort.Slice(entries, func(i, j int) bool { return bytes.Compare(entries[i], entries[j]) < 0 })
++		// Use a local seed independent of the order in which nested maps were visited.
++		if n > 1 {
++			h := fnv.New64a()
++			h.Write(entries[0])
++			offset := int((h.Sum64() ^ seed) % uint64(n))
++			tmp := make([]byte, 0, pos-6)
++			for i := range entries {
++				tmp = append(tmp, entries[(i+offset)%n]...)
++			}
++			copy(buf[6:pos], tmp)
++		}
++		return pos
++	default:
++		n, err := thrift.Binary.Skip(buf, tag)
++		if err != nil {
++			panic(err)
++		}
++		return n
++	}
++}
++
++// Move the first known field to the end, when possible, and prepend an
++// unknown i32. Decode should skip it. Re-encoding omits that field.
++func simEvolve(w []byte) []byte {
++	b := []byte{byte(thrift.I32), 0x75, 0x30, 0, 0, 0, 9}
++	if w[0] == 0 {
++		return append(b, 0)
++	}
++	n, err := thrift.Binary.Skip(w[3:], thrift.TType(w[0]))
++	if err != nil {
++		panic(err)
++	}
++	end := 3 + n
++	b = append(b, w[end:len(w)-1]...)
++	b = append(b, w[:end]...)
++	return append(b, 0)
++}
++
++func simGenerate(c simConfig, name string, seed int64) (*simTrace, error) {
++	p, ok := c.Profiles[name]
++	if !ok {
++		return nil, fmt.Errorf("unknown workload %q", name)
++	}
++	factories := simFactories()
++	trace := &simTrace{frames: make([]simFrame, 0, c.Batch)}
++	var blocks [][]simFrame
++	services := simQuotas(p.Weights, c.Batch)
++	burst := p.Burst
++	if burst < 1 {
++		burst = 1
++	}
++	for a := 0; a < len(services); {
++		service := services[a]
++		b := a + 1
++		for b < len(services) && services[b] == service {
++			b++
++		}
++		kinds := simQuotas(c.Services[service], b-a)
++		for i := 0; i < len(kinds); {
++			kind := kinds[i]
++			r := rand.New(rand.NewSource(simSeed(seed, service, kind)))
++			start := i
++			for i < len(kinds) && kinds[i] == kind {
++				mode := simKeys(p.Keys, i-start)
++				obj := simObject(kind, mode, r)
++				if p.SpreadAttrs {
++					if list, ok := obj.(*ArchListOfPtrStructs); ok {
++						simSpreadAttrs(list)
++					}
++				}
++				w, err := freflect.Append(nil, obj)
++				if err != nil {
++					return nil, err
++				}
++				if simOrder(w, thrift.STRUCT, r.Uint64()) != len(w) {
++					return nil, fmt.Errorf("reference length mismatch for %s", kind)
++				}
++				if (i-start)%burst == 0 {
++					blocks = append(blocks, nil)
++				}
++				last := len(blocks) - 1
++				blocks[last] = append(blocks[last], simFrame{kind: kind, service: service, variant: mode, newV: factories[kind], value: obj, wire: w, size: len(w)})
++				i++
++			}
++		}
++		a = b
++	}
++	order := rand.New(rand.NewSource(seed))
++	order.Shuffle(len(blocks), func(i, j int) { blocks[i], blocks[j] = blocks[j], blocks[i] })
++	for _, b := range blocks {
++		trace.frames = append(trace.frames, b...)
++	}
++	if p.Evolve > 0 {
++		for _, idx := range order.Perm(c.Batch)[:c.Batch*p.Evolve/100] {
++			f := &trace.frames[idx]
++			f.wire = simEvolve(f.wire)
++			f.evolved = true
++		}
++	}
++	hash := sha256.New()
++	for _, f := range trace.frames {
++		fmt.Fprintf(hash, "%q/%q/%d/", f.service, f.kind, len(f.wire))
++		hash.Write(f.wire)
++		if f.size > trace.max {
++			trace.max = f.size
++		}
++	}
++	trace.digest = fmt.Sprintf("%x", hash.Sum(nil))
++	return trace, nil
++}
+diff --git a/tests/synthetic_mix.json b/tests/synthetic_mix.json
+new file mode 100644
+index 0000000..a610c08
+--- /dev/null
++++ b/tests/synthetic_mix.json
+@@ -0,0 +1,174 @@
++{
++  "batch": 1000,
++  "services": {
++    "Gateway": {
++      "SmallRPCEnvelope": 54,
++      "StringHeavyOptional_Sparse": 16,
++      "StringHeavyOptional_Dense": 5,
++      "ScalarAndRequiredDense": 10,
++      "DeepStructTree": 3,
++      "ListOfPtrStructs_8": 3,
++      "ProdMapMatrix": 2,
++      "UltraWideSparse_136F": 1,
++      "NestedContainersAndSets": 1,
++      "BinaryPayload_4KB": 1,
++      "UnionLike": 3,
++      "EmptyStruct": 1
++    },
++    "Feed": {
++      "SmallRPCEnvelope": 10,
++      "StringHeavyOptional_Sparse": 5,
++      "StringHeavyOptional_Dense": 6,
++      "DeepStructTree": 4,
++      "ListOfPtrStructs_8": 30,
++      "ListOfPtrStructs_64": 20,
++      "PrimAndStringSlices_32": 7,
++      "PrimAndStringSlices_256": 2,
++      "ProdMapMatrix": 10,
++      "NestedContainersAndSets": 3,
++      "BinaryPayload_4KB": 2,
++      "UnionLike": 1
++    },
++    "Batch": {
++      "SmallRPCEnvelope": 5,
++      "StringHeavyOptional_Dense": 3,
++      "DeepStructTree": 5,
++      "ListOfPtrStructs_8": 5,
++      "ListOfPtrStructs_64": 8,
++      "PrimAndStringSlices_32": 10,
++      "PrimAndStringSlices_256": 25,
++      "ProdMapMatrix": 20,
++      "UltraWideSparse_136F": 5,
++      "NestedContainersAndSets": 7,
++      "BinaryPayload_4KB": 7
++    },
++    "Nested": {
++      "ShortI32": 60,
++      "GroupedMaps": 20,
++      "TenLists": 20
++    },
++    "Keys": {
++      "GroupedMaps": 50,
++      "TenLists": 50
++    }
++  },
++  "profiles": {
++    "Gateway": {
++      "weights": {
++        "Gateway": 100
++      }
++    },
++    "Feed": {
++      "weights": {
++        "Feed": 100
++      }
++    },
++    "Batch": {
++      "weights": {
++        "Batch": 100
++      }
++    },
++    "Fleet": {
++      "weights": {
++        "Gateway": 60,
++        "Feed": 30,
++        "Batch": 10
++      }
++    },
++    "Burst": {
++      "weights": {
++        "Gateway": 60,
++        "Feed": 30,
++        "Batch": 10
++      },
++      "burst": 16
++    },
++    "Evolved": {
++      "weights": {
++        "Gateway": 60,
++        "Feed": 30,
++        "Batch": 10
++      },
++      "evolve": 20
++    },
++    "Plus1": {
++      "weights": {
++        "Gateway": 594,
++        "Feed": 297,
++        "Batch": 99,
++        "Nested": 10
++      }
++    },
++    "Plus5": {
++      "weights": {
++        "Gateway": 114,
++        "Feed": 57,
++        "Batch": 19,
++        "Nested": 10
++      }
++    },
++    "Plus20": {
++      "weights": {
++        "Gateway": 48,
++        "Feed": 24,
++        "Batch": 8,
++        "Nested": 20
++      }
++    },
++    "Nested": {
++      "weights": {
++        "Nested": 100
++      }
++    },
++    "Stable": {
++      "weights": {
++        "Keys": 100
++      },
++      "keys": "stable"
++    },
++    "Churn": {
++      "weights": {
++        "Keys": 100
++      },
++      "keys": "churn"
++    },
++    "Alternating": {
++      "weights": {
++        "Keys": 100
++      },
++      "keys": "alternate"
++    },
++    "Phases": {
++      "weights": {
++        "Keys": 100
++      },
++      "keys": "phase"
++    },
++    "VariedFleet": {
++      "weights": {
++        "Gateway": 60,
++        "Feed": 30,
++        "Batch": 10
++      },
++      "spread_attrs": true
++    },
++    "VariedPlus5": {
++      "weights": {
++        "Gateway": 114,
++        "Feed": 57,
++        "Batch": 19,
++        "Nested": 10
++      },
++      "spread_attrs": true
++    },
++    "VariedPlus20": {
++      "weights": {
++        "Gateway": 48,
++        "Feed": 24,
++        "Batch": 8,
++        "Nested": 20
++      },
++      "spread_attrs": true
++    }
++  }
++}
+diff --git a/tests/synthetic_mix_test.go b/tests/synthetic_mix_test.go
+new file mode 100644
+index 0000000..04b893c
+--- /dev/null
++++ b/tests/synthetic_mix_test.go
+@@ -0,0 +1,332 @@
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package tests
++
++import (
++	"bytes"
++	"fmt"
++	"os"
++	"reflect"
++	"runtime"
++	"sort"
++	"strconv"
++	"strings"
++	"testing"
++
++	"github.com/cloudwego/frugal"
++	freflect "github.com/cloudwego/frugal/internal/reflect"
++)
++
++// Exercise ownership by modifying the freshly decoded object before encoding
++// it again. Each shape has its own deterministic application-like operation.
++func simEdit(obj any) {
++	switch v := obj.(type) {
++	case *ArchSmallRPCEnvelope:
++		v.Payload.Code++
++		if v.Base.Extra == nil {
++			v.Base.Extra = map[string]string{}
++		}
++		v.Base.Extra["route"] = "done"
++	case *ArchStringHeavyOptional:
++		*v.I2++
++		*v.S1 = "seen"
++	case *ArchDeepStructTree:
++		v.Main.Sub1.A.Left.LeafID++
++		v.Main.Sub2.B.Right.Score += 0.5
++	case *ArchListOfPtrStructs:
++		for i, it := range v.Items {
++			v.Total += it.ID & 7
++			if i%4 != 0 {
++				continue
++			}
++			if it.Attrs == nil {
++				it.Attrs = map[string]string{}
++			}
++			it.Attrs["cat"] = "updated"
++			it.Attrs["seen"] = "1"
++			it.Tags = append(it.Tags, "seen")
++			*it.Rank++
++		}
++	case *ArchPrimAndStringSlices:
++		v.I64s[len(v.I64s)-1]++
++		v.Strings[0] = "seen"
++		v.Strings = append(v.Strings, "added")
++	case *ArchProdMapMatrix:
++		v.StrListPtr["slp_1"][1].Score += 0.5
++		v.I64ListPtr[500][0].Name = "seen"
++		v.StrStr["k02"] = "updated"
++		v.StrListStr["sl_0"] = append(v.StrListStr["sl_0"], "added")
++	case *ArchScalarAndRequiredDense:
++		v.F1++
++		v.F11 = !v.F11
++	case *ArchUltraWideSparse:
++		v.SparseHigh++
++		v.M02[3] = 40
++	case *ArchNestedContainersAndSets:
++		v.MatI64[0][0]++
++		v.ListMap[0]["key"] = "value"
++		v.SetStr = append(v.SetStr, "fifth")
++	case *ArchBinaryPayload:
++		v.Raw[0] ^= 31
++		v.Raw[len(v.Raw)-1] ^= 123
++	case *ArchUnionLike:
++		v.AsSub.Score++
++	case *ArchEmptyStruct:
++	case *simShort:
++		for k, row := range v.Rows {
++			if k%4 == 0 {
++				row[0].ID++
++				v.Rows[k] = append(row, &ArchMapVal{ID: int64(k)})
++			}
++		}
++	case *simGroups:
++		for k, row := range v.Rows {
++			if k%4 == 0 {
++				row[0]["cat"] = "changed"
++			}
++		}
++	case *simDeep:
++		for _, branch := range v.Rows {
++			branch[0][0][0][0][0][0][0][0][0]["cat"] = "changed"
++		}
++	default:
++		panic("unknown synthetic edit")
++	}
++}
++
++type simReuse struct {
++	d *frugal.ReusableDecoder
++	v any
++}
++
++func simTargets(frames []simFrame) []*simReuse {
++	out := make([]*simReuse, len(frames))
++	byType := map[reflect.Type]*simReuse{}
++	for i, f := range frames {
++		typ := reflect.TypeOf(f.value)
++		if byType[typ] == nil {
++			byType[typ] = &simReuse{frugal.NewReusableDecoder(), f.newV()}
++		}
++		out[i] = byType[typ]
++	}
++	return out
++}
++
++func simCheckWrite(f *simFrame, obj any, size int) error {
++	if n := frugal.EncodedSize(obj); n != size {
++		return fmt.Errorf("size %d, want %d", n, size)
++	}
++	buf := make([]byte, size+1)
++	buf[size] = 0xDB
++	n, err := frugal.EncodeObject(buf[:size:size], nil, obj)
++	if err != nil || n != size || buf[size] != 0xDB {
++		return fmt.Errorf("write %d/%d: %v", n, size, err)
++	}
++	again := f.newV()
++	n, err = freflect.Decode(buf[:size], again)
++	if err != nil || n != size || !reflect.DeepEqual(again, obj) {
++		return fmt.Errorf("reference read %d/%d: %v", n, size, err)
++	}
++	return nil
++}
++
++func simCheckFrame(f *simFrame, target *simReuse) error {
++	raw := bytes.Clone(f.wire)
++	owned := f.newV()
++	n, err := frugal.DecodeObject(raw, owned)
++	if err != nil || n != len(raw) {
++		return fmt.Errorf("read %d/%d: %v", n, len(raw), err)
++	}
++	n, err = target.d.DecodeObject(raw, target.v)
++	if err != nil || n != len(raw) {
++		return fmt.Errorf("reuse %d/%d: %v", n, len(raw), err)
++	}
++	if !bytes.Equal(raw, f.wire) {
++		return fmt.Errorf("decode changed input")
++	}
++	for j := range raw {
++		raw[j] = 0xdb
++	}
++	if !reflect.DeepEqual(owned, f.value) {
++		return fmt.Errorf("decoded value mismatch")
++	}
++	if !reflect.DeepEqual(target.v, f.value) {
++		return fmt.Errorf("reused value mismatch")
++	}
++	if err := simCheckWrite(f, f.value, f.size); err != nil {
++		return err
++	}
++	simEdit(owned)
++	if !reflect.DeepEqual(target.v, f.value) {
++		return fmt.Errorf("independent result changed")
++	}
++	w, err := freflect.Append(nil, owned)
++	if err != nil {
++		return err
++	}
++	f.edited = len(w)
++	simEdit(target.v)
++	if !reflect.DeepEqual(target.v, owned) {
++		return fmt.Errorf("edit mismatch with reuse")
++	}
++	if err := simCheckWrite(f, target.v, f.edited); err != nil {
++		return err
++	}
++	return simCheckWrite(f, owned, f.edited)
++}
++
++// Every generated frame must pass before timing. A failed check excludes the
++// profile, never the individual request that failed.
++func (t *simTrace) validate() error {
++	targets := simTargets(t.frames)
++	for i := range t.frames {
++		f := &t.frames[i]
++		if err := simCheckFrame(f, targets[i]); err != nil {
++			return fmt.Errorf("frame=%d %s/%s: %w", i, f.service, f.kind, err)
++		}
++		if f.edited > t.max {
++			t.max = f.edited
++		}
++	}
++	return nil
++}
++
++type simWorker struct {
++	buf   []byte
++	keep  [8]any
++	reuse []*simReuse
++}
++
++func simNewWorker(t *simTrace, op string) *simWorker {
++	w := &simWorker{}
++	if op == "Encode" || op == "EditWrite" || op == "ReuseEdit" {
++		w.buf = make([]byte, t.max)
++	}
++	if op == "Reuse" || op == "ReuseEdit" {
++		w.reuse = simTargets(t.frames)
++	}
++	return w
++}
++
++func (w *simWorker) encode(obj any, want int) int {
++	size := frugal.EncodedSize(obj)
++	n, err := frugal.EncodeObject(w.buf[:size], nil, obj)
++	if err != nil || n != size || n != want {
++		panic(fmt.Sprintf("encode %d/%d: %v", n, want, err))
++	}
++	return n
++}
++func (w *simWorker) do(op string, f *simFrame, i int) int {
++	switch op {
++	case "Encode":
++		return w.encode(f.value, f.size)
++	case "Decode", "EditWrite":
++		v := f.newV()
++		n, err := frugal.DecodeObject(f.wire, v)
++		if err != nil || n != len(f.wire) {
++			panic(fmt.Sprintf("decode %d/%d: %v", n, len(f.wire), err))
++		}
++		w.keep[i%len(w.keep)] = v
++		if op == "EditWrite" {
++			simEdit(v)
++			n += w.encode(v, f.edited)
++		}
++		return n
++	case "Reuse", "ReuseEdit":
++		r := w.reuse[i]
++		n, err := r.d.DecodeObject(f.wire, r.v)
++		if err != nil || n != len(f.wire) {
++			panic(fmt.Sprintf("reuse %d/%d: %v", n, len(f.wire), err))
++		}
++		if op == "ReuseEdit" {
++			simEdit(r.v)
++			n += w.encode(r.v, f.edited)
++		}
++		return n
++	default:
++		panic("unknown operation " + op)
++	}
++}
++func (w *simWorker) pass(op string, t *simTrace) int64 {
++	var sum int64
++	for i := range t.frames {
++		sum += int64(w.do(op, &t.frames[i], i))
++	}
++	return sum
++}
++
++func simProfiles(c simConfig) []string {
++	if s := os.Getenv("TERO_MIX_PROFILES"); s != "" {
++		return strings.Split(s, ",")
++	}
++	var profiles []string
++	for k := range c.Profiles {
++		profiles = append(profiles, k)
++	}
++	sort.Strings(profiles)
++	return profiles
++}
++func simInt(key string, defaultValue int) int {
++	s := os.Getenv(key)
++	if s == "" {
++		return defaultValue
++	}
++	v, err := strconv.Atoi(s)
++	if err != nil || v < 1 {
++		panic("invalid " + key)
++	}
++	return v
++}
++
++// One benchmark iteration is a complete block. Use ns/msg and messages/s
++// when comparing workloads instead of ns/op (which is for the whole block).
++func BenchmarkSyntheticMix(b *testing.B) {
++	c, err := simLoad()
++	if err != nil {
++		b.Fatal(err)
++	}
++	for _, profile := range simProfiles(c) {
++		b.Run(profile, func(b *testing.B) {
++			t, err := simGenerate(c, profile, int64(simInt("TERO_MIX_SEED", 7301)))
++			if err != nil {
++				b.Fatal(err)
++			}
++			if err = t.validate(); err != nil {
++				b.Fatal(err)
++			}
++			for _, op := range []string{"Encode", "Decode", "Reuse", "EditWrite", "ReuseEdit"} {
++				b.Run(op, func(b *testing.B) {
++					worker := simNewWorker(t, op)
++					total := worker.pass(op, t)
++					b.SetBytes(total)
++					b.ReportAllocs()
++					b.ResetTimer()
++					for n := 0; n < b.N; n++ {
++						if worker.pass(op, t) != total {
++							b.Fatal("byte count changed")
++						}
++					}
++					b.StopTimer()
++					count := float64(b.N) * float64(len(t.frames))
++					b.ReportMetric(float64(b.Elapsed().Nanoseconds())/count, "ns/msg")
++					b.ReportMetric(count/b.Elapsed().Seconds(), "messages/s")
++					runtime.KeepAlive(worker)
++				})
++			}
++		})
++	}
++}
+diff --git a/tests/synthetic_rpc_test.go b/tests/synthetic_rpc_test.go
+new file mode 100644
+index 0000000..96b3d90
+--- /dev/null
++++ b/tests/synthetic_rpc_test.go
+@@ -0,0 +1,144 @@
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package tests
++
++import (
++	"runtime"
++	"testing"
++)
++
++// An RPC here counts both codec operations on one side of a call, excluding
++// network, method dispatch and business logic. The response distribution is
++// identical to the named mix. Requests have independent synthetic values.
++type simRPCBatch struct {
++	requests, responses *simTrace
++}
++
++func simRPCInput(c simConfig, profile string, seed int64) (*simRPCBatch, error) {
++	replies, err := simGenerate(c, profile, seed)
++	if err != nil {
++		return nil, err
++	}
++	if err = replies.validate(); err != nil {
++		return nil, err
++	}
++	reqCfg := simConfig{
++		Batch:    c.Batch,
++		Services: map[string]simWeights{"Caller": {"SmallRPCEnvelope": 1}},
++		Profiles: map[string]simProfile{"Requests": {Weights: simWeights{"Caller": 1}}},
++	}
++	requests, err := simGenerate(reqCfg, "Requests", simSeed(seed, "Caller", "request"))
++	if err != nil {
++		return nil, err
++	}
++	if err = requests.validate(); err != nil {
++		return nil, err
++	}
++	return &simRPCBatch{requests, replies}, nil
++}
++
++type simRPCWorker struct {
++	read, write *simWorker
++	in, out     *simTrace
++	server      bool
++}
++
++func (p *simRPCBatch) worker(op string) *simRPCWorker {
++	in, out := p.requests, p.responses
++	switch op {
++	case "Server":
++	case "Client":
++		in, out = out, in
++	default:
++		panic("unknown RPC side")
++	}
++	return &simRPCWorker{simNewWorker(in, "Decode"), simNewWorker(out, "Encode"), in, out, op == "Server"}
++}
++
++func (w *simRPCWorker) pass() int64 {
++	var bytes int64
++	if w.server {
++		for i := range w.in.frames {
++			bytes += int64(w.read.do("Decode", &w.in.frames[i], i))
++			bytes += int64(w.write.do("Encode", &w.out.frames[i], i))
++		}
++	} else {
++		for i := range w.in.frames {
++			bytes += int64(w.write.do("Encode", &w.out.frames[i], i))
++			bytes += int64(w.read.do("Decode", &w.in.frames[i], i))
++		}
++	}
++	return bytes
++}
++
++func TestSyntheticRPC(t *testing.T) {
++	cfg, err := simConfigFrom(simDefault)
++	if err != nil {
++		t.Fatal(err)
++	}
++	cfg.Batch = 50
++	p, err := simRPCInput(cfg, "Evolved", 7301)
++	if err != nil {
++		t.Fatal(err)
++	}
++	var server, client int64
++	for i, in := range p.requests.frames {
++		if in.kind != "SmallRPCEnvelope" {
++			t.Fatal("expected one small request per response")
++		}
++		out := p.responses.frames[i]
++		server += int64(len(in.wire) + out.size)
++		client += int64(in.size + len(out.wire))
++	}
++	if client-server != 7*10 || p.worker("Server").pass() != server || p.worker("Client").pass() != client {
++		t.Fatal("incomplete RPC")
++	}
++}
++
++func BenchmarkSyntheticRPC(b *testing.B) {
++	c, err := simLoad()
++	if err != nil {
++		b.Fatal(err)
++	}
++	for _, profile := range simProfiles(c) {
++		b.Run(profile, func(b *testing.B) {
++			p, err := simRPCInput(c, profile, int64(simInt("TERO_MIX_SEED", 7301)))
++			if err != nil {
++				b.Fatal(err)
++			}
++			for _, op := range []string{"Server", "Client"} {
++				b.Run(op, func(b *testing.B) {
++					w := p.worker(op)
++					total := w.pass()
++					b.SetBytes(total)
++					b.ReportAllocs()
++					b.ResetTimer()
++					for i := 0; i < b.N; i++ {
++						if w.pass() != total {
++							b.Fatal("byte count changed")
++						}
++					}
++					b.StopTimer()
++					calls := float64(b.N) * float64(c.Batch)
++					b.ReportMetric(float64(b.Elapsed().Nanoseconds())/calls, "ns/rpc")
++					b.ReportMetric(calls/b.Elapsed().Seconds(), "rpc/s")
++					runtime.KeepAlive(w)
++				})
++			}
++		})
++	}
++}

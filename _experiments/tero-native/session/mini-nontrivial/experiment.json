@@ -1,0 +1,36 @@
+{
+  "weights": "51,28,11,10",
+  "shapes": "50,30,20",
+  "reuse": "0,50,100,OnlyNested,OnlyGroups,EscapeNested",
+  "candidate": "rows",
+  "writer": "both",
+  "geometry": "varied",
+  "keys": "mixed",
+  "spread": true,
+  "batch": 1600,
+  "evolve": 10,
+  "burst": 8,
+  "seeds": "2063,4091,6131,8191",
+  "rounds": 6,
+  "scale": 8.0,
+  "workers": 1,
+  "cpu": "2",
+  "smoke": true,
+  "config_only": false,
+  "aliases": [
+    "release8",
+    "accepted",
+    "append8",
+    "appendAccepted"
+  ],
+  "heads": {
+    "fix/tero-decoder-storage": "a508055a6e8810853ffed3a8b986fff7dca6d51b",
+    "fix/tero-reuse-safety": "23e45675b0c812cb3786fb226916b921185c3983",
+    "perf/tero-small-maps": "ab77d879baf49cc7e13eb8cc871e28216a736aff",
+    "perf/tero-deep-reuse": "906a0010dea2bb7a6ea81450a2b4d2a9f8ecaf0c",
+    "perf/tero-eager-rows": "b74890fb9553a9a39119a7663894a2dbc064e211",
+    "test/tero-variable-rows": "68a9f0e653b57e09cdb4f8ce725bff47e776a071",
+    "test/tero-synthetic-only": "4fa38e9a4ff920caef3b9de4bcab1c7d3aee7414",
+    "PR8": "64e56ed263431dbca9890ab63ac633bf843f7ed8"
+  }
+}

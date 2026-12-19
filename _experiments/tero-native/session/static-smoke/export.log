@@ -1,0 +1,5 @@
+=== RUN   TestExportSchema
+SCHEMAS 18
+--- PASS: TestExportSchema (0.00s)
+PASS
+ok  	command-line-arguments	0.017s

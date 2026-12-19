@@ -1,0 +1,9 @@
+profile,version,short,long,mismatches,switches,decoders,targets,live_B,min_B,max_B
+FeedPad,oneList,1440,960,960,0,9,9,286602,282109,297893
+FeedFront,oneList,1440,960,960,0,9,9,286624,282066,297861
+FeedPad,bytesList,1440,960,1440,0,9,10,286597,282082,297994
+FeedFront,bytesList,1440,960,1440,0,9,10,286576,282093,297952
+FeedPad,prefixList,1440,960,0,1130,9,10,302456,288742,317561
+FeedFront,prefixList,1440,960,960,0,9,9,286602,282120,297882
+FeedPad,countList,1440,960,0,1130,9,10,302542,288785,317500
+FeedFront,countList,1440,960,0,1130,9,10,302442,289218,317504

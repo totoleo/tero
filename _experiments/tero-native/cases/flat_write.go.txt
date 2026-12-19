@@ -1,0 +1,21 @@
+// Only an unconditional 8-byte scalar, a string and an 8-byte scalar.
+// All offsets and all headers come from the resolved type. A nil pointer
+// emits a single STOP. Writer callbacks keep using the normal encoder.
+type rowLeafWriter struct{
+    first,text,last uintptr
+    h1,h2,h3 uint32
+}
+func buildRowLeaf(vt reflect.Type,ir *encIR) *rowLeafWriter{
+    if vt.Kind()!=reflect.Struct||!ir.flatMeasure||ir.flatBase!=30||len(ir.flatTerms)!=1||
+       ir.flatTerms[0].mult!=1||len(ir.flatLists)!=0{return nil}
+    f,err:=defs.ResolveFields(vt)
+    if err!=nil||len(f)!=3||f[1].Type.T!=defs.T_string||f[1].Type.S.Kind()!=reflect.String||
+       uintptr(f[1].F)+8!=ir.flatTerms[0].lenOff{return nil}
+    for _,v:=range f{if v.Spec==defs.Optional||v.Opts!=0{return nil}}
+    for _,v:=range []defs.Field{f[0],f[2]}{
+        if (v.Type.T!=defs.T_i64&&v.Type.T!=defs.T_double)||v.Type.S.Size()!=8{return nil}
+    }
+    header:=func(v defs.Field)uint32{return uint32(v.Type.Tag())<<24|uint32(v.ID)<<8}
+    return &rowLeafWriter{uintptr(f[0].F),uintptr(f[1].F),uintptr(f[2].F),header(f[0]),header(f[1]),header(f[2])}
+}
+

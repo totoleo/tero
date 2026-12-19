@@ -1,0 +1,78 @@
+=== RUN   TestMapListCursor
+--- PASS: TestMapListCursor (0.00s)
+=== RUN   TestReuseLeafRowsReplace
+--- PASS: TestReuseLeafRowsReplace (0.01s)
+=== RUN   TestReuseLeafRowsSparse
+--- PASS: TestReuseLeafRowsSparse (0.00s)
+=== RUN   TestReuseLeafRowsAlias
+--- PASS: TestReuseLeafRowsAlias (0.02s)
+=== RUN   TestReuseLeafRowsRecovery
+--- PASS: TestReuseLeafRowsRecovery (0.00s)
+=== RUN   TestMapListFreshRows
+--- PASS: TestMapListFreshRows (0.00s)
+=== RUN   TestReuseNestedSliceOverlap
+--- PASS: TestReuseNestedSliceOverlap (0.00s)
+=== RUN   TestReusePointerToField
+--- PASS: TestReusePointerToField (0.00s)
+=== RUN   TestReusePointerToSlice
+--- PASS: TestReusePointerToSlice (0.01s)
+=== RUN   TestReusePointerBeforeSlice
+--- PASS: TestReusePointerBeforeSlice (0.00s)
+=== RUN   TestReusableRanges
+--- PASS: TestReusableRanges (0.01s)
+=== RUN   TestReuseRowsAlias
+--- PASS: TestReuseRowsAlias (0.01s)
+=== RUN   TestReuseRowsStorage
+--- PASS: TestReuseRowsStorage (0.00s)
+=== RUN   TestReuseRowsHiddenTail
+--- PASS: TestReuseRowsHiddenTail (0.00s)
+=== RUN   TestReuseRowsPartial
+--- PASS: TestReuseRowsPartial (0.01s)
+=== RUN   TestReuseRowsBound
+--- PASS: TestReuseRowsBound (0.00s)
+=== RUN   TestReuseRowsNestedStorage
+--- PASS: TestReuseRowsNestedStorage (0.00s)
+=== RUN   TestReuseRowsOuterLimit
+--- PASS: TestReuseRowsOuterLimit (0.00s)
+=== RUN   TestReuseRowsDropLargeTable
+--- PASS: TestReuseRowsDropLargeTable (0.00s)
+=== RUN   TestReuseRowsRetireShrunkTables
+--- PASS: TestReuseRowsRetireShrunkTables (0.00s)
+=== RUN   TestReuseRowsDropHiddenStorage
+--- PASS: TestReuseRowsDropHiddenStorage (0.00s)
+=== RUN   TestReuseRowsInterleave
+=== RUN   TestReuseRowsInterleave/1
+=== RUN   TestReuseRowsInterleave/2
+=== RUN   TestReuseRowsInterleave/8
+=== RUN   TestReuseRowsInterleave/64
+=== RUN   TestReuseRowsInterleave/65
+=== RUN   TestReuseRowsInterleave/67
+=== RUN   TestReuseRowsInterleave/128
+=== RUN   TestReuseRowsInterleave/131
+--- PASS: TestReuseRowsInterleave (0.04s)
+    --- PASS: TestReuseRowsInterleave/1 (0.00s)
+    --- PASS: TestReuseRowsInterleave/2 (0.00s)
+    --- PASS: TestReuseRowsInterleave/8 (0.00s)
+    --- PASS: TestReuseRowsInterleave/64 (0.00s)
+    --- PASS: TestReuseRowsInterleave/65 (0.01s)
+    --- PASS: TestReuseRowsInterleave/67 (0.00s)
+    --- PASS: TestReuseRowsInterleave/128 (0.01s)
+    --- PASS: TestReuseRowsInterleave/131 (0.01s)
+=== RUN   TestReuseRowsRootSlot
+--- PASS: TestReuseRowsRootSlot (0.00s)
+=== RUN   TestReuseRowsInputSize
+--- PASS: TestReuseRowsInputSize (0.00s)
+=== RUN   TestReuseRowsShrink
+=== RUN   TestReuseRowsShrink/tables
+=== RUN   TestReuseRowsShrink/nested
+=== RUN   TestReuseRowsShrink/leaf
+--- PASS: TestReuseRowsShrink (0.00s)
+    --- PASS: TestReuseRowsShrink/tables (0.00s)
+    --- PASS: TestReuseRowsShrink/nested (0.00s)
+    --- PASS: TestReuseRowsShrink/leaf (0.00s)
+=== RUN   TestReuseUnmappedState
+--- PASS: TestReuseUnmappedState (0.00s)
+=== RUN   TestReuseTaggedContainer
+--- PASS: TestReuseTaggedContainer (0.00s)
+PASS
+ok  	github.com/cloudwego/frugal/internal/jit/codec	0.144s

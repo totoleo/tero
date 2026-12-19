@@ -1,0 +1,79 @@
+=== RUN   TestMapListCursor
+--- PASS: TestMapListCursor (0.04s)
+=== RUN   TestReuseDemand
+--- PASS: TestReuseDemand (0.24s)
+=== RUN   TestReuseDemandVisitLimit
+--- PASS: TestReuseDemandVisitLimit (0.07s)
+=== RUN   TestReuseDemandOverlap
+--- PASS: TestReuseDemandOverlap (0.02s)
+=== RUN   TestReuseLeafRowsReplace
+--- PASS: TestReuseLeafRowsReplace (0.01s)
+=== RUN   TestReuseLeafRowsSparse
+--- PASS: TestReuseLeafRowsSparse (0.02s)
+=== RUN   TestReuseLeafRowsAlias
+--- PASS: TestReuseLeafRowsAlias (0.09s)
+=== RUN   TestReuseLeafRowsRecovery
+--- PASS: TestReuseLeafRowsRecovery (0.04s)
+=== RUN   TestMapListFreshRows
+--- PASS: TestMapListFreshRows (0.04s)
+=== RUN   TestReuseNestedSliceOverlap
+--- PASS: TestReuseNestedSliceOverlap (0.01s)
+=== RUN   TestReusePointerToField
+--- PASS: TestReusePointerToField (0.01s)
+=== RUN   TestReusePointerToSlice
+--- PASS: TestReusePointerToSlice (0.00s)
+=== RUN   TestReusePointerBeforeSlice
+--- PASS: TestReusePointerBeforeSlice (0.00s)
+=== RUN   TestReusableRanges
+--- PASS: TestReusableRanges (0.48s)
+=== RUN   TestReuseRowsAlias
+--- PASS: TestReuseRowsAlias (0.14s)
+=== RUN   TestReuseRowsStorage
+--- PASS: TestReuseRowsStorage (0.01s)
+=== RUN   TestReuseRowsHiddenTail
+--- PASS: TestReuseRowsHiddenTail (0.00s)
+=== RUN   TestReuseRowsPartial
+--- PASS: TestReuseRowsPartial (0.06s)
+=== RUN   TestReuseRowsBound
+--- PASS: TestReuseRowsBound (0.00s)
+=== RUN   TestReuseRowsNestedStorage
+--- PASS: TestReuseRowsNestedStorage (0.00s)
+=== RUN   TestReuseRowsOuterLimit
+--- PASS: TestReuseRowsOuterLimit (0.09s)
+=== RUN   TestReuseRowsDropLargeTable
+--- PASS: TestReuseRowsDropLargeTable (0.00s)
+=== RUN   TestReuseRowsRetireShrunkTables
+--- PASS: TestReuseRowsRetireShrunkTables (0.03s)
+=== RUN   TestReuseRowsDropHiddenStorage
+--- PASS: TestReuseRowsDropHiddenStorage (0.08s)
+=== RUN   TestReuseRowsInterleave
+=== RUN   TestReuseRowsInterleave/1
+=== RUN   TestReuseRowsInterleave/2
+=== RUN   TestReuseRowsInterleave/8
+=== RUN   TestReuseRowsInterleave/64
+=== RUN   TestReuseRowsInterleave/65
+=== RUN   TestReuseRowsInterleave/67
+=== RUN   TestReuseRowsInterleave/128
+=== RUN   TestReuseRowsInterleave/131
+--- PASS: TestReuseRowsInterleave (0.73s)
+    --- PASS: TestReuseRowsInterleave/1 (0.00s)
+    --- PASS: TestReuseRowsInterleave/2 (0.00s)
+    --- PASS: TestReuseRowsInterleave/8 (0.01s)
+    --- PASS: TestReuseRowsInterleave/64 (0.12s)
+    --- PASS: TestReuseRowsInterleave/65 (0.11s)
+    --- PASS: TestReuseRowsInterleave/67 (0.13s)
+    --- PASS: TestReuseRowsInterleave/128 (0.17s)
+    --- PASS: TestReuseRowsInterleave/131 (0.18s)
+=== RUN   TestReuseRowsRootSlot
+--- PASS: TestReuseRowsRootSlot (0.00s)
+=== RUN   TestReuseUnmappedState
+--- PASS: TestReuseUnmappedState (0.00s)
+=== RUN   TestReuseTaggedContainer
+--- PASS: TestReuseTaggedContainer (0.00s)
+=== RUN   TestShortStringsCommit
+--- PASS: TestShortStringsCommit (0.01s)
+=== RUN   TestShortStringsMiss
+--- PASS: TestShortStringsMiss (0.02s)
+=== RUN   TestLargeStringSlotOwnership
+--- PASS: TestLargeStringSlotOwnership (0.02s)
+PASS

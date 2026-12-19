@@ -1,0 +1,5 @@
+profile,version,decoders,targets,bytes_per_worker,min_B,max_B
+Plus20Wide,single8,15,15,559322,538748,782528
+Plus20Wide,singleFull,15,15,587928,569242,815763
+Plus20Wide,bands8,15,33,1284978,1246661,1287428
+Plus20Wide,bandsFull,15,33,1334590,1290309,1340124

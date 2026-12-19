@@ -1,0 +1,3 @@
+profile,seeds,count,input_B,encoded_B,edited_B,evolved,mean_B,p50_B,p95_B,p99_B
+GroupsWide,1,1600,5801600,5801600,5811500,0,3626.0,443,36170,36170
+GroupsWideBlock,1,1600,5801600,5801600,5811500,0,3626.0,443,36170,36170

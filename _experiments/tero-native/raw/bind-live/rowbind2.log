@@ -1,0 +1,15 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestBinding
+BIND,12,drop,0.0000
+BIND,12,first,160.0000
+BIND,12,all,504.0000
+BIND,12,clear,184.0000
+BIND,12,replace,65728.0000
+BIND,65536,drop,0.0000
+BIND,65536,first,65674.6667
+BIND,65536,all,66018.6667
+BIND,65536,clear,65698.6667
+BIND,65536,replace,131242.6667
+--- PASS: TestBinding (0.07s)
+PASS

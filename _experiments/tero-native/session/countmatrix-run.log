@@ -1,0 +1,87 @@
+checking go1.26.12 vet
+go version go1.26.12 linux/amd64
+Running vet-codec
+Running vet-load
+Passed vet
+checking go1.26.12 reflect
+go version go1.26.12 linux/amd64
+Running reflect
+Passed reflect
+checking go1.26.12 jit
+go version go1.26.12 linux/amd64
+Running jit-root
+Running jit-tests
+Running focused
+Passed jit
+checking go1.26.12 race
+go version go1.26.12 linux/amd64
+Running race-root
+Running race-tests
+Passed race
+checking go1.26.12 optional
+go version go1.26.12 linux/amd64
+Running optional-unit
+Running optional-root
+Running optional-tests
+Passed optional
+checking go1.26.12 arm64
+go version go1.26.12 linux/amd64
+Running arm64-build
+Running arm64-unit
+Running arm64-build-load
+Running arm64-load
+Passed arm64
+checking go1.26.12 arm64-probe
+go version go1.26.12 linux/amd64
+Running arm64-probe-build
+Running arm64-probe-unit
+Running arm64-probe-build-load
+Running arm64-probe-load
+Passed arm64-probe
+Checking append with empty destination go1.26.12
+PASS append changes alone and with all fixes go1.26.12
+Checking sustained underfill go1.26.12
+PASS stale size history and compatibility go1.26.12
+checking go1.20.14 jit
+go version go1.20.14 linux/amd64
+Running jit-root
+Running jit-tests
+Running focused
+Passed jit
+checking go1.20.14 race
+go version go1.20.14 linux/amd64
+Running race-root
+Running race-tests
+Passed race
+Checking append with empty destination go1.20.14
+PASS append changes alone and with all fixes go1.20.14
+Checking sustained underfill go1.20.14
+PASS stale size history and compatibility go1.20.14
+checking go1.27.5 jit
+go version go1.27.5 linux/amd64
+Running jit-root
+Running jit-tests
+Running focused
+Passed jit
+checking go1.27.5 race
+go version go1.27.5 linux/amd64
+Running race-root
+Running race-tests
+Passed race
+checking go1.27.5 optional
+go version go1.27.5 linux/amd64
+Running optional-unit
+Running optional-root
+Running optional-tests
+Passed optional
+checking go1.27.5 cross
+go version go1.27.5 linux/amd64
+Running cross-linux-amd64
+Running cross-linux-arm64
+Running cross-windows-amd64
+Running cross-linux-386
+Passed cross
+Checking append with empty destination go1.27.5
+PASS append changes alone and with all fixes go1.27.5
+Checking sustained underfill go1.27.5
+PASS stale size history and compatibility go1.27.5

@@ -1,0 +1,10 @@
+ok  	github.com/cloudwego/frugal	0.335s
+?   	github.com/cloudwego/frugal/debug	[no test files]
+ok  	github.com/cloudwego/frugal/internal/assert	0.075s
+?   	github.com/cloudwego/frugal/internal/jit/codec	[no test files]
+?   	github.com/cloudwego/frugal/internal/jit/mem	[no test files]
+ok  	github.com/cloudwego/frugal/internal/defs	0.042s
+?   	github.com/cloudwego/frugal/internal/opts	[no test files]
+ok  	github.com/cloudwego/frugal/internal/jit/vm	0.569s
+?   	github.com/cloudwego/frugal/iov	[no test files]
+ok  	github.com/cloudwego/frugal/internal/reflect	0.427s

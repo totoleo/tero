@@ -1,0 +1,25 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built append8
+built emptyOnly
+built adaptive
+start 1921919 AfterSpike
+Traceback (most recent call last):
+  File "/workspace/tero-native/decay_study.py", line 147, in <module>
+    bench(a.out.resolve(),a.cpu,a.smoke,a.resume,versions=versions,shapes=profiles,seeds=seeds,ops=ops,smoke_count=len(levels),
+  File "/workspace/tero-native/guard_parts.py", line 107, in bench
+    with part.open('x') as fd:execute(SimpleNamespace(root=d,**plan),prof,seed,idx,versions,fd)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/tero-native/run.py", line 93, in execute
+    check=x.get("ready")
+          ^^^^^^^^^^^^^^
+  File "/workspace/tero-native/run.py", line 66, in get
+    raise RuntimeError(self.name+" stopped before "+label+"\n"+"".join(self.tail))
+RuntimeError: append8 stopped before ready
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.01s)
+=== RUN   TestSyntheticLab
+    simlab_linux_test.go:191: unexpected encoded size 3537
+--- FAIL: TestSyntheticLab (2.21s)
+FAIL
+

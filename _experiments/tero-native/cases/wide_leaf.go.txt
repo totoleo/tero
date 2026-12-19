@@ -1,0 +1,100 @@
+//go:build arm64 || amd64
+
+package codec
+import (
+    "encoding/binary"
+    "reflect"
+    "unsafe"
+
+    "github.com/cloudwego/frugal/internal/defs"
+)
+
+// A single payload, two fixed 64-bit fields. Field IDs and Go offsets
+// are unrestricted. The checked layout carries no user data.
+type wideLeaf struct{
+    a,b,text uintptr
+    ah,bh,th uint32
+    header int
+    blob bool
+}
+
+func widePlan(fields []defs.Field)*wideLeaf{
+    if len(fields)!=3{return nil}
+    w:=&wideLeaf{}
+    num:=0
+    for i,f:=range fields{
+        h:=uint32(f.Type.Tag())<<24|uint32(f.ID)<<8
+        switch f.Type.T{
+        case defs.T_i64,defs.T_double:
+            if num==0{w.a=uintptr(f.F); w.ah=h}else{w.b=uintptr(f.F);w.bh=h}
+            num++
+        case defs.T_string, defs.T_binary:
+            if f.Opts&defs.NoCopy!=0{return nil}
+            w.th=h
+            w.header=i*11
+            w.text=uintptr(f.F)
+            w.blob=f.Type.T==defs.T_binary
+        default:return nil
+        }
+    }
+    if num!=2 || w.th==0{return nil}
+    return w
+}
+
+func wideEncoder(vt reflect.Type, ir *encIR, leafPC uintptr)*wideLeaf {
+    if leafPC==0 || !ir.flatMeasure || len(ir.flatTerms)!=1 || ir.flatBase!=30 {return nil}
+    fields,err:=defs.ResolveFields(vt)
+    if err!=nil{return nil}
+    w:=widePlan(fields)
+    if w==nil || w.text+8!=ir.flatTerms[0].lenOff{return nil}
+    return w
+}
+
+func (p *wideLeaf) scalarPositions(size int)(int,int){
+    a,b:=0,11
+    if p.header==0{a=7+size}
+    if p.header<22{b=18+size}
+    return a,b
+}
+
+func (p *wideLeaf) read(buf []byte, dst unsafe.Pointer, slab *noscanSlab) int{
+    if len(buf)<30{return 0}
+    h:=p.header
+    n:=int(binary.BigEndian.Uint32(buf[h+3:]))
+    if n>len(buf)-30 || uint32(n)>0x7fffffff || buf[29+n]!=0{return 0}
+    a,b:=p.scalarPositions(n)
+    if binary.BigEndian.Uint32(buf[h:])&0xffffff00!=p.th ||
+         binary.BigEndian.Uint32(buf[a:])&0xffffff00!=p.ah ||
+         binary.BigEndian.Uint32(buf[b:])&0xffffff00!=p.bh {return 0}
+    *(*uint64)(unsafe.Add(dst,p.a))=binary.BigEndian.Uint64(buf[a+3:])
+    *(*uint64)(unsafe.Add(dst,p.b))=binary.BigEndian.Uint64(buf[b+3:])
+    data:=buf[h+7:h+7+n]
+    if p.blob {*(*[]byte)(unsafe.Add(dst,p.text))=slab.allocBytes(data)} else {*(*string)(unsafe.Add(dst,p.text))=slab.allocString(data)}
+    return 30+n
+}
+
+func (p *wideLeaf) write(buf []byte,src unsafe.Pointer)int {
+    if len(buf)<30{return 0}
+    var data string
+    if p.blob {
+        b:=*(*[]byte)(unsafe.Add(src,p.text))
+        data=unsafe.String(unsafe.SliceData(b),len(b))
+    } else {data=*(*string)(unsafe.Add(src,p.text))}
+    n:=len(data)
+    if n>len(buf)-30{return 0}
+    a,b:=p.scalarPositions(n)
+    h:=p.header
+    // Preserve scalar/header order on aliasing by using the standard
+    // path for binary output. String payloads are immutable.
+    if p.blob{return 0}
+    binary.BigEndian.PutUint32(buf[h:],p.th)
+    binary.BigEndian.PutUint32(buf[h+3:],uint32(n))
+    copy(buf[h+7:],data)
+    binary.BigEndian.PutUint32(buf[a:],p.ah)
+    binary.BigEndian.PutUint64(buf[a+3:],*(*uint64)(unsafe.Add(src,p.a)))
+    binary.BigEndian.PutUint32(buf[b:],p.bh)
+    binary.BigEndian.PutUint64(buf[b+3:],*(*uint64)(unsafe.Add(src,p.b)))
+    buf[29+n]=0
+    return 30+n
+}
+

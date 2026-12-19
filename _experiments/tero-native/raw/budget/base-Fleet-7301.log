@@ -1,0 +1,36 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestMapBudget
+SIM budget {"batch":{"Count":1000,"Input":1612281,"Encoded":1612281,"Edited":1655834,"Evolved":0,"ByType":{"BinaryPayload_4KB":[19,82065],"DeepStructTree":[35,34568],"EmptyStruct":[6,6],"ListOfPtrStructs_64":[68,576348],"ListOfPtrStructs_8":[113,130676],"NestedContainersAndSets":[22,10281],"PrimAndStringSlices_256":[31,411972],"PrimAndStringSlices_32":[31,50981],"ProdMapMatrix":[62,184617],"ScalarAndRequiredDense":[60,11580],"SmallRPCEnvelope":[359,67152],"StringHeavyOptional_Dense":[51,23407],"StringHeavyOptional_Sparse":[111,10713],"UltraWideSparse_136F":[11,16808],"UnionLike":[21,1107]},"ByService":{"Batch":[100,542730],"Feed":[300,862929],"Gateway":[600,206622]},"Keys":{},"InputP50":208,"InputP95":9347,"InputP99":14376,"Digests":["7f17207040e1c9508e945087430a5786aaf407d644f64c10644329b91238d39c"]},"chars":127820,"pairs":4931}
+SIM trial {"B":46927640,"allocs":199975,"cpu":45897000,"n":11000,"op":"Decode","round":0,"units":17735091,"wall":45901589}
+SIM trial {"B":76213536,"allocs":453652,"cpu":38759000,"n":46000,"op":"Build","round":0,"units":226826,"wall":38762317}
+SIM trial {"B":0,"allocs":0,"cpu":19385000,"n":480000,"op":"Copy","round":0,"units":773894880,"wall":19387897}
+SIM trial {"B":0,"allocs":0,"cpu":36944000,"n":27000,"op":"Encode","round":0,"units":43531587,"wall":36947229}
+SIM trial {"B":0,"allocs":0,"cpu":36604000,"n":180000,"op":"Lookup","round":0,"units":46015200,"wall":36607528}
+SIM trial {"B":0,"allocs":0,"cpu":33647000,"n":27000,"op":"Encode","round":1,"units":43531587,"wall":33650425}
+SIM trial {"B":76213536,"allocs":453652,"cpu":48637000,"n":46000,"op":"Build","round":1,"units":226826,"wall":48639907}
+SIM trial {"B":0,"allocs":0,"cpu":17031000,"n":480000,"op":"Copy","round":1,"units":773894880,"wall":17034506}
+SIM trial {"B":0,"allocs":0,"cpu":37211000,"n":180000,"op":"Lookup","round":1,"units":46015200,"wall":37220820}
+SIM trial {"B":46931864,"allocs":199980,"cpu":42452000,"n":11000,"op":"Decode","round":1,"units":17735091,"wall":42455492}
+SIM trial {"B":0,"allocs":0,"cpu":19153000,"n":480000,"op":"Copy","round":2,"units":773894880,"wall":19163622}
+SIM trial {"B":0,"allocs":0,"cpu":36870000,"n":27000,"op":"Encode","round":2,"units":43531587,"wall":36872795}
+SIM trial {"B":46931864,"allocs":199980,"cpu":43732000,"n":11000,"op":"Decode","round":2,"units":17735091,"wall":43733842}
+SIM trial {"B":76213536,"allocs":453652,"cpu":36619000,"n":46000,"op":"Build","round":2,"units":226826,"wall":36621683}
+SIM trial {"B":0,"allocs":0,"cpu":38074000,"n":180000,"op":"Lookup","round":2,"units":46015200,"wall":38121176}
+SIM trial {"B":0,"allocs":0,"cpu":67617000,"n":180000,"op":"Lookup","round":3,"units":46015200,"wall":69246610}
+SIM trial {"B":0,"allocs":0,"cpu":36101000,"n":27000,"op":"Encode","round":3,"units":43531587,"wall":36116688}
+SIM trial {"B":76213536,"allocs":453652,"cpu":56761000,"n":46000,"op":"Build","round":3,"units":226826,"wall":56762785}
+SIM trial {"B":0,"allocs":0,"cpu":18742000,"n":480000,"op":"Copy","round":3,"units":773894880,"wall":18788534}
+SIM trial {"B":46931864,"allocs":199980,"cpu":43802000,"n":11000,"op":"Decode","round":3,"units":17735091,"wall":44042712}
+SIM trial {"B":0,"allocs":0,"cpu":37654000,"n":27000,"op":"Encode","round":4,"units":43531587,"wall":37658812}
+SIM trial {"B":0,"allocs":0,"cpu":19240000,"n":480000,"op":"Copy","round":4,"units":773894880,"wall":19243317}
+SIM trial {"B":0,"allocs":0,"cpu":37019000,"n":180000,"op":"Lookup","round":4,"units":46015200,"wall":37108103}
+SIM trial {"B":76213536,"allocs":453652,"cpu":48509000,"n":46000,"op":"Build","round":4,"units":226826,"wall":48513650}
+SIM trial {"B":46931864,"allocs":199980,"cpu":39759000,"n":11000,"op":"Decode","round":4,"units":17735091,"wall":39763089}
+SIM trial {"B":0,"allocs":0,"cpu":19257000,"n":480000,"op":"Copy","round":5,"units":773894880,"wall":19259886}
+SIM trial {"B":0,"allocs":0,"cpu":62858000,"n":27000,"op":"Encode","round":5,"units":43531587,"wall":62860325}
+SIM trial {"B":0,"allocs":0,"cpu":51837000,"n":180000,"op":"Lookup","round":5,"units":46015200,"wall":51840433}
+SIM trial {"B":76213536,"allocs":453652,"cpu":50890000,"n":46000,"op":"Build","round":5,"units":226826,"wall":50894267}
+SIM trial {"B":46931864,"allocs":199980,"cpu":48080000,"n":11000,"op":"Decode","round":5,"units":17735091,"wall":48749492}
+--- PASS: TestMapBudget (1.62s)
+PASS

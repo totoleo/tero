@@ -1,0 +1,30 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built accepted
+sampling GroupsWide-Reuse-1229-release8
+sampling GroupsWide-Reuse-1229-accepted
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built accepted
+sampling OneI32Even-Reuse-1229-release8
+sampling OneI32Even-Reuse-1229-accepted
+sampling GroupsWide-Reuse-1229-release8
+sampling GroupsWide-Reuse-1229-accepted
+sampling OneI32Varied-Reuse-1229-release8
+sampling OneI32Varied-Reuse-1229-accepted
+sampling GroupsEven-Reuse-1229-accepted
+sampling GroupsEven-Reuse-1229-release8
+sampling TenWide-Reuse-1229-accepted
+sampling TenWide-Reuse-1229-release8
+sampling OneI32Even-Reuse-5503-accepted
+sampling OneI32Even-Reuse-5503-release8
+sampling OneI32Varied-Reuse-5503-accepted
+sampling OneI32Varied-Reuse-5503-release8
+sampling GroupsEven-Reuse-5503-release8
+sampling GroupsEven-Reuse-5503-accepted
+sampling GroupsWide-Reuse-5503-accepted
+sampling GroupsWide-Reuse-5503-release8
+sampling TenWide-Reuse-5503-release8
+sampling TenWide-Reuse-5503-accepted

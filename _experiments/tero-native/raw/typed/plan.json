@@ -1,0 +1,328 @@
+{
+  "root": "/dev/shm/tero-native",
+  "out": "raw/typed",
+  "workers": 1,
+  "cpu": "2",
+  "seeds": "2081,4831,6571,8713",
+  "rounds": 6,
+  "tail": 4,
+  "scale": 1.25,
+  "rpc": false,
+  "ops": [
+    "Encode",
+    "Decode",
+    "Reuse",
+    "EditWrite",
+    "ReuseEdit"
+  ],
+  "profiles": "OneI32,Matrix,Fleet,Plus5,Plus20",
+  "versions": "reviewed,wideGo,leafStorage,leafWide",
+  "config": {
+    "batch": 1000,
+    "services": {
+      "Gateway": {
+        "SmallRPCEnvelope": 54,
+        "StringHeavyOptional_Sparse": 16,
+        "StringHeavyOptional_Dense": 5,
+        "ScalarAndRequiredDense": 10,
+        "DeepStructTree": 3,
+        "ListOfPtrStructs_8": 3,
+        "ProdMapMatrix": 2,
+        "UltraWideSparse_136F": 1,
+        "NestedContainersAndSets": 1,
+        "BinaryPayload_4KB": 1,
+        "UnionLike": 3,
+        "EmptyStruct": 1
+      },
+      "Feed": {
+        "SmallRPCEnvelope": 10,
+        "StringHeavyOptional_Sparse": 5,
+        "StringHeavyOptional_Dense": 6,
+        "DeepStructTree": 4,
+        "ListOfPtrStructs_8": 30,
+        "ListOfPtrStructs_64": 20,
+        "PrimAndStringSlices_32": 7,
+        "PrimAndStringSlices_256": 2,
+        "ProdMapMatrix": 10,
+        "NestedContainersAndSets": 3,
+        "BinaryPayload_4KB": 2,
+        "UnionLike": 1
+      },
+      "Batch": {
+        "SmallRPCEnvelope": 5,
+        "StringHeavyOptional_Dense": 3,
+        "DeepStructTree": 5,
+        "ListOfPtrStructs_8": 5,
+        "ListOfPtrStructs_64": 8,
+        "PrimAndStringSlices_32": 10,
+        "PrimAndStringSlices_256": 25,
+        "ProdMapMatrix": 20,
+        "UltraWideSparse_136F": 5,
+        "NestedContainersAndSets": 7,
+        "BinaryPayload_4KB": 7
+      },
+      "Nested": {
+        "ShortI32": 60,
+        "GroupedMaps": 20,
+        "TenLists": 20
+      },
+      "Keys": {
+        "GroupedMaps": 50,
+        "TenLists": 50
+      },
+      "Long": {
+        "ListOfPtrStructs_64": 1
+      },
+      "Short": {
+        "ListOfPtrStructs_8": 1
+      },
+      "Matrix": {
+        "ProdMapMatrix": 1
+      },
+      "Groups": {
+        "GroupedMaps": 1
+      },
+      "Ten": {
+        "TenLists": 1
+      },
+      "Small": {
+        "SmallRPCEnvelope": 1
+      },
+      "OneI32": {
+        "ShortI32": 1
+      }
+    },
+    "profiles": {
+      "Gateway": {
+        "weights": {
+          "Gateway": 100
+        }
+      },
+      "Feed": {
+        "weights": {
+          "Feed": 100
+        }
+      },
+      "Batch": {
+        "weights": {
+          "Batch": 100
+        }
+      },
+      "Fleet": {
+        "weights": {
+          "Gateway": 60,
+          "Feed": 30,
+          "Batch": 10
+        }
+      },
+      "Burst": {
+        "weights": {
+          "Gateway": 60,
+          "Feed": 30,
+          "Batch": 10
+        },
+        "burst": 16
+      },
+      "Evolved": {
+        "weights": {
+          "Gateway": 60,
+          "Feed": 30,
+          "Batch": 10
+        },
+        "evolve": 20
+      },
+      "Plus1": {
+        "weights": {
+          "Gateway": 594,
+          "Feed": 297,
+          "Batch": 99,
+          "Nested": 10
+        }
+      },
+      "Plus5": {
+        "weights": {
+          "Gateway": 114,
+          "Feed": 57,
+          "Batch": 19,
+          "Nested": 10
+        }
+      },
+      "Plus20": {
+        "weights": {
+          "Gateway": 48,
+          "Feed": 24,
+          "Batch": 8,
+          "Nested": 20
+        }
+      },
+      "Nested": {
+        "weights": {
+          "Nested": 100
+        }
+      },
+      "Stable": {
+        "weights": {
+          "Keys": 100
+        },
+        "keys": "stable"
+      },
+      "Churn": {
+        "weights": {
+          "Keys": 100
+        },
+        "keys": "churn"
+      },
+      "Alternating": {
+        "weights": {
+          "Keys": 100
+        },
+        "keys": "alternate"
+      },
+      "Phases": {
+        "weights": {
+          "Keys": 100
+        },
+        "keys": "phase"
+      },
+      "VariedFleet": {
+        "weights": {
+          "Gateway": 60,
+          "Feed": 30,
+          "Batch": 10
+        },
+        "spread_attrs": true
+      },
+      "VariedPlus5": {
+        "weights": {
+          "Gateway": 114,
+          "Feed": 57,
+          "Batch": 19,
+          "Nested": 10
+        },
+        "spread_attrs": true
+      },
+      "VariedPlus20": {
+        "weights": {
+          "Gateway": 48,
+          "Feed": 24,
+          "Batch": 8,
+          "Nested": 20
+        },
+        "spread_attrs": true
+      },
+      "Long": {
+        "weights": {
+          "Long": 1
+        }
+      },
+      "LongStable": {
+        "weights": {
+          "Long": 1
+        },
+        "keys": "stable"
+      },
+      "LongChurn": {
+        "weights": {
+          "Long": 1
+        },
+        "keys": "churn"
+      },
+      "LongAlternate": {
+        "weights": {
+          "Long": 1
+        },
+        "keys": "alternate"
+      },
+      "LongPhase": {
+        "weights": {
+          "Long": 1
+        },
+        "keys": "phase"
+      },
+      "SpreadLong": {
+        "weights": {
+          "Long": 1
+        },
+        "spread_attrs": true
+      },
+      "Short": {
+        "weights": {
+          "Short": 1
+        }
+      },
+      "Matrix": {
+        "weights": {
+          "Matrix": 1
+        }
+      },
+      "Groups": {
+        "weights": {
+          "Groups": 1
+        }
+      },
+      "GroupsStable": {
+        "weights": {
+          "Groups": 1
+        },
+        "keys": "stable"
+      },
+      "GroupsChurn": {
+        "weights": {
+          "Groups": 1
+        },
+        "keys": "churn"
+      },
+      "GroupsAlternate": {
+        "weights": {
+          "Groups": 1
+        },
+        "keys": "alternate"
+      },
+      "GroupsPhase": {
+        "weights": {
+          "Groups": 1
+        },
+        "keys": "phase"
+      },
+      "Ten": {
+        "weights": {
+          "Ten": 1
+        }
+      },
+      "TenStable": {
+        "weights": {
+          "Ten": 1
+        },
+        "keys": "stable"
+      },
+      "TenChurn": {
+        "weights": {
+          "Ten": 1
+        },
+        "keys": "churn"
+      },
+      "TenAlternate": {
+        "weights": {
+          "Ten": 1
+        },
+        "keys": "alternate"
+      },
+      "TenPhase": {
+        "weights": {
+          "Ten": 1
+        },
+        "keys": "phase"
+      },
+      "Small": {
+        "weights": {
+          "Small": 1
+        }
+      },
+      "OneI32": {
+        "weights": {
+          "OneI32": 1
+        }
+      }
+    }
+  }
+}

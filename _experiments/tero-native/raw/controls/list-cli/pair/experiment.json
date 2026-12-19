@@ -1,0 +1,36 @@
+{
+  "weights": "51,28,11,10",
+  "shapes": "60,20,20",
+  "reuse": "0,50,100",
+  "targets": "count",
+  "candidate": "count",
+  "schema": "rpc",
+  "buffer": 19,
+  "writer": "both",
+  "geometry": "varied",
+  "keys": "mixed",
+  "spread": false,
+  "batch": 113,
+  "evolve": 60,
+  "unknown": "front",
+  "burst": 4,
+  "list_run": 1,
+  "seeds": "642371",
+  "rounds": 6,
+  "scale": 1.2,
+  "workers": 2,
+  "cpu": "1,2",
+  "smoke": true,
+  "config_only": false,
+  "aliases": [
+    "release8",
+    "countRows",
+    "append8",
+    "appendCount"
+  ],
+  "heads": {
+    "PR8": "64e56ed263431dbca9890ab63ac633bf843f7ed8",
+    "perf/tero-eager-rows": "b74890fb9553a9a39119a7663894a2dbc064e211",
+    "perf/tero-row-count": "f85b805ff0337ffa5ea585c7baee43b598f298d2"
+  }
+}

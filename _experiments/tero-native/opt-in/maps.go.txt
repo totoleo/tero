@@ -1,0 +1,9 @@
+package maps
+
+import runtimeMaps "internal/runtime/maps"
+
+// Only for isolated measurements. Outside the overlay neither this
+// entry point nor the internal helper exists.
+func TeroStringGroup(m map[string]string) (runtimeMaps.TeroStringView, bool) {
+	return runtimeMaps.TeroStringGroup(m)
+}

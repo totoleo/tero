@@ -1,0 +1,297 @@
+From 68a9f0e653b57e09cdb4f8ce725bff47e776a071 Mon Sep 17 00:00:00 2001
+From: Dusting Dee <dust1977.dee@gmail.com>
+Date: Fri, 18 Dec 2026 03:15:38 +0000
+Subject: [PATCH] bench: vary nested row sizes at a fixed total wire volume
+
+---
+ docs/synthetic-workloads.md    |  15 +++++
+ tests/synthetic_checks_test.go |  71 ++++++++++++++++++++
+ tests/synthetic_data_test.go   | 118 +++++++++++++++++++++++++++++++++
+ tests/synthetic_mix_test.go    |  11 ++-
+ 4 files changed, 212 insertions(+), 3 deletions(-)
+
+diff --git a/docs/synthetic-workloads.md b/docs/synthetic-workloads.md
+index 4dc353a..13e9cd3 100644
+--- a/docs/synthetic-workloads.md
++++ b/docs/synthetic-workloads.md
+@@ -75,3 +75,18 @@ RPC 两个方向分别计时。请求和响应按索引配对，内容彼此独
+ 生成、预热与校验在计时之外。先用仓库反射实现产生参考字节，递归规范化生成数据中 Map 的条目顺序，再用固定种子旋转起点。计时中的编码仍遍历普通 Go Map。每条都检查普通解码、复用解码、消费长度、覆盖输入后的结果、写入边界、反射互读，以及编辑后的重新编码。按逻辑值比较 Map。任何一条失败会使整批失败。此检查不能代替现有的 Apache Thrift 互通、截断输入和异常路径测试。
+ 
+ PR #6 的 `22a872f` 对部分合法的 `map<i32,list<struct>>` 输入会报错。含 ShortI32 的配方应从能读完整批次的 `52ad3ff` 起比较。不要丢弃失败消息或用提前返回的耗时计算加速比。
++
++## 在总字节数相同时改变深层容器的分布
++
++在某个 profile 设置 `"geometry":"varied"`，也可选 `even`、`wide` 和 `skew`。省略或使用 `fixed` 保留原始样本。额外的四档只作用于 `ShortI32`、`GroupedMaps` 和 `TenLists`，按同一服务、同一种消息、同一种子配对。每个组合的消息数取 16 的倍数，避免最后一个不完整的块改变总工作量。
++
++| 档位 | 每条外层行数 | 每行数量 | 每张内层 Map 的键数 |
++|---|---|---|---|
++| even | 32 | 两张表或四个结构体 | 2 |
++| varied | 2 至 106 | 0 至 6 张表或 0 至 10 个结构体 | 0 至 8 |
++| wide | 2 至 320 | 与 varied 相同 | 0 至 8 |
++| skew | 2 至 320 | 与 wide 相同 | 每 64 张表有一张含 65 项 |
++
++每 16 条消息都有 512 行。短列表共含 2,048 个结构体。另两种消息各含 1,024 张表、2,048 个键值对。十层列表中的行数指叶子列表的数量。各档按类型对齐原始总字节数，消息大小分位数会改变。读改写会改变表项和列表长度，写回字节数单独计入。默认的 `fixed` 使用原样本的嵌套方式和载荷，不能参与等字节比较。
++
++用 `TestSyntheticGeometry` 复核各档的对象总数、字节总数、最大行数、表大小、确定性和完整读改写。
+diff --git a/tests/synthetic_checks_test.go b/tests/synthetic_checks_test.go
+index 436b050..02c6a53 100644
+--- a/tests/synthetic_checks_test.go
++++ b/tests/synthetic_checks_test.go
+@@ -179,3 +179,74 @@ func TestSyntheticSpread(t *testing.T) {
+ 		t.Fatal(err)
+ 	}
+ }
++
++// Hold both leaf count and total input bytes fixed across different layouts.
++// Each full block includes every entry of the width table exactly once.
++func TestSyntheticGeometry(t *testing.T) {
++	if _, err := simConfigFrom([]byte(`{"batch":16,"profiles":{"A":{"geometry":"bad","weights":{"Svc":1}}},"services":{"Svc":{"TenLists":1}}}`)); err == nil {
++		t.Fatal("unknown geometry")
++	}
++	for _, kind := range []string{"ShortI32", "GroupedMaps", "TenLists"} {
++		for _, seed := range []int64{1181, 5407} {
++			size := 0
++			for _, shape := range []string{"even", "varied", "wide", "skew"} {
++				cfg := simConfig{Batch: 16, Services: map[string]simWeights{"Svc": {kind: 1}}, Profiles: map[string]simProfile{"A": {Geometry: shape, Weights: simWeights{"Svc": 1}, Keys: "churn"}}}
++				trace, e := simGenerate(cfg, "A", seed)
++				if e != nil {
++					t.Fatal(e)
++				}
++				var bytes, outer, leaves, entries, widest, largest int
++				for i := range trace.frames {
++					frame := &trace.frames[i]
++					bytes += len(frame.wire)
++					width := 0
++					visit := func(row []map[string]string) {
++						width++
++						leaves += len(row)
++						for _, m := range row {
++							entries += len(m)
++							if len(m) > largest {
++								largest = len(m)
++							}
++						}
++					}
++					switch x := frame.value.(type) {
++					case *simShort:
++						width = len(x.Rows)
++						for _, row := range x.Rows {
++							leaves += len(row)
++						}
++					case *simGroups:
++						for _, row := range x.Rows {
++							visit(row)
++						}
++					case *simDeep:
++						for _, row := range x.Rows[0][0][0][0][0][0][0][0] {
++							visit(row)
++						}
++					}
++					if width > widest {
++						widest = width
++					}
++					outer += width
++				}
++				if shape == "even" {
++					size = bytes
++				}
++				if size != bytes || outer != 512 || kind == "ShortI32" && leaves != 2048 || kind != "ShortI32" && (leaves != 1024 || entries != 2048) {
++					t.Fatal(kind, seed, shape, bytes, size, outer, leaves, entries)
++				}
++				if widest != map[string]int{"even": 32, "varied": 106, "wide": 320, "skew": 320}[shape] || kind != "ShortI32" && largest != map[string]int{"even": 2, "varied": 8, "wide": 8, "skew": 65}[shape] {
++					t.Fatal(kind, seed, shape, widest, largest)
++				}
++				if err := trace.validate(); err != nil {
++					t.Fatal(kind, seed, shape, err)
++				}
++				repeat, e := simGenerate(cfg, "A", seed)
++				if e != nil || repeat.digest != trace.digest {
++					t.Fatal("reproducibility", kind, seed, shape, e)
++				}
++			}
++		}
++	}
++}
+diff --git a/tests/synthetic_data_test.go b/tests/synthetic_data_test.go
+index 078e95c..b8d85c6 100644
+--- a/tests/synthetic_data_test.go
++++ b/tests/synthetic_data_test.go
+@@ -39,6 +39,7 @@ var simDefault []byte
+ 
+ type simWeights map[string]int
+ type simProfile struct {
++	Geometry    string     `json:"geometry,omitempty"`
+ 	SpreadAttrs bool       `json:"spread_attrs,omitempty"`
+ 	Weights     simWeights `json:"weights"`
+ 	Burst       int        `json:"burst"`
+@@ -118,6 +119,11 @@ func simConfigFrom(src []byte) (simConfig, error) {
+ 		if key == "" || len(p.Weights) == 0 || p.Burst < 0 || p.Burst > c.Batch || p.Evolve < 0 || p.Evolve > 100 {
+ 			return c, fmt.Errorf("invalid profile %q", key)
+ 		}
++		switch p.Geometry {
++		case "", "fixed", "even", "varied", "wide", "skew":
++		default:
++			return c, fmt.Errorf("%s: invalid geometry %q", key, p.Geometry)
++		}
+ 		switch p.Keys {
+ 		case "", "mixed", "stable", "alternate", "phase", "churn":
+ 		default:
+@@ -509,6 +515,9 @@ func simGenerate(c simConfig, name string, seed int64) (*simTrace, error) {
+ 			for i < len(kinds) && kinds[i] == kind {
+ 				mode := simKeys(p.Keys, i-start)
+ 				obj := simObject(kind, mode, r)
++				if p.Geometry != "" && p.Geometry != "fixed" {
++					simReshape(obj, p.Geometry, mode, i-start, simSeed(seed, service, kind))
++				}
+ 				if p.SpreadAttrs {
+ 					if list, ok := obj.(*ArchListOfPtrStructs); ok {
+ 						simSpreadAttrs(list)
+@@ -554,3 +563,112 @@ func simGenerate(c simConfig, name string, seed int64) (*simTrace, error) {
+ 	trace.digest = fmt.Sprintf("%x", hash.Sum(nil))
+ 	return trace, nil
+ }
++
++// Redistribute a fixed number of rows, leaves and payload bytes per block
++// of 16 messages of the same service and kind. This separates variation in
++// shape from a change in total work. The normal generator remains the default.
++func simReshape(obj any, geometry, mode string, frame int, seed int64) {
++	switch obj.(type) {
++	case *simShort, *simGroups, *simDeep:
++	default:
++		return
++	}
++	widths := [...]int{2, 4, 6, 8, 10, 12, 16, 20, 24, 30, 36, 42, 52, 64, 80, 106}
++	if geometry == "wide" || geometry == "skew" {
++		widths = [...]int{2, 2, 2, 2, 2, 2, 4, 4, 4, 6, 8, 12, 16, 24, 102, 320}
++	}
++	if geometry == "even" {
++		for i := range widths {
++			widths[i] = 32
++		}
++	}
++	// A seed-dependent rotation also varies which widths appear at the
++	// end of a partial block. Keep the position within the row sequence.
++	phase := (frame + int(seed&15)) % 16
++	base := 0
++	for _, c := range widths[:phase] {
++		base += c
++	}
++	width := widths[phase]
++	r := rand.New(rand.NewSource(seed ^ int64(frame+1)*111871))
++	if x, ok := obj.(*simShort); ok {
++		counts := [...]int{0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 6, 6, 7, 8, 10}
++		x.Rows = make(map[int32][]*ArchMapVal, width)
++		for i := 0; i < width; i++ {
++			n := counts[(base+i)%16]
++			if geometry == "even" {
++				n = 4
++			}
++			row := make([]*ArchMapVal, n)
++			for j := range row {
++				row[j] = &ArchMapVal{ID: r.Int63(), Name: simText(r, 12), Score: r.Float64()}
++			}
++			x.Rows[int32(i-width/2)] = row
++		}
++		return
++	}
++	lengths := [...]int{0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 4, 6}
++	sizes := [...]int{0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 4, 8}
++	id := (base / 16) * 32
++	for _, n := range lengths[:base%16] {
++		id += n
++	}
++	if geometry == "even" {
++		id = base * 2
++	}
++	rows := make([][]map[string]string, width)
++	for i := range rows {
++		n := lengths[(base+i)%16]
++		if geometry == "even" {
++			n = 2
++		}
++		rows[i] = make([]map[string]string, n)
++		for j := range rows[i] {
++			keys := sizes[id%16]
++			switch geometry {
++			case "even":
++				keys = 2
++			case "skew":
++				// Every 64 tables contain 128 entries, including one
++				// table just over the inner map reuse limit.
++				keys = 1
++				switch id % 64 {
++				case 0:
++					keys = 0
++				case 1:
++					keys = 2
++				case 63:
++					keys = 65
++				}
++			}
++			offset := 0
++			switch mode {
++			case "alternate":
++				offset = 100 * (id % 2)
++			case "phase":
++				offset = 100 * ((id / 16) % 10)
++			case "churn":
++				offset = (id * 67) % 1000
++			}
++			m := make(map[string]string, keys)
++			for k := 0; k < keys; k++ {
++				label := fmt.Sprintf("%03d", (offset+k)%1000)
++				if k == 0 {
++					label = "cat"
++				}
++				m[label] = simText(r, 12)
++			}
++			rows[i][j] = m
++			id++
++		}
++	}
++	switch x := obj.(type) {
++	case *simGroups:
++		x.Rows = make(map[int32][]map[string]string, width)
++		for i, row := range rows {
++			x.Rows[int32(i-width/2)] = row
++		}
++	case *simDeep:
++		x.Rows = [][][][][][][][][][]map[string]string{{{{{{{{rows}}}}}}}}
++	}
++}
+diff --git a/tests/synthetic_mix_test.go b/tests/synthetic_mix_test.go
+index 04b893c..8302a28 100644
+--- a/tests/synthetic_mix_test.go
++++ b/tests/synthetic_mix_test.go
+@@ -88,20 +88,25 @@ func simEdit(obj any) {
+ 	case *ArchEmptyStruct:
+ 	case *simShort:
+ 		for k, row := range v.Rows {
+-			if k%4 == 0 {
++			if k%4 == 0 && len(row) != 0 {
+ 				row[0].ID++
+ 				v.Rows[k] = append(row, &ArchMapVal{ID: int64(k)})
+ 			}
+ 		}
+ 	case *simGroups:
+ 		for k, row := range v.Rows {
+-			if k%4 == 0 {
++			if k%4 == 0 && len(row) != 0 {
+ 				row[0]["cat"] = "changed"
+ 			}
+ 		}
+ 	case *simDeep:
+ 		for _, branch := range v.Rows {
+-			branch[0][0][0][0][0][0][0][0][0]["cat"] = "changed"
++			for _, row := range branch[0][0][0][0][0][0][0] {
++				if len(row) > 0 {
++					row[0]["cat"] = "changed"
++					break
++				}
++			}
+ 		}
+ 	default:
+ 		panic("unknown synthetic edit")
+-- 
+2.56.1
+

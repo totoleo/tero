@@ -1,0 +1,26 @@
+{
+  "release8": {
+    "snapshot": "release8",
+    "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772",
+    "harness": "e88d9e0da4bbec521ba6960f482ba32c2967ccc151d6297c5fdfa0b84b6e1ed5",
+    "source_sha256": "030c5e064f8d01f163ada5ba08dce33961563683f16edb95af69baa9062d46b8"
+  },
+  "combined": {
+    "snapshot": "combined",
+    "library": "af236b26f942006f5bef8fd659b5a3fadae917f631cffad7b4246fe7614369ac",
+    "harness": "e88d9e0da4bbec521ba6960f482ba32c2967ccc151d6297c5fdfa0b84b6e1ed5",
+    "source_sha256": "b4163c9b7290e8bc013d00edb577fb857103b7acc42e439781a2e0cd9176ca2f"
+  },
+  "append8": {
+    "snapshot": "release8",
+    "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772",
+    "harness": "85a22bfe75eba196654ab10b7a8e4dbbbb9408355c82f5915220c2dba0b15bb4",
+    "source_sha256": "db1e514e15eb0f82504cc112c9ccc6e562d2a1c154f49bea6c6b2f5cf1cc2580"
+  },
+  "appendCombined": {
+    "snapshot": "combined",
+    "library": "af236b26f942006f5bef8fd659b5a3fadae917f631cffad7b4246fe7614369ac",
+    "harness": "85a22bfe75eba196654ab10b7a8e4dbbbb9408355c82f5915220c2dba0b15bb4",
+    "source_sha256": "6ab417119b68937082e2d80a46243c5406abb5cb63bb01e4210fadbd5ee9a024"
+  }
+}

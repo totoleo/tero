@@ -1,0 +1,47 @@
+// Stay on the normal map API. Use the same, call-local key prediction
+// when a list contains a run of two-entry string maps. Feed a miss to
+// the generic loop with prediction disabled so each table advances it once.
+func measureAttributeRows(md *mapDesc, values []unsafe.Pointer, pair *stringMapPair) (int, error) {
+    total := 0
+    for _, raw := range values {
+        m := *(*map[string]string)(unsafe.Pointer(&raw))
+        if len(m)==2 {
+            if k,x,y:=pair.lookup(m);k!=nil {
+                total+=22+len(k.first)+len(k.second)+len(x)+len(y)
+                continue
+            }
+        }
+        n,err:=measureMapWithPair(md,raw,nil)
+        if err!=nil{return total,err}
+        total+=n
+    }
+    return total,nil
+}
+func encodeAttributeRows(md *mapDesc, buf []byte, w thrift.NocopyWriter, values []unsafe.Pointer, pair *stringMapPair) (int,error) {
+    pos:=0
+    for _,raw:= range values {
+        out:=buf[pos:]
+        if len(out)<6{return pos,errNoMem}
+        m := *(*map[string]string)(unsafe.Pointer(&raw))
+        if len(m)==2 {
+            if keys,x,y:=pair.lookup(m);keys!=nil{
+                binary.BigEndian.PutUint16(out,0x0b0b)
+                binary.BigEndian.PutUint32(out[2:],2)
+                if n:=keys.writeWordPair(out[6:],x,y);n!=0{
+                    pos+=6+n
+                    continue
+                }
+                j,err:=writeStringEntry(out,6,keys.first,x)
+                if err!=nil{return pos,err}
+                j,err=writeStringEntry(out,j,keys.second,y)
+                if err!=nil{return pos,err}
+                pos+=j
+                continue
+            }
+        }
+        n,err:=encodeMapWithPair(md,out,w,raw,nil)
+        if err!=nil{return pos,err}
+        pos+=n
+    }
+    return pos,nil
+}

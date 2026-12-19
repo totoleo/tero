@@ -1,0 +1,27 @@
+{
+  "base": "64e56ed263431dbca9890ab63ac633bf843f7ed8",
+  "diffs": {
+    "review-ready": "dad919dfcf8e25f1504d2975475afbfc79f204bcb63b86055d0ad2ff360826b0",
+    "performance-guarded": "11b6b23bf9228f554ee34433af0a29c8dec1e1090ecbbdd423645901a0c30c71",
+    "performance-counted": "00fc212960cd4c9a07442b48c105fa9619062fd1a7f1b4ea9d8d34e323e3e15f",
+    "empty-append": "9d3a26fdf2588ec089952a13560e8bf4016d691e2acd29ace9de615ef0cd740b"
+  },
+  "sources": {
+    "ready": {
+      "library": "c184dc973c098b313efedab0139c090f75f676849ad79286f4f2a1a3b5bf2b19",
+      "tree": "960a3d270d9b3bde2d67bbe11245921fe232bbf1"
+    },
+    "guarded": {
+      "library": "f50d7355316addf5957804f2b30be6ea2ca64587263dd7020db14841e1fa450e",
+      "tree": "7fe11bfbd013ec0ec1aa6138fad6cb21c4fbd772"
+    },
+    "counted": {
+      "library": "0c4fc65b5828d9615ba8b481238cd8ca99aa1f4a9583c04b54b0c487ce2bc745",
+      "tree": "7333bdefe73373b4f8b1d6cd94a3be0c5502ba38"
+    },
+    "combined": {
+      "library": "af236b26f942006f5bef8fd659b5a3fadae917f631cffad7b4246fe7614369ac",
+      "tree": "5f1021059f7b99760543cf96bcca9fbdd67b62e1"
+    }
+  }
+}

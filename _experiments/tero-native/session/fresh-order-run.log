@@ -1,0 +1,27 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+counting append8 Plan10Original
+counting append8 Plan10Reverse
+counting append8 Plan10Shuffle
+counting append8 PlanWideOriginal
+counting append8 PlanWideReverse
+counting append8 PlanWideShuffle
+counting append8 NestedVarOriginal
+counting append8 NestedVarReverse
+counting append8 NestedVarShuffle
+counting append8 NestedWideOriginal
+counting append8 NestedWideReverse
+counting append8 NestedWideShuffle
+counting emptyOnly Plan10Original
+counting emptyOnly Plan10Reverse
+counting emptyOnly Plan10Shuffle
+counting emptyOnly PlanWideOriginal
+counting emptyOnly PlanWideReverse
+counting emptyOnly PlanWideShuffle
+counting emptyOnly NestedVarOriginal
+counting emptyOnly NestedVarReverse
+counting emptyOnly NestedVarShuffle
+counting emptyOnly NestedWideOriginal
+counting emptyOnly NestedWideReverse
+counting emptyOnly NestedWideShuffle
+PASS fresh samples 276

@@ -1,0 +1,54 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built oneList8
+built oneList
+Validate target identity, live heap, edits and all fields oneList8
+Validate target identity, live heap, edits and all fields countList8
+Validate target identity, live heap, edits and all fields oneList
+Validate target identity, live heap, edits and all fields countList
+start 224401 Feed
+start 224401 Fleet
+PASS 4 versions and equal timed inputs
+PASS 8 destination and timing records
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built oneList8
+built oneList
+Validate target identity, live heap, edits and all fields oneList8
+Validate target identity, live heap, edits and all fields countList8
+Validate target identity, live heap, edits and all fields oneList
+Validate target identity, live heap, edits and all fields countList
+start 224401 Feed
+start 224401 Fleet
+start 224401 Plan10
+start 224401 FeedLast
+start 224401 FleetPad
+start 224401 Plan10Pad
+start 224401 Plus20Wide
+start 224401 Plus20Drift
+start 231431 Feed
+start 231431 Plus20Drift
+start 231431 Plus20Wide
+start 231431 Plan10Pad
+start 231431 FleetPad
+start 231431 FeedLast
+start 231431 Plan10
+start 231431 Fleet
+start 248131 Plan10
+start 248131 FeedLast
+start 248131 FleetPad
+start 248131 Plan10Pad
+start 248131 Plus20Wide
+start 248131 Plus20Drift
+start 248131 Feed
+start 248131 Fleet
+start 256177 Plan10
+start 256177 Fleet
+start 256177 Feed
+start 256177 Plus20Drift
+start 256177 Plus20Wide
+start 256177 Plan10Pad
+start 256177 FleetPad
+start 256177 FeedLast
+PASS 4 versions and equal timed inputs
+PASS 32 destination and timing records

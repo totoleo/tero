@@ -1,0 +1,66 @@
+package codec
+
+import (
+	"encoding/binary"
+	"maps"
+)
+
+func measureSmallStrings(m map[string]string) (int, bool) {
+	if len(m) == 0 {
+		return 6, true
+	}
+	v, ok := maps.TeroStringGroup(m)
+	if !ok {
+		return 0, false
+	}
+	if len(m) == 2 {
+		if a, x, b, y, ok := v.FirstTwo(); ok {
+			return 22 + len(a) + len(x) + len(b) + len(y), true
+		}
+	}
+	n := 6 + 8*len(m)
+	for {
+		key, value, more := v.NextPair()
+		if !more {
+			return n, true
+		}
+		n += len(key) + len(value)
+	}
+}
+
+func writeSmallStrings(buf []byte, m map[string]string) (int, error, bool) {
+	if len(buf) < 6 {
+		return 0, errNoMem, true
+	}
+	v, ok := maps.TeroStringGroup(m)
+	if !ok && len(m) != 0 {
+		return 0, nil, false
+	}
+	binary.BigEndian.PutUint16(buf, 0x0b0b)
+	binary.BigEndian.PutUint32(buf[2:], uint32(len(m)))
+	if len(m) == 0 {
+		return 6, nil, true
+	}
+	if len(m) == 2 {
+		if a, x, b, y, ok := v.FirstTwo(); ok {
+			n, err := writeStringEntry(buf, 6, a, x)
+			if err != nil {
+				return n, err, true
+			}
+			n, err = writeStringEntry(buf, n, b, y)
+			return n, err, true
+		}
+	}
+	pos := 6
+	for {
+		key, value, more := v.NextPair()
+		if !more {
+			return pos, nil, true
+		}
+		var err error
+		pos, err = writeStringEntry(buf, pos, key, value)
+		if err != nil {
+			return pos, err, true
+		}
+	}
+}

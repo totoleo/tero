@@ -1,0 +1,5 @@
+package tests
+
+const hasGroup = false
+
+func knownGroup([]twoStrings) int { panic("probe unavailable") }

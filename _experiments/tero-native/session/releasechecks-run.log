@@ -1,0 +1,15 @@
+Validating synthetic-only
+Validating review-first
+Validating complete
+Validating safety
+Checking replay inputs for accept
+Checking replay inputs for mixed
+Checking replay inputs for geometry
+Checking replay inputs for buffers
+Checking replay inputs for samecalls
+Checking replay inputs for grouped
+Checking replay inputs for joined
+Checking replay inputs for arena
+Checking nested row inputs for screen
+Checking nested row inputs for decision
+Verified deliverables, public benchmarks and replay inputs.

@@ -1,0 +1,48 @@
+// Additional read-only code in internal/runtime/maps. This file does
+// not replace any function or change the representation of a Go map.
+package maps
+
+import (
+	"internal/abi"
+	"unsafe"
+)
+
+// TeroStringView refers only to the current input. Its lifetime is
+// bounded by one synchronous measurement or write of this map.
+type TeroStringView struct {
+	group groupReference
+	mask  bitset
+}
+
+func TeroStringGroup(m map[string]string) (TeroStringView, bool) {
+	h := *(**Map)(unsafe.Pointer(&m))
+	if h == nil || h.used == 0 || h.dirLen != 0 || h.writing != 0 || h.dirPtr == nil {
+		return TeroStringView{}, false
+	}
+	g := groupReference{data: h.dirPtr}
+	return TeroStringView{g, g.ctrls().matchFull()}, true
+}
+
+func teroStringType() *abi.MapType {
+	return (*abi.MapType)(unsafe.Pointer(abi.TypeOf(map[string]string(nil))))
+}
+
+// The caller checks len(m)==2. Read by value and use the runtime's own
+// accessors for the current layout, including split keys and elements.
+func (v TeroStringView) FirstTwo() (a, x, b, y string, ok bool) {
+	if v.group.ctrls().get(0)&ctrlEmpty != 0 || v.group.ctrls().get(1)&ctrlEmpty != 0 {
+		return
+	}
+	t := teroStringType()
+	return *(*string)(v.group.key(t, 0)), *(*string)(v.group.elem(t, 0)), *(*string)(v.group.key(t, 1)), *(*string)(v.group.elem(t, 1)), true
+}
+
+func (v *TeroStringView) NextPair() (k, x string, ok bool) {
+	if v.mask == 0 {
+		return "", "", false
+	}
+	i := v.mask.first()
+	v.mask = v.mask.removeFirst()
+	t := teroStringType()
+	return *(*string)(v.group.key(t, i)), *(*string)(v.group.elem(t, i)), true
+}

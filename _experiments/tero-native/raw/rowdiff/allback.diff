@@ -1,0 +1,33 @@
+true 2 1 mixed/cut - err obj failure 51
+true 2 1 mixed/large - err obj failure 3
+true 2 3 mixed/cut - err obj failure 69
+true 2 3 mixed/large - err obj failure 3
+true 2 6 mixed/cut - err obj failure 51
+true 2 6 mixed/large - err obj failure 3
+true 3 1 mixed/cut - err obj failure 51
+true 3 1 mixed/large - err obj failure 3
+true 3 3 mixed/cut - err obj failure 69
+true 3 3 mixed/large - err obj failure 3
+true 3 6 mixed/cut - err obj failure 51
+true 3 6 mixed/large - err obj failure 3
+true 6 6 mixed/cut - err obj failure 69
+true 6 6 mixed/large - err obj failure 3
+
+base OUT true 2 1 mixed/cut 11 11 frugal: unexpected EOF at offset 11 {"Direct":[{"Num":0,"Label":""},{"Num":0,"Label":""},{"Num":0,"Label":""}],"ID":null,"Objects":null,"Tables":null,"Grouped":null,"End":0}
+allback OUT true 2 1 mixed/cut 11 11 frugal: unexpected EOF at offset 3 {"Direct":null,"ID":null,"Objects":null,"Tables":null,"Grouped":null,"End":0}
+base OUT true 2 1 mixed/large 18 18 frugal: invalid or oversized length at offset 18 {"Direct":[{"Num":1,"Label":""},{"Num":0,"Label":""},{"Num":0,"Label":""}],"ID":null,"Objects":null,"Tables":null,"Grouped":null,"End":0}
+allback OUT true 2 1 mixed/large 18 18 frugal: invalid or oversized length at offset 10 {"Direct":null,"ID":null,"Objects":null,"Tables":null,"Grouped":null,"End":0}
+base OUT true 2 3 mixed/cut 15 14 frugal: unexpected EOF at offset 14 {"Direct":null,"ID":null,"Objects":[[{"Num":0,"Label":""},{"Num":0,"Label":""}],null,null],"Tables":null,"Grouped":null,"End":0}
+allback OUT true 2 3 mixed/cut 15 14 frugal: unexpected EOF at offset 1 {"Direct":null,"ID":null,"Objects":[null,null,null],"Tables":null,"Grouped":null,"End":0}
+base OUT true 2 3 mixed/large 23 23 frugal: invalid or oversized length at offset 23 {"Direct":null,"ID":null,"Objects":[[{"Num":7,"Label":""},{"Num":0,"Label":""}],null,null],"Tables":null,"Grouped":null,"End":0}
+allback OUT true 2 3 mixed/large 23 23 frugal: invalid or oversized length at offset 10 {"Direct":null,"ID":null,"Objects":[null,null,null],"Tables":null,"Grouped":null,"End":0}
+base OUT true 2 6 mixed/cut 11 11 frugal: unexpected EOF at offset 11 {"Direct":[{"Num":0,"Label":""},{"Num":0,"Label":""},{"Num":0,"Label":""}],"ID":null,"Objects":null,"Tables":null,"Grouped":null,"End":0}
+allback OUT true 2 6 mixed/cut 11 11 frugal: unexpected EOF at offset 3 {"Direct":null,"ID":null,"Objects":null,"Tables":null,"Grouped":null,"End":0}
+base OUT true 2 6 mixed/large 18 18 frugal: invalid or oversized length at offset 18 {"Direct":[{"Num":1,"Label":""},{"Num":0,"Label":""},{"Num":0,"Label":""}],"ID":null,"Objects":null,"Tables":null,"Grouped":null,"End":0}
+allback OUT true 2 6 mixed/large 18 18 frugal: invalid or oversized length at offset 10 {"Direct":null,"ID":null,"Objects":null,"Tables":null,"Grouped":null,"End":0}
+base OUT true 3 1 mixed/cut 11 11 frugal: unexpected EOF at offset 11 {"Direct":[{"Num":0,"Label":""},{"Num":0,"Label":""},{"Num":0,"Label":""}],"ID":null,"Objects":null,"Tables":null,"Grouped":null,"End":0}
+allback OUT true 3 1 mixed/cut 11 11 frugal: unexpected EOF at offset 3 {"Direct":null,"ID":null,"Objects":null,"Tables":null,"Grouped":null,"End":0}
+base OUT true 3 1 mixed/large 18 18 frugal: invalid or oversized length at offset 18 {"Direct":[{"Num":1,"Label":""},{"Num":0,"Label":""},{"Num":0,"Label":""}],"ID":null,"Objects":null,"Tables":null,"Grouped":null,"End":0}
+allback OUT true 3 1 mixed/large 18 18 frugal: invalid or oversized length at offset 10 {"Direct":null,"ID":null,"Objects":null,"Tables":null,"Grouped":null,"End":0}
+base OUT true 3 3 mixed/cut 15 14 frugal: unexpected EOF at offset 14 {"Direct":null,"ID":null,"Objects":[[{"Num":0,"Label":""},{"Num":0,"Label":""}],null,null],"Tables":null,"Grouped":null,"End":0}
+allback OUT true 3 3 mixed/cut 15 14 frugal: unexpected EOF at offset 1 {"Direct":null,"ID":null,"Objects":[null,null,null],"Tables":null,"Grouped":null,"End":0}

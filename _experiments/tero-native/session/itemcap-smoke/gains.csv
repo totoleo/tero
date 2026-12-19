@@ -1,0 +1,13 @@
+profile,op,base,candidate,pairs,gain,low,high,wins,seed_wins,seeds,seed_min,seed_max,wall_gain,wall_low,wall_high,wall_wins,wall_seed_wins,wall_seed_min,wall_seed_max,gc_gain,p99_gain
+Feed,Reuse,revised,zeroChildren,2,1.061817,,,2,1,1,1.061817,1.061817,1.061898,,,2,1,1.061898,1.061898,1.008483,
+Feed,Reuse,revised,exactChildren,2,0.965845,,,0,0,1,0.965845,0.965845,0.964031,,,0,0,0.964031,0.964031,0.959454,
+Feed,Reuse,revised,enoughChildren,2,1.030866,,,1,1,1,1.030866,1.030866,1.026769,,,1,1,1.026769,1.026769,1.01532,
+Feed,Reuse,zeroChildren,exactChildren,2,0.910401,,,0,0,1,0.910401,0.910401,0.908673,,,0,0,0.908673,0.908673,0.951334,
+Feed,Reuse,zeroChildren,enoughChildren,2,0.97042,,,0,0,1,0.97042,0.97042,0.966591,,,0,0,0.966591,0.966591,1.005597,
+Feed,Reuse,exactChildren,enoughChildren,2,1.067539,,,2,1,1,1.067539,1.067539,1.065389,,,2,1,1.065389,1.065389,1.056844,
+Feed,ReuseEdit,revised,zeroChildren,2,0.945061,,,0,0,1,0.945061,0.945061,0.944607,,,0,0,0.944607,0.944607,0.930485,
+Feed,ReuseEdit,revised,exactChildren,2,0.986519,,,1,0,1,0.986519,0.986519,0.987405,,,1,0,0.987405,0.987405,0.986262,
+Feed,ReuseEdit,revised,enoughChildren,2,1.044435,,,2,1,1,1.044435,1.044435,1.045262,,,2,1,1.045262,1.045262,0.988242,
+Feed,ReuseEdit,zeroChildren,exactChildren,2,1.044503,,,2,1,1,1.044503,1.044503,1.04589,,,2,1,1.04589,1.04589,1.062683,
+Feed,ReuseEdit,zeroChildren,enoughChildren,2,1.106987,,,2,1,1,1.106987,1.106987,1.108323,,,2,1,1.108323,1.108323,1.063685,
+Feed,ReuseEdit,exactChildren,enoughChildren,2,1.059265,,,2,1,1,1.059265,1.059265,1.059179,,,2,1,1.059179,1.059179,1.001755,

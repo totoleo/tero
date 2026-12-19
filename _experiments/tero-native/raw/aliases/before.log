@@ -1,0 +1,35 @@
+--- FAIL: TestReusePointerToField (0.00s)
+    reuse_overlap_test.go:77: 
+        	Error Trace:	/dev/shm/tero-native/dev/internal/jit/codec/reuse_overlap_test.go:77
+        	Error:      	Not equal: 
+        	            	expected: codec.overlapFields{Lead:1, Value:codec.overlapValue{ID:2}, Other:(*codec.overlapValue)(0x632f9916c80)}
+        	            	actual  : codec.overlapFields{Lead:1, Value:codec.overlapValue{ID:3}, Other:(*codec.overlapValue)(0x632f991a470)}
+        	            	
+        	            	Diff:
+        	            	--- Expected
+        	            	+++ Actual
+        	            	@@ -3,3 +3,3 @@
+        	            	  Value: (codec.overlapValue) {
+        	            	-  ID: (int64) 2
+        	            	+  ID: (int64) 3
+        	            	  },
+        	Test:       	TestReusePointerToField
+--- FAIL: TestReusePointerToSlice (0.00s)
+    reuse_overlap_test.go:91: 
+        	Error Trace:	/dev/shm/tero-native/dev/internal/jit/codec/reuse_overlap_test.go:91
+        	Error:      	Not equal: 
+        	            	expected: codec.overlapValues{Rows:[]codec.overlapValue{codec.overlapValue{ID:1}, codec.overlapValue{ID:2}}, Other:(*codec.overlapValue)(0x632f99173c0)}
+        	            	actual  : codec.overlapValues{Rows:[]codec.overlapValue{codec.overlapValue{ID:1}, codec.overlapValue{ID:3}}, Other:(*codec.overlapValue)(0x632f99173a8)}
+        	            	
+        	            	Diff:
+        	            	--- Expected
+        	            	+++ Actual
+        	            	@@ -6,3 +6,3 @@
+        	            	   (codec.overlapValue) {
+        	            	-   ID: (int64) 2
+        	            	+   ID: (int64) 3
+        	            	   }
+        	Test:       	TestReusePointerToSlice
+FAIL
+FAIL	github.com/cloudwego/frugal/internal/jit/codec	0.008s
+FAIL

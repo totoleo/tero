@@ -1,0 +1,6 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestSyntheticGeometry
+--- PASS: TestSyntheticGeometry (0.26s)
+PASS
+ok  	command-line-arguments	0.272s

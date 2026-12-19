@@ -1,0 +1,289 @@
+From ab77d879baf49cc7e13eb8cc871e28216a736aff Mon Sep 17 00:00:00 2001
+From: Dusting Dee <dust1977.dee@gmail.com>
+Date: Fri, 18 Dec 2026 00:24:14 +0000
+Subject: [PATCH] perf(jit): finish short string lists and two-entry string
+ maps in Go
+
+Read payload lengths before consuming a recycled map or changing storage. Keep compact owned string data, wire-order insertion, and normal decoder handling for larger or malformed strings. Test misses with every truncated prefix and an occupied reuse stash.
+---
+ internal/jit/codec/dec_runtime.go        | 115 ++++++++++++++++++++--
+ internal/jit/codec/short_strings_test.go | 120 +++++++++++++++++++++++
+ 2 files changed, 227 insertions(+), 8 deletions(-)
+ create mode 100644 internal/jit/codec/short_strings_test.go
+
+diff --git a/internal/jit/codec/dec_runtime.go b/internal/jit/codec/dec_runtime.go
+index e9fd9a3..ea3623a 100644
+--- a/internal/jit/codec/dec_runtime.go
++++ b/internal/jit/codec/dec_runtime.go
+@@ -988,14 +988,17 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
+ 					sh.len = cnt
+ 					sh.cap = capN
+ 					// A miss leaves the cursor and dst untouched for dStr.
+-					if slab.reusable && cnt >= 16 {
+-						values := unsafe.Slice((*string)(elemBase), cnt)
+-						if used := copyStringRun(buf[ctx.IC:], values, slab); used != 0 {
+-							ctx.IC += int64(used)
+-							ctx.SlabPos = int64(slab.pos)
+-							top.Counter = 0
+-							decodedInGo = true
+-						}
++					var used int
++					if cnt == 3 {
++						used = tryStringTriple(buf[ctx.IC:], unsafe.Slice((*string)(elemBase), cnt), slab)
++					} else if slab.reusable && cnt >= 16 {
++						used = copyStringRun(buf[ctx.IC:], unsafe.Slice((*string)(elemBase), cnt), slab)
++					}
++					if used != 0 {
++						ctx.IC += int64(used)
++						ctx.SlabPos = int64(slab.pos)
++						top.Counter = 0
++						decodedInGo = true
+ 					}
+ 				case sliceAllocBinary:
+ 					var capN int
+@@ -1114,6 +1117,15 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
+ 		case vm.ExitDecodeMap:
+ 			md := prog.maps[ctx.Arg0]
+ 			dst := unsafe.Add(objs[ctx.ObjIdx], uintptr(ctx.ObjOff))
++			if md.fast == mapFastStrStr {
++				if m, n := tryStringMapPair(buf[ctx.IC:], slab, stash, md.rtKey); n != 0 {
++					*(*map[string]string)(dst) = m
++					ctx.IC += int64(n)
++					ctx.SlabPos = int64(slab.pos)
++					pc = prog.entryPC + uintptr(ctx.ResumeOff)
++					continue
++				}
++			}
+ 			raw, newIC, err := decodeMap(md, buf, int(ctx.IC), slab, cur, depth, stash)
+ 			if err != nil {
+ 				if heapObjs != nil {
+@@ -1210,6 +1222,86 @@ func decodeErrFromCtx(prog *decProg, ctx *vm.DecodeCtx) error {
+ 
+ // --- SwissMap-Native Map Decoding (zero go:linkname) ---
+ 
++// shortStringEnds validates three length-prefixed strings without changing
++// the destination or allocation cursor. Offsets exclude all length words.
++// The caller reserves room for the exact number of words in the run and
++// bounds payloads by half a slab. This also rejects negative wire lengths.
++func shortStringEnds(src []byte, limit int) (int, int, int) {
++	a := int(binary.BigEndian.Uint32(src))
++	if a == 0 || a > limit {
++		return 0, 0, 0
++	}
++	b := a + int(binary.BigEndian.Uint32(src[4+a:]))
++	if b == a || b > limit {
++		return 0, 0, 0
++	}
++	c := b + int(binary.BigEndian.Uint32(src[8+b:]))
++	if c == b || c > limit {
++		return 0, 0, 0
++	}
++	return a, b, c
++}
++
++// Finish a three-string list in the allocation exit, without adding the
++// backing array to the VM roots or queuing a pointer write per string.
++func tryStringTriple(src []byte, dst []string, s *noscanSlab) int {
++	const words = 3 * 4
++	if len(src) < words {
++		return 0
++	}
++	limit := len(src) - words
++	if limit > defaultSlabSize/2 {
++		limit = defaultSlabSize / 2
++	}
++	a, b, c := shortStringEnds(src, limit)
++	if c == 0 || c > len(s.buf)-s.pos {
++		return 0
++	}
++	out := s.buf[s.pos : s.pos+c]
++	s.pos += c
++	copy(out[:a], src[4:4+a])
++	copy(out[a:b], src[8+a:8+b])
++	copy(out[b:], src[12+b:12+c])
++	text := unsafe.String(unsafe.SliceData(out), c)
++	dst[0], dst[1], dst[2] = text[:a], text[a:b], text[b:]
++	return words + c
++}
++
++// Check both entries before consuming any slab space or popping a map.
++// Leave every miss to decodeMap for the original error and partial result.
++func tryStringMapPair(src []byte, s *noscanSlab, stash *reuseStash, key uintptr) (map[string]string, int) {
++	const header = 6
++	const overhead = header + 4*4
++	if len(src) < overhead || src[0] != byte(defs.T_string) || src[1] != byte(defs.T_string) || binary.BigEndian.Uint32(src[2:]) != 2 {
++		return nil, 0
++	}
++	payload := src[header:]
++	limit := len(src) - overhead
++	if limit > defaultSlabSize/2 {
++		limit = defaultSlabSize / 2
++	}
++	a, b, c := shortStringEnds(payload, limit)
++	if c == 0 {
++		return nil, 0
++	}
++	n := c + int(binary.BigEndian.Uint32(payload[12+c:]))
++	if n == c || n > limit || n > len(s.buf)-s.pos {
++		return nil, 0
++	}
++	out := s.buf[s.pos : s.pos+n]
++	s.pos += n
++	copy(out[:a], payload[4:4+a])
++	copy(out[a:b], payload[8+a:8+b])
++	copy(out[b:c], payload[12+b:12+c])
++	copy(out[c:], payload[16+c:16+n])
++	text := unsafe.String(unsafe.SliceData(out), n)
++	m := reuseOrMakeMap[string, string](stash, key, 2)
++	// Insert in wire order so the last value wins for duplicate keys.
++	m[text[:a]] = text[a:b]
++	m[text[b:c]] = text[c:]
++	return m, overhead + n
++}
++
+ // Decode adjacent key/value strings together when both fit in the
+ // current slab. Leave a miss to readStr for large values and exact errors.
+ func tryStringEntry(src []byte, s *noscanSlab) (string, string, int) {
+@@ -1518,6 +1610,13 @@ func decodeMapList(md *mapDesc, buf []byte, pos, count int, dst unsafe.Pointer,
+ 	}
+ 	*(*[]unsafe.Pointer)(dst) = items
+ 	for i := range items {
++		if md.fast == mapFastStrStr {
++			if m, n := tryStringMapPair(buf[pos:], slab, stash, md.rtKey); n != 0 {
++				items[i] = *(*unsafe.Pointer)(unsafe.Pointer(&m))
++				pos += n
++				continue
++			}
++		}
+ 		raw, end, err := decodeMap(md, buf, pos, slab, cur, depth, stash)
+ 		if err != nil {
+ 			return end, err
+diff --git a/internal/jit/codec/short_strings_test.go b/internal/jit/codec/short_strings_test.go
+new file mode 100644
+index 0000000..fc1d076
+--- /dev/null
++++ b/internal/jit/codec/short_strings_test.go
+@@ -0,0 +1,120 @@
++//go:build (arm64 || amd64) && !race
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"bytes"
++	"encoding/binary"
++	"runtime"
++	"strings"
++	"testing"
++	"unsafe"
++
++	"github.com/stretchr/testify/require"
++)
++
++func stringRunWire(values ...string) []byte {
++	var buf []byte
++	for _, v := range values {
++		buf = binary.BigEndian.AppendUint32(buf, uint32(len(v)))
++		buf = append(buf, v...)
++	}
++	return buf
++}
++
++func TestShortStringsCommit(t *testing.T) {
++	const limit = defaultSlabSize / 2
++	long := strings.Repeat("a", limit-3)
++	s := noscanSlab{buf: make([]byte, 2*limit)}
++	list := stringRunWire(long, "bc", "d")
++	var values [3]string
++	require.Equal(t, len(list), tryStringTriple(list, values[:], &s))
++	require.Equal(t, limit, s.pos)
++	pair := append([]byte{11, 11, 0, 0, 0, 2}, stringRunWire("k", long, "k", "z")...)
++	recycled := make(map[string]string)
++	stash := new(reuseStash)
++	stash.pushMap(1, *(*unsafe.Pointer)(unsafe.Pointer(&recycled)))
++	got, n := tryStringMapPair(pair, &s, stash, 1)
++	require.Equal(t, len(pair), n)
++	require.Equal(t, 2*limit, s.pos)
++	require.Equal(t, 0, stash.totalMaps)
++	for _, wire := range [][]byte{list, pair} {
++		for j := range wire {
++			wire[j] = 0
++		}
++	}
++	runtime.GC()
++	require.Equal(t, [3]string{long, "bc", "d"}, values)
++	require.Equal(t, map[string]string{"k": "z"}, got)
++	got["new"] = "value"
++	require.Equal(t, "value", recycled["new"])
++}
++
++func TestShortStringsMiss(t *testing.T) {
++	list := stringRunWire("a", "bb", "ccc")
++	pair := append([]byte{11, 11, 0, 0, 0, 2}, stringRunWire("a", "bb", "ccc", "dddd")...)
++	s := noscanSlab{buf: bytes.Repeat([]byte{0xcc}, 24), pos: 4}
++	original := bytes.Clone(s.buf)
++	old := make(map[string]string)
++	stash := new(reuseStash)
++	stash.pushMap(1, *(*unsafe.Pointer)(unsafe.Pointer(&old)))
++	check := func(data []byte, isMap bool) {
++		t.Helper()
++		if isMap {
++			got, n := tryStringMapPair(data, &s, stash, 1)
++			require.Nil(t, got)
++			require.Zero(t, n)
++			require.Equal(t, 1, stash.totalMaps)
++		} else {
++			before := [3]string{"before", "any", "write"}
++			dst := before
++			require.Zero(t, tryStringTriple(data, dst[:], &s))
++			require.Equal(t, before, dst)
++		}
++		require.Equal(t, 4, s.pos)
++		require.Equal(t, original, s.buf)
++	}
++	for i := range list {
++		check(list[:i], false)
++	}
++	for i := range pair {
++		check(pair[:i], true)
++	}
++	for _, off := range []int{0, 5, 11, 18} {
++		for _, bad := range []uint32{0, 0x80000000, 0xffffffff} {
++			if off < 18 {
++				b := bytes.Clone(list)
++				binary.BigEndian.PutUint32(b[off:], bad)
++				check(b, false)
++			}
++			b := bytes.Clone(pair)
++			binary.BigEndian.PutUint32(b[6+off:], bad)
++			check(b, true)
++		}
++	}
++	for _, off := range []int{0, 1, 5} {
++		b := bytes.Clone(pair)
++		b[off]++
++		check(b, true)
++	}
++	s.buf = s.buf[:9]
++	original = original[:9]
++	check(list, false)
++	check(pair, true)
++}
+-- 
+2.56.1
+

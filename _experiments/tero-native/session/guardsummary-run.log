@@ -1,0 +1,89 @@
+PASS shared inputs, exact plan and row counts 408
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built revised
+profile heap oneTarget
+profile heap twoLists
+profile heap twoEach
+profile heap sixEach
+start 29203 Fleet
+done 29203 Fleet 3.5
+PASS identical binaries and payloads in all four cases
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built revised
+profile heap oneTarget
+profile heap twoLists
+profile heap twoEach
+profile heap sixEach
+start 29203 Fleet
+done 29203 Fleet 15.7
+start 29203 Plus20Even
+done 29203 Plus20Even 15.0
+start 29203 Plan10
+done 29203 Plan10 14.0
+start 29203 Plus20Wide
+done 29203 Plus20Wide 17.2
+start 29203 Plus20Drift
+done 29203 Plus20Drift 17.8
+start 29203 Plus20
+done 29203 Plus20 17.3
+start 29203 Feed
+done 29203 Feed 18.3
+start 29203 Long
+done 29203 Long 36.5
+start 30971 Fleet
+done 30971 Fleet 14.4
+start 30971 Long
+done 30971 Long 37.9
+start 30971 Feed
+done 30971 Feed 19.0
+start 30971 Plus20
+done 30971 Plus20 16.0
+start 30971 Plus20Drift
+done 30971 Plus20Drift 17.3
+start 30971 Plus20Wide
+done 30971 Plus20Wide 18.6
+start 30971 Plan10
+done 30971 Plan10 13.9
+start 30971 Plus20Even
+done 30971 Plus20Even 12.5
+start 32183 Plan10
+done 32183 Plan10 13.7
+start 32183 Plus20Wide
+done 32183 Plus20Wide 17.5
+start 32183 Plus20Drift
+done 32183 Plus20Drift 19.0
+start 32183 Plus20
+done 32183 Plus20 15.8
+start 32183 Feed
+done 32183 Feed 18.5
+start 32183 Long
+done 32183 Long 37.4
+start 32183 Fleet
+done 32183 Fleet 14.2
+start 32183 Plus20Even
+done 32183 Plus20Even 13.0
+start 34457 Plan10
+done 34457 Plan10 13.9
+start 34457 Plus20Even
+done 34457 Plus20Even 13.8
+start 34457 Fleet
+done 34457 Fleet 14.7
+start 34457 Long
+done 34457 Long 37.1
+start 34457 Feed
+done 34457 Feed 19.7
+start 34457 Plus20
+done 34457 Plus20 17.4
+start 34457 Plus20Drift
+done 34457 Plus20Drift 24.7
+start 34457 Plus20Wide
+done 34457 Plus20Wide 17.7
+PASS identical binaries and payloads in all four cases
+PASS signal_rows 1
+PASS signal_rows 16
+PASS row_demand 1
+PASS row_demand 16
+PASS item_batch ['ITEMS family=0 reuse=0 success=17 failure=11463 hash=ed39283696dd416b03f03900344085ab8b501408737971da4f51c405070086d4', 'ITEMS family=0 reuse=1 success=17 failure=11463 hash=38f33c17c0d5d7e5045f034b023f9224cae64282e34060344cc105e52f04aa71', 'ITEMS family=1 reuse=0 success=17 failure=11463 hash=52e1ec64846841016e5b0a5ce8d420cd73d4572199ab464a47f2640e7381ed74', 'ITEMS family=1 reuse=1 success=17 failure=11463 hash=9b08e374a29b2c1cdfbdc8da80bc970c56fcc3d582563e4463fb0689b270370a']
+PASS item_batch ['ITEMS family=0 reuse=0 success=17 failure=11463 hash=ed39283696dd416b03f03900344085ab8b501408737971da4f51c405070086d4', 'ITEMS family=0 reuse=1 success=17 failure=11463 hash=38f33c17c0d5d7e5045f034b023f9224cae64282e34060344cc105e52f04aa71', 'ITEMS family=1 reuse=0 success=17 failure=11463 hash=52e1ec64846841016e5b0a5ce8d420cd73d4572199ab464a47f2640e7381ed74', 'ITEMS family=1 reuse=1 success=17 failure=11463 hash=9b08e374a29b2c1cdfbdc8da80bc970c56fcc3d582563e4463fb0689b270370a']

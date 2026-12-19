@@ -1,0 +1,15 @@
+=== RUN   TestAdaptiveMapDirectWriter
+--- PASS: TestAdaptiveMapDirectWriter (0.03s)
+=== RUN   TestFlatRowWires
+FLAT 129 12178 12 f514bf398fbc3b300594e61858fd35ccf766ab74197616a65e832c62c530aa9c
+--- PASS: TestFlatRowWires (0.38s)
+=== RUN   TestFlatMapMutation
+--- PASS: TestFlatMapMutation (0.15s)
+=== RUN   TestMapListPayload
+PAYLOAD 60 7790 80df4071a30a92839a07dce5fd955de98d177bb626248250015bbc2525ed509a
+--- PASS: TestMapListPayload (0.54s)
+=== RUN   TestMapListPayloadConcurrency
+--- PASS: TestMapListPayloadConcurrency (0.01s)
+=== RUN   TestMapListCursor
+--- PASS: TestMapListCursor (0.01s)
+PASS

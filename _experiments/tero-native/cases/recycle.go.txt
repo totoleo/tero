@@ -1,0 +1,77 @@
+
+// A row is an unnamed slice of struct pointers or string maps. Nested
+// lists can reach the same leaves through a chain of slice headers.
+type reuseRow struct {
+    key uintptr
+    width uintptr
+    next *reuseRow
+    object *reusePlan
+    table *reuseMapInfo
+}
+
+// Called with reusePlanMu held. Stop at named/unsupported containers.
+// The field plan for a recursive struct may already be in progress.
+func buildRowLocked(t reflect.Type, depth int) *reuseRow {
+    if depth>=maxHarvestDepth || t.Kind()!=reflect.Slice || t.PkgPath()!="" || t.Elem().PkgPath()!="" {
+        return nil
+    }
+    elem:=t.Elem()
+    r:=&reuseRow{key:rtypeKey(elem),width:elem.Size()}
+    switch {
+    case elem==reflect.TypeOf(map[string]string(nil)):
+        r.table=buildReuseMapInfoLocked(elem)
+    case elem.Kind()==reflect.Pointer && elem.Elem().Kind()==reflect.Struct:
+        POINTER
+    case elem.Kind()==reflect.Slice:
+        r.next=buildRowLocked(elem,depth+1)
+        if r.next==nil{return nil}
+    default:return nil
+    }
+    return r
+}
+
+func (r *reuseRow) harvest(s *reuseStash, data unsafe.Pointer, n, capacity, depth int) {
+    // Never scan or keep an unbounded old destination. The entire
+    // reusable capacity is claimed before any child is visited.
+    if depth>=maxHarvestDepth || n<=0 || capacity>maxStashStructs || s.totalSlices>=maxStashSlices ||
+        !s.markSeen(data) || !s.reserve(data,capacity,r.width) {return}
+    // Do not clear or return the hidden tail of a subslice. It may
+    // still be in use outside the old destination. Claim its entire
+    // capacity for alias checks, but lend only the visible prefix.
+    s.pushSlice(r.key,data,n)
+    if r.next!=nil{
+        children:=unsafe.Slice((*sliceHeader)(data),n)
+        for _,ch:=range children {
+            r.next.harvest(s,ch.data,ch.len,ch.cap,depth+1)
+        }
+        clearSlice(children)
+        return
+    }
+    ptrs:=unsafe.Slice((*unsafe.Pointer)(data),n)
+    if depth+1<maxHarvestDepth {
+        if r.table!=nil {
+            for _,p:=range ptrs{
+                harvestMap(r.table,p,s,depth+1)
+            }
+        }else if r.object!=nil {
+            for _,p:=range ptrs{
+                harvestPtrStruct(r.object,p,s,depth+1)
+            }
+        }
+    }
+    clearSlice(ptrs)
+}
+
+func harvestRowMap[K int32|int64|string](r *reuseRow, raw unsafe.Pointer,s *reuseStash,depth int,keep bool) {
+    // Exactly the map representation used by readPtrStructSlice and
+    // decodeMapList. Only one-word GC-traced slice elements qualify.
+    m:=*(*map[K][]unsafe.Pointer)(unsafe.Pointer(&raw))
+    if depth+1<maxHarvestDepth && len(m)<=maxStashSlices{
+        for _,row:=range m{
+            if s.totalSlices>=maxStashSlices{break}
+            r.harvest(s,unsafe.Pointer(unsafe.SliceData(row)),len(row),cap(row),depth+1)
+        }
+    }
+    if keep{clearMap(m)}
+}
+

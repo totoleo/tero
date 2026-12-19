@@ -1,0 +1,32 @@
+// Keep exactly the same two sets of 800 values at every block length.
+// Order within the large and the small set is unchanged.
+if p.Level != 0 {
+  var high, low []simFrame
+  for _, f:=range trace.frames {
+    switch f.size {
+    case 3537:low=append(low,f)
+    case 5585:high=append(high,f)
+    default:return nil,fmt.Errorf("unexpected encoded size %d",f.size)
+    }
+  }
+  n:=p.Level
+  if n == -1 {
+    if len(high)!=1 || len(low)!=1599{return nil,fmt.Errorf("step sizes")}
+    trace.frames=append(high,low...)
+  }else{
+    if len(high)!=800 || len(low)!=800 || n<1 || 800%n!=0 {return nil,fmt.Errorf("plateau size")}
+    trace.frames=trace.frames[:0]
+    for j:=0;j<len(high);j+=n{
+        trace.frames=append(trace.frames,high[j:j+n]...)
+        trace.frames=append(trace.frames,low[j:j+n]...)
+    }
+  }
+  h:=sha256.New()
+  for _, set:=range [][]simFrame{high,low}{
+    for _,v:=range set{
+        fmt.Fprintf(h,"%d:",len(v.wire))
+        h.Write(v.wire)
+    }
+  }
+  trace.members=fmt.Sprintf("%x",h.Sum(nil))
+}

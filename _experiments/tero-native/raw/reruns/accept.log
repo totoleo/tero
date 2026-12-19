@@ -1,0 +1,14 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+built release8
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built accepted
+start 2423 Groups release8 accepted
+done 2423 Groups 3.7 s
+Checked 1 batches, 5 comparisons.
+Groups Encode release8 -> accepted wall 1.016 1 / 2
+Groups Decode release8 -> accepted wall 1.042 2 / 2
+Groups Reuse release8 -> accepted wall 1.18 1 / 2
+Groups EditWrite release8 -> accepted wall 0.987 1 / 2
+Groups ReuseEdit release8 -> accepted wall 1.171 2 / 2
+Verified inputs for 1 batches.
+Smoke run only. Do not use these timings to claim a speedup.

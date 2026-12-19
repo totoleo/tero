@@ -1,0 +1,381 @@
+diff --git a/internal/jit/codec/dec_reuse.go b/internal/jit/codec/dec_reuse.go
+index 14a8625..442dd3b 100644
+--- a/internal/jit/codec/dec_reuse.go
++++ b/internal/jit/codec/dec_reuse.go
+@@ -68,6 +68,7 @@ type seenEntry struct {
+ }
+ 
+ type reuseStash struct {
++	pending           rowRequest
+ 	trackStructRanges bool
+ 	skipRows          bool
+ 	leafRows          bool
+@@ -337,6 +338,9 @@ func (s *reuseStash) hasStruct(rt uintptr) bool {
+ }
+ 
+ func (s *reuseStash) wipe() {
++	if s.pending.data.data != nil {
++		s.pending = rowRequest{}
++	}
+ 	if len(s.ranges) > 0 {
+ 		s.ranges = s.ranges[:0]
+ 		s.bits = [64]uint64{}
+@@ -467,6 +471,7 @@ type reuseField struct {
+ }
+ 
+ type reusePlan struct {
++	byCount           bool
+ 	trackStructRanges bool
+ 	skipRows          bool
+ 	leafRows          bool
+@@ -768,6 +773,7 @@ func buildReusePlanLocked(vt reflect.Type) *reusePlan {
+ 	}
+ 	plan.hasContainers = len(plan.fields) > 0
+ 	plan.leafRows = hasLeafRows(plan)
++	plan.byCount = countAtHeader(plan)
+ 	return plan
+ }
+ 
+@@ -858,10 +864,10 @@ func harvestMap(mi *reuseMapInfo, raw unsafe.Pointer, stash *reuseStash, depth i
+ 		if keepMap {
+ 			stash.pushMap(mi.rtKey, raw)
+ 		}
+-		if !stash.skipRows && depth+1 < maxHarvestDepth {
++		if !stash.skipRows && stash.renewGroup != renewEveryGroup && depth+1 < maxHarvestDepth {
+ 			visits := 0
+ 			for _, row := range m {
+-				if visits >= maxStashSlices || stash.totalSlices >= maxStashSlices {
++				if (stash.pending.field != nil && visits >= stash.pending.limit) || visits >= maxStashSlices || stash.totalSlices >= maxStashSlices {
+ 					break
+ 				}
+ 				visits++
+@@ -1154,6 +1160,11 @@ func harvestAndZeroRoot(plan *reusePlan, root unsafe.Pointer, stash *reuseStash)
+ 	stash.trackStructRanges = plan.trackStructRanges
+ 	stash.skipRows = plan.skipRows
+ 	stash.leafRows = plan.leafRows
++	if plan.byCount {
++		stash.holdRows(&plan.fields[0], root)
++		zeroStruct(plan, root)
++		return
++	}
+ 	if plan.leafRows {
+ 		harvestLeafField(&plan.fields[0], root, stash)
+ 		zeroStruct(plan, root)
+diff --git a/internal/jit/codec/dec_reuse_leaf_rows.go b/internal/jit/codec/dec_reuse_leaf_rows.go
+index 220548a..ad78f08 100644
+--- a/internal/jit/codec/dec_reuse_leaf_rows.go
++++ b/internal/jit/codec/dec_reuse_leaf_rows.go
+@@ -63,6 +63,10 @@ func hasLeafRows(plan *reusePlan) bool {
+ 
+ func harvestLeafField(f *reuseField, root unsafe.Pointer, s *reuseStash) {
+ 	raw := *(*unsafe.Pointer)(unsafe.Add(root, f.offset))
++	recoverLeafField(f, raw, s)
++}
++
++func recoverLeafField(f *reuseField, raw unsafe.Pointer, s *reuseStash) {
+ 	if raw == nil || !s.markSeen(raw) {
+ 		return
+ 	}
+@@ -84,8 +88,13 @@ func harvestLeafField(f *reuseField, root unsafe.Pointer, s *reuseStash) {
+ func harvestLeafRows[K int32 | int64 | string](raw unsafe.Pointer, key uintptr, s *reuseStash) {
+ 	m := *(*map[K][]unsafe.Pointer)(unsafe.Pointer(&raw))
+ 	budget := maxStashStructs
+-	if len(m) <= maxStashSlices {
++	if len(m) <= maxStashSlices && s.renewGroup != renewEveryGroup {
++		visits := 0
+ 		for _, row := range m {
++			if s.pending.field != nil && visits >= s.pending.limit {
++				break
++			}
++			visits++
+ 			n := len(row)
+ 			if n == 0 || n > budget || cap(row) > maxStashStructs {
+ 				continue
+@@ -108,3 +117,67 @@ func harvestLeafRows[K int32 | int64 | string](raw unsafe.Pointer, key uintptr,
+ 	}
+ 	clearMap(m)
+ }
++
++// Keep at most one reference to old storage until this call reads the
++// relevant container count. Only consider a single-field root without
++// initializers. No other field may consume or mutate the old storage while
++// it is waiting. A missing or invalid field releases it in wipe.
++type rowRequest struct {
++	field *reuseField
++	row   *reuseRow
++	data  sliceHeader
++	depth int
++	limit int
++}
++
++func countAtHeader(p *reusePlan) bool {
++	if p.trackStructRanges || p.vt.NumField() != 1 || len(p.fields) != 1 ||
++		reflect.PointerTo(p.vt).Implements(reflect.TypeOf((*defs.DefaultInitializer)(nil)).Elem()) {
++		return false
++	}
++	f := &p.fields[0]
++	return p.leafRows || !p.skipRows &&
++		(f.kind == reuseFieldMap && f.mapInfo.kind == reuseMapI32Rows ||
++			f.kind == reuseFieldSlice && f.row != nil && f.row.next != nil)
++}
++
++func (s *reuseStash) holdRows(f *reuseField, root unsafe.Pointer) {
++	p := unsafe.Add(root, f.offset)
++	if f.kind == reuseFieldMap {
++		if raw := *(*unsafe.Pointer)(p); raw != nil {
++			s.pending = rowRequest{field: f, data: sliceHeader{data: raw}}
++		}
++	} else if s.renewGroup != renewEveryGroup {
++		h := *(*sliceHeader)(p)
++		if h.len > 0 {
++			s.pending = rowRequest{row: f.row, data: h}
++		}
++	}
++}
++
++// The count caps optional harvesting work. No allocation uses this
++// value here. Existing alias, lifetime and total work bounds still apply.
++func (s *reuseStash) supplyMap(key uintptr, count int) {
++	f := s.pending.field
++	if key != f.mapInfo.rtKey {
++		return
++	}
++	raw := s.pending.data.data
++	s.pending.limit = count
++	if s.leafRows {
++		recoverLeafField(f, raw, s)
++	} else {
++		harvestMap(f.mapInfo, raw, s, 0)
++	}
++	s.pending = rowRequest{}
++}
++
++func (s *reuseStash) supplyList(key uintptr, count int) {
++	request := s.pending
++	if request.row.key != key {
++		return
++	}
++	s.pending = rowRequest{}
++	h := request.data
++	request.row.harvestPrefix(s, h.data, h.len, h.cap, request.depth, count)
++}
+diff --git a/internal/jit/codec/dec_reuse_rows.go b/internal/jit/codec/dec_reuse_rows.go
+index 354c7ec..cbefe4e 100644
+--- a/internal/jit/codec/dec_reuse_rows.go
++++ b/internal/jit/codec/dec_reuse_rows.go
+@@ -106,6 +106,12 @@ func buildMapRowLocked(t reflect.Type, depth int) *reuseRow {
+ }
+ 
+ func (r *reuseRow) harvest(s *reuseStash, data unsafe.Pointer, n, capacity, depth int) {
++	r.harvestPrefix(s, data, n, capacity, depth, -1)
++}
++
++// limit < 0 is the ordinary path. Follow equal singleton lists just until
++// the first branching level. Release the whole visible suffix as before.
++func (r *reuseRow) harvestPrefix(s *reuseStash, data unsafe.Pointer, n, capacity, depth, limit int) {
+ 	// Bound the number of rows visited, including those we retire.
+ 	// Reserve all visible capacity before visiting any children.
+ 	if depth >= maxHarvestDepth || data == nil || n <= 0 || capacity > maxStashStructs ||
+@@ -121,7 +127,16 @@ func (r *reuseRow) harvest(s *reuseStash, data unsafe.Pointer, n, capacity, dept
+ 	}
+ 	if r.next != nil {
+ 		children := unsafe.Slice((*sliceHeader)(data), n)
+-		for _, ch := range children {
++		if limit == 1 && n == 1 && r.next.next != nil && children[0].len > 0 {
++			s.pending = rowRequest{row: r.next, data: children[0], depth: depth + 1}
++			clearSlice(children)
++			return
++		}
++		visit := children
++		if limit >= 0 && limit < len(visit) {
++			visit = visit[:limit]
++		}
++		for _, ch := range visit {
+ 			r.next.harvest(s, ch.data, ch.len, ch.cap, depth+1)
+ 		}
+ 		clearSlice(children)
+diff --git a/internal/jit/codec/dec_runtime.go b/internal/jit/codec/dec_runtime.go
+index 573b33e..39d1364 100644
+--- a/internal/jit/codec/dec_runtime.go
++++ b/internal/jit/codec/dec_runtime.go
+@@ -1095,6 +1095,9 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
+ 				default:
+ 					var capN int
+ 					if stash != nil {
++						if stash.pending.row != nil {
++							stash.supplyList(sd.elemKey, cnt)
++						}
+ 						elemBase, capN = stash.popSlice(sd.elemKey, cnt)
+ 					}
+ 					if elemBase == nil {
+@@ -1555,6 +1558,11 @@ func readPtrStructSlice(md *mapDesc, vProg *decProg, block *mapChildBlock, remai
+ 		}
+ 	}
+ 	if ptrs == nil {
++		if stash != nil && stash.leafRows {
++			// A leaf-only root has no separate bucket of child objects.
++			// After a row miss every child must be decoded afresh.
++			return readFreshRow(md.vBacking, vProg, cnt, buf, pos, slab, child, depth, md.v.V.V.S.Size())
++		}
+ 		ptrs = make([]unsafe.Pointer, cnt)
+ 	}
+ 	var base unsafe.Pointer
+@@ -1740,6 +1748,9 @@ func decodeMap(md *mapDesc, buf []byte, pos int, slab *noscanSlab, cur *decCtxBu
+ 		return nil, pos, headerErr
+ 	}
+ 
++	if stash != nil && stash.pending.field != nil {
++		stash.supplyMap(md.rtKey, cnt)
++	}
+ 	// Fast monomorphic SwissMap-native paths!
+ 	switch md.fast {
+ 	case mapFastStrStr:
+diff --git a/internal/jit/codec/reuse_demand_test.go b/internal/jit/codec/reuse_demand_test.go
+new file mode 100644
+index 0000000..1fdc5cc
+--- /dev/null
++++ b/internal/jit/codec/reuse_demand_test.go
+@@ -0,0 +1,143 @@
++//go:build (amd64 || arm64) && !race
++
++package codec
++
++import (
++	"bytes"
++	"github.com/stretchr/testify/require"
++	"reflect"
++	"runtime"
++	"testing"
++)
++
++type requestLists struct {
++	Rows [][][]map[string]string `frugal:"1,default,list<list<list<map<string:string>>>>"`
++}
++
++type requestInit rowReuseMaps
++
++func (*requestInit) InitDefault() {}
++
++func TestReuseDemand(t *testing.T) {
++	sources := []any{
++		&rowReuseMaps{Tables: map[int32][]map[string]string{8: {{"x": "a"}}, 9: {{"x": "b"}}}},
++		&requestLists{Rows: [][][]map[string]string{{{{"x": "a"}}, {{"x": "b"}}}}},
++		&leafI32Group{Rows: map[int32][]*leafRow{-1: {{ID: 101}}, 9: {{ID: 102}}}},
++		&leafI64Group{Rows: map[int64][]*leafRow{-1: {{ID: 101}}, 9: {{ID: 102}}}},
++		&leafTextGroup{Rows: map[string][]*leafRow{"l": {{ID: 101}}, "r": {{ID: 102}}}},
++	}
++	before := []byte{8, 117, 48, 0, 0, 0, 9}
++	for _, x := range sources {
++		typ := reflect.TypeOf(x).Elem()
++		dst := reflect.New(typ).Interface()
++		plain := rowWire(t, x)
++		d := NewReusableDecoder()
++		wire := append(bytes.Clone(before), plain...)
++		twice := append(bytes.Clone(wire[:len(wire)-1]), wire...)
++		w := append(bytes.Clone(wire), make([]byte, 1<<17)...)
++		for i := 0; i < len(wire); i++ {
++			for _, good := range [][]byte{twice, w} {
++				n, err := d.DecodeObject(good, dst)
++				require.NoError(t, err)
++				if len(good) > len(twice) {
++					require.Equal(t, len(wire), n)
++				} else {
++					require.Equal(t, len(twice), n)
++				}
++				require.Equal(t, x, dst)
++				require.Zero(t, d.stash.pending)
++			}
++			_, err := d.DecodeObject(wire[:i], dst)
++			require.Error(t, err)
++			require.Zero(t, d.stash.pending)
++		}
++		_, err := d.DecodeObject(w, dst)
++		require.NoError(t, err)
++		_, err = d.DecodeObject(append(bytes.Clone(before), 0), dst)
++		require.NoError(t, err)
++		require.Zero(t, d.stash.pending)
++		require.Equal(t, reflect.New(typ).Interface(), dst)
++		d.Reset()
++		require.Zero(t, d.stash.pending)
++	}
++	for _, tc := range []struct {
++		input    any
++		eligible bool
++	}{
++		{rowReuseMaps{}, true}, {requestLists{}, true}, {leafI64Group{}, true}, {leafTextGroup{}, true},
++		{requestInit{}, false}, {rowReuseCase{}, false}, {leafI32Group{}, false},
++	} {
++		reusePlanMu.Lock()
++		plan := buildReusePlanLocked(reflect.TypeOf(tc.input))
++		reusePlanMu.Unlock()
++		require.Equal(t, tc.eligible, plan.byCount)
++	}
++}
++
++func TestReuseDemandVisitLimit(t *testing.T) {
++	for _, kind := range []string{"map", "list", "leaf"} {
++		d := NewReusableDecoder()
++		old := make([]map[string]string, 8)
++		var rows rowReuseMaps
++		rows.Tables = map[int32][]map[string]string{}
++		list := requestLists{Rows: [][][]map[string]string{make([][]map[string]string, 8)}}
++		leaf := leafTextGroup{Rows: map[string][]*leafRow{}}
++		var prev []*leafRow
++		for i := range old {
++			old[i] = map[string]string{"original": "1"}
++			rows.Tables[int32(i)] = []map[string]string{old[i]}
++			list.Rows[0][i] = []map[string]string{old[i]}
++			child := &leafRow{ID: -100}
++			prev = append(prev, child)
++			leaf.Rows[string(rune('a'+i))] = []*leafRow{child}
++		}
++		var src, dst any
++		switch kind {
++		case "map":
++			src = &rowReuseMaps{Tables: map[int32][]map[string]string{7: {{"x": "1"}}, 8: {{"x": "2"}}}}
++			dst = &rows
++		case "list":
++			src = &requestLists{Rows: [][][]map[string]string{{{{"x": "1"}}, {{"x": "2"}}}}}
++			dst = &list
++		case "leaf":
++			src = &leafTextGroup{Rows: map[string][]*leafRow{"j": {{ID: 1}}, "k": {{ID: 2}}}}
++			dst = &leaf
++		}
++		w := append([]byte{8, 117, 48, 0, 0, 0, 9}, rowWire(t, src)...)
++		n, err := d.DecodeObject(w, dst)
++		require.NoError(t, err)
++		runtime.GC()
++		require.Equal(t, len(w), n)
++		require.Equal(t, src, dst)
++		changed := 0
++		for i, m := range old {
++			if m["original"] == "" || prev[i].ID != -100 {
++				changed++
++			}
++		}
++		require.Equal(t, 2, changed, kind)
++		require.Zero(t, d.stash.pending)
++	}
++}
++
++func TestReuseDemandOverlap(t *testing.T) {
++	d := NewReusableDecoder()
++	x := &requestLists{Rows: [][][]map[string]string{{{{"p": "1"}}, {{"p": "2"}}}}}
++	w := rowWire(t, x)
++	for i := 0; i < 80; i++ {
++		shared := map[string]string{"stale": "x"}
++		a := []map[string]string{shared, shared, {"private": "do not touch"}}
++		b := [][]map[string]string{a[:1], a[1:2]}
++		if i%2 != 0 {
++			b[1] = a[:1]
++		}
++		dst := requestLists{Rows: [][][]map[string]string{b}}
++		_, err := d.DecodeObject(w, &dst)
++		require.NoError(t, err)
++		require.Equal(t, x, &dst)
++		dst.Rows[0][0][0]["p"] = "changed"
++		require.Equal(t, "2", dst.Rows[0][1][0]["p"])
++		require.Equal(t, "do not touch", a[2]["private"])
++		require.Zero(t, d.stash.pending)
++	}
++}

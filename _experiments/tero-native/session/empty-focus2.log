@@ -1,0 +1,32 @@
+=== RUN   TestEmptyHintLayout
+--- PASS: TestEmptyHintLayout (0.01s)
+=== RUN   TestEmptyHintBoundaries
+--- PASS: TestEmptyHintBoundaries (0.00s)
+=== RUN   TestEmptyHintOutput
+--- PASS: TestEmptyHintOutput (0.04s)
+=== RUN   TestEmptyHintConcurrent
+--- PASS: TestEmptyHintConcurrent (0.01s)
+=== RUN   TestMapListCursor
+--- PASS: TestMapListCursor (0.00s)
+=== RUN   TestEmptyHintLayout
+--- PASS: TestEmptyHintLayout (0.00s)
+=== RUN   TestEmptyHintBoundaries
+--- PASS: TestEmptyHintBoundaries (0.00s)
+=== RUN   TestEmptyHintOutput
+--- PASS: TestEmptyHintOutput (0.00s)
+=== RUN   TestEmptyHintConcurrent
+--- PASS: TestEmptyHintConcurrent (0.01s)
+=== RUN   TestMapListCursor
+--- PASS: TestMapListCursor (0.00s)
+=== RUN   TestEmptyHintLayout
+--- PASS: TestEmptyHintLayout (0.00s)
+=== RUN   TestEmptyHintBoundaries
+--- PASS: TestEmptyHintBoundaries (0.00s)
+=== RUN   TestEmptyHintOutput
+--- PASS: TestEmptyHintOutput (0.00s)
+=== RUN   TestEmptyHintConcurrent
+--- PASS: TestEmptyHintConcurrent (0.01s)
+=== RUN   TestMapListCursor
+--- PASS: TestMapListCursor (0.00s)
+PASS
+ok  	github.com/cloudwego/frugal/internal/jit/codec	0.089s

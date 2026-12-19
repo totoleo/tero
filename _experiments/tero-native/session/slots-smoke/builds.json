@@ -1,0 +1,29 @@
+{
+  "smoke": true,
+  "original": {
+    "before": [
+      "0906bf4476622d6c58d1ad6c731d44796ff4c8ad65223f60531c064067c5100d",
+      "296547ddee915e5954cc21fddd6767a6d44aded08b4ef2e79ee50a86640e5f86"
+    ],
+    "aligned": "ed71aeda8abdfc93a016c85dc59e6d4e8833dc84ace4758e813538b78b406327"
+  },
+  "trees": {
+    "release8": {
+      "harness": "949abb7aad15e6fea8b0c61a089a2c29b11570f80ab8fe20b4289ecff9b87759",
+      "binary": "bebbd330180689c99bd8ed2f134e26ef18999839642060537df861dc9c9d1fb9",
+      "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772"
+    },
+    "accepted": {
+      "harness": "949abb7aad15e6fea8b0c61a089a2c29b11570f80ab8fe20b4289ecff9b87759",
+      "binary": "2d7b3c0156d719ec41e8664f9fd6762860c2ecc94e02778455897fe7a1127cfa",
+      "library": "48a161eb2737f8943efbd82b912b9c40cefb972623cd7e990877675aa06fc624"
+    }
+  },
+  "binaries": {
+    "single8": "bebbd330180689c99bd8ed2f134e26ef18999839642060537df861dc9c9d1fb9",
+    "bands8": "bebbd330180689c99bd8ed2f134e26ef18999839642060537df861dc9c9d1fb9",
+    "singleFull": "2d7b3c0156d719ec41e8664f9fd6762860c2ecc94e02778455897fe7a1127cfa",
+    "bandsFull": "2d7b3c0156d719ec41e8664f9fd6762860c2ecc94e02778455897fe7a1127cfa"
+  },
+  "toolchain": "go version go1.26.12 linux/amd64"
+}

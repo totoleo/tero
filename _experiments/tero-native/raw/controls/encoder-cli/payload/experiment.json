@@ -1,0 +1,30 @@
+{
+  "weights": "51,28,11,10",
+  "shapes": "50,30,20",
+  "reuse": "0,100",
+  "candidate": "payload",
+  "buffer": 0,
+  "writer": "sized",
+  "geometry": "wide",
+  "keys": "mixed",
+  "spread": false,
+  "batch": 160,
+  "evolve": 0,
+  "burst": 1,
+  "seeds": "1218221",
+  "rounds": 6,
+  "scale": 1.2,
+  "workers": 1,
+  "cpu": "2",
+  "smoke": true,
+  "config_only": false,
+  "aliases": [
+    "release8",
+    "payload"
+  ],
+  "heads": {
+    "PR8": "64e56ed263431dbca9890ab63ac633bf843f7ed8",
+    "perf/tero-eager-rows": "b74890fb9553a9a39119a7663894a2dbc064e211",
+    "payload": "b9a81f6dbec5ca481f43653ba0191c2b97408428"
+  }
+}

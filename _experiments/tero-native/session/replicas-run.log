@@ -1,0 +1,54 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built accepted
+start 1753 Fleet release8 copy8 accepted copyAccepted
+done 1753 Fleet 49.1 s
+start 1753 Plus20 release8 copy8 accepted copyAccepted
+done 1753 Plus20 55.1 s
+start 1753 Groups release8 copy8 accepted copyAccepted
+done 1753 Groups 84.3 s
+start 1753 Ten release8 copy8 accepted copyAccepted
+done 1753 Ten 82.1 s
+start 3863 Fleet release8 copy8 accepted copyAccepted
+done 3863 Fleet 48.9 s
+start 3863 Ten release8 copy8 accepted copyAccepted
+done 3863 Ten 73.7 s
+start 3863 Groups release8 copy8 accepted copyAccepted
+done 3863 Groups 70.5 s
+start 3863 Plus20 release8 copy8 accepted copyAccepted
+done 3863 Plus20 55.2 s
+start 5939 Groups release8 copy8 accepted copyAccepted
+done 5939 Groups 73.0 s
+start 5939 Ten release8 copy8 accepted copyAccepted
+done 5939 Ten 71.3 s
+start 5939 Fleet release8 copy8 accepted copyAccepted
+done 5939 Fleet 42.9 s
+start 5939 Plus20 release8 copy8 accepted copyAccepted
+done 5939 Plus20 46.1 s
+start 8353 Groups release8 copy8 accepted copyAccepted
+done 8353 Groups 68.1 s
+start 8353 Plus20 release8 copy8 accepted copyAccepted
+done 8353 Plus20 46.7 s
+start 8353 Fleet release8 copy8 accepted copyAccepted
+done 8353 Fleet 43.9 s
+start 8353 Ten release8 copy8 accepted copyAccepted
+done 8353 Ten 69.8 s
+Checked 16 batches, 96 comparisons.
+Fleet Encode release8 -> copyAccepted wall 1.002 13 / 24
+Fleet Decode release8 -> copyAccepted wall 1.038 14 / 24
+Fleet Reuse release8 -> copyAccepted wall 1.065 17 / 24
+Fleet ReuseEdit release8 -> copyAccepted wall 1.027 14 / 24
+Plus20 Encode release8 -> copyAccepted wall 0.983 10 / 24
+Plus20 Decode release8 -> copyAccepted wall 1.092 20 / 24
+Plus20 Reuse release8 -> copyAccepted wall 1.357 24 / 24
+Plus20 ReuseEdit release8 -> copyAccepted wall 1.224 23 / 24
+Groups Encode release8 -> copyAccepted wall 1.022 16 / 24
+Groups Decode release8 -> copyAccepted wall 1.017 14 / 24
+Groups Reuse release8 -> copyAccepted wall 2.251 24 / 24
+Groups ReuseEdit release8 -> copyAccepted wall 1.69 24 / 24
+Ten Encode release8 -> copyAccepted wall 1.01 13 / 24
+Ten Decode release8 -> copyAccepted wall 1.025 17 / 24
+Ten Reuse release8 -> copyAccepted wall 1.956 24 / 24
+Ten ReuseEdit release8 -> copyAccepted wall 1.592 24 / 24
+Verified same-file replicas, timing slots, inputs and work.

@@ -1,0 +1,15 @@
+verified sizeNil 29637b2534d80ee4f90bf15152328e4811e989b45599570f825c7ba5824a2bed
+built sizeNil
+verified appendNil 185420d23910c3f22eb195397274d067504c08ffcfd8b6adcb9b020b9284c2b6
+built appendNil
+verified size1K 4953c8269bd33b6c9197b208ba94316f2e8040e2d72848ad5b0ab275dd1abf87
+built size1K
+verified append1K bb50d46af31faea20f511d38e3ee5c01c53043a4cadf8aafa0ac3361034d996b
+built append1K
+start 1031 Fleet sizeNil appendNil size1K append1K
+done 1031 Fleet 2.3 s
+Checked 1 batches, 12 comparisons.
+Fleet Encode sizeNil -> append1K wall 1.226 2 / 2
+Fleet ReuseEdit sizeNil -> append1K wall 0.988 0 / 2
+Verified inputs for 1 batches.
+Smoke run only. Do not use these timings to claim a speedup.

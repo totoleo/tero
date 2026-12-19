@@ -1,0 +1,4 @@
+=== RUN   TestLargeMapChildOwnership
+--- PASS: TestLargeMapChildOwnership (0.01s)
+PASS
+ok  	github.com/cloudwego/frugal/internal/jit/codec	0.014s

@@ -1,0 +1,19 @@
+--- FAIL: TestReuseNestedSliceOverlap (0.00s)
+    reuse_overlap_test.go:48: 
+        	Error Trace:	/dev/shm/tero-native/dev/internal/jit/codec/reuse_overlap_test.go:48
+        	Error:      	Not equal: 
+        	            	expected: codec.overlapNode{ID:9, Children:[]*codec.overlapNode{(*codec.overlapNode)(0x1eb98762a7a0), (*codec.overlapNode)(0x1eb98762a7e0)}}
+        	            	actual  : codec.overlapNode{ID:9, Children:[]*codec.overlapNode{(*codec.overlapNode)(0x1eb98762a720), (*codec.overlapNode)(0x1eb98762b340)}}
+        	            	
+        	            	Diff:
+        	            	--- Expected
+        	            	+++ Actual
+        	            	@@ -7,3 +7,3 @@
+        	            	     (*codec.overlapNode)({
+        	            	-     ID: (int32) 11,
+        	            	+     ID: (int32) 12,
+        	            	      Children: ([]*codec.overlapNode) <nil>
+        	Test:       	TestReuseNestedSliceOverlap
+FAIL
+FAIL	github.com/cloudwego/frugal/internal/jit/codec	0.007s
+FAIL

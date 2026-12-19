@@ -1,0 +1,14 @@
+verified geometry8 2bf0b20f31b9b18d0bdda286214b4e2e74deabe21bc59678ed41c563dc1f1576
+built geometry8
+verified geometryAccepted 11a4e68045b247d848ea4d3ad8e849db817c74641114982df518c8053a5e124b
+built geometryAccepted
+start 1543 GroupsEven geometry8 geometryAccepted
+done 1543 GroupsEven 6.0 s
+Checked 1 batches, 5 comparisons.
+GroupsEven Encode geometry8 -> geometryAccepted wall 1.189 2 / 2
+GroupsEven Decode geometry8 -> geometryAccepted wall 1.06 2 / 2
+GroupsEven Reuse geometry8 -> geometryAccepted wall 1.641 2 / 2
+GroupsEven EditWrite geometry8 -> geometryAccepted wall 1.01 1 / 2
+GroupsEven ReuseEdit geometry8 -> geometryAccepted wall 1.251 2 / 2
+Verified inputs for 1 batches.
+Smoke run only. Do not use these timings to claim a speedup.

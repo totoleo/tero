@@ -1,0 +1,17 @@
+{
+  "append8": {
+    "complete": "903745a61f31b57fcdaf3d7e2e250443e3783de515bfc78c25d5deb420d92bd9",
+    "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772",
+    "harness": "c666f093d36e114abef1fd945db032a3ceed83674b32fd7bf5c1a5028ba877b7"
+  },
+  "emptyOnly": {
+    "complete": "6d9d4c939d2944c78cb4c46d3a57aff8f1c3aacc7730949d9b2e77cb40fbf91d",
+    "library": "b03bf59f6d21f39e480b37a14d191d197d68274e6d111a9db7ec76c7106a3ce1",
+    "harness": "c666f093d36e114abef1fd945db032a3ceed83674b32fd7bf5c1a5028ba877b7"
+  },
+  "adaptive": {
+    "complete": "4ac2d3c7a11e8cbcedfc08f191e6a6769290807d7ecaff6c72eacea77ebfc25c",
+    "library": "d5d153374cf8b1040474bc95e25e696c6f42f308315769cbcc5a51e74e65c526",
+    "harness": "c666f093d36e114abef1fd945db032a3ceed83674b32fd7bf5c1a5028ba877b7"
+  }
+}

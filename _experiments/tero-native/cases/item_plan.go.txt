@@ -1,0 +1,256 @@
+//go:build arm64 || amd64
+
+package codec
+
+import (
+	"encoding/binary"
+	"reflect"
+	"unsafe"
+
+	"github.com/cloudwego/frugal/internal/defs"
+)
+
+// The table needs a string list and a string map. ID, name and field order
+// come entirely from the compiled schema. Cap the speculation independently
+// of counts and sizes in the input.
+const (
+	itemMaxFields  = 12
+	itemMaxStrings = 32
+	itemMaxBytes   = 1536
+	itemSpan       = false
+)
+
+var itemMapKey = rtypeKey(reflect.TypeOf(map[string]string{}))
+
+type itemInstruction struct {
+	off      uintptr
+	header   uint32
+	kind     defs.Tag
+	width    uint8
+	indirect bool
+	optional bool
+}
+type itemPlan []itemInstruction
+
+func itemProgram(t reflect.Type) itemPlan {
+	if t.Kind() != reflect.Struct || t.NumField() < 2 {
+		return nil
+	}
+	fields, err := defs.ResolveFields(t)
+	if err != nil || len(fields) < 2 || len(fields) > itemMaxFields {
+		return nil
+	}
+	var ops [itemMaxFields]itemInstruction
+	hasList, hasMap := false, false
+	for i, field := range fields {
+		if field.Opts != 0 {
+			return nil
+		}
+		target := field.Type
+		inst := itemInstruction{off: uintptr(field.F), header: uint32(target.Tag())<<16 | uint32(field.ID), optional: field.Spec == defs.Optional}
+		if target.T == defs.T_pointer {
+			inst.indirect = true
+			target = target.V
+			if target.T != defs.T_string && target.T != defs.T_i32 {
+				return nil
+			}
+		}
+		inst.kind = target.T
+		switch target.T {
+		case defs.T_i64, defs.T_double:
+			if target.S.Size() != 8 {
+				return nil
+			}
+			inst.width = 8
+		case defs.T_enum:
+			if target.S.Kind() != reflect.Int64 {
+				return nil
+			}
+			inst.width = 4
+		case defs.T_i32:
+			if target.S.Kind() != reflect.Int32 {
+				return nil
+			}
+			inst.width = 4
+		case defs.T_string:
+			if target.S.Kind() != reflect.String {
+				return nil
+			}
+		case defs.T_list:
+			if target.S != reflect.TypeOf([]string{}) || target.V.T != defs.T_string {
+				return nil
+			}
+			hasList = true
+		case defs.T_map:
+			if target.S != reflect.TypeOf(map[string]string{}) || target.K.T != defs.T_string || target.V.T != defs.T_string {
+				return nil
+			}
+			hasMap = true
+		default:
+			return nil
+		}
+		ops[i] = inst
+	}
+	if !hasMap || !hasList {
+		return nil
+	}
+	return append(itemPlan(nil), ops[:len(fields)]...)
+}
+
+type itemSlot struct {
+	at          uint16
+	first, last uint8
+}
+type itemText struct{ lo, hi uint16 }
+
+// Nothing is committed, reserved or popped unless every required field,
+// length and STOP byte was recognized. On a miss the caller starts at exactly
+// the original offset. The ordinary VM reports malformed partial results.
+func (plan itemPlan) try(src []byte, dst unsafe.Pointer, slab *noscanSlab, stash *reuseStash, lists *stringListBlock) int {
+	if len(src) > itemMaxBytes {
+		src = src[:itemMaxBytes]
+	}
+	var slots [itemMaxFields]itemSlot
+	var texts [itemMaxStrings]itemText
+	pos, used, chars := 0, 0, 0
+	for i, op := range plan {
+		if len(src)-pos < 4 || binary.BigEndian.Uint32(src[pos:])>>8 != op.header {
+			if op.optional {
+				continue
+			}
+			return 0
+		}
+		pos += 3
+		slots[i].at = uint16(pos)
+		if op.width != 0 {
+			pos += int(op.width)
+			if pos >= len(src) {
+				return 0
+			}
+			continue
+		}
+		count := 1
+		switch op.kind {
+		case defs.T_list:
+			if len(src)-pos < 5 || src[pos] != byte(defs.T_string) {
+				return 0
+			}
+			count = int(binary.BigEndian.Uint32(src[pos+1:]))
+			if count < 1 || count > 8 {
+				return 0
+			}
+			pos += 5
+		case defs.T_map:
+			if len(src)-pos < 6 || src[pos] != byte(defs.T_string) || src[pos+1] != byte(defs.T_string) {
+				return 0
+			}
+			count = int(binary.BigEndian.Uint32(src[pos+2:]))
+			if count < 1 || count > 8 {
+				return 0
+			}
+			count *= 2
+			pos += 6
+		}
+		end := used + count
+		if end > itemMaxStrings {
+			return 0
+		}
+		slots[i].first, slots[i].last = uint8(used), uint8(end)
+		for used < end {
+			if len(src)-pos < 4 {
+				return 0
+			}
+			n := int(binary.BigEndian.Uint32(src[pos:]))
+			pos += 4
+			if n >= len(src)-pos {
+				return 0
+			} // room for STOP as well
+			texts[used] = itemText{uint16(pos), uint16(pos + n)}
+			pos += n
+			used++
+			chars += n
+		}
+	}
+	if pos >= len(src) || src[pos] != 0 {
+		return 0
+	}
+
+	var owner string
+	if itemSpan {
+		owner = slab.allocString(src[:pos])
+	} else if chars > 0 {
+		slab.ensure(chars, 1)
+		b := slab.buf[slab.pos : slab.pos+chars]
+		slab.pos += chars
+		cursor := 0
+		for i, seg := range texts[:used] {
+			n := copy(b[cursor:], src[seg.lo:seg.hi])
+			texts[i] = itemText{uint16(cursor), uint16(cursor + n)}
+			cursor += n
+		}
+		owner = unsafe.String(unsafe.SliceData(b), chars)
+	} else {
+		for i := range texts[:used] {
+			texts[i] = itemText{}
+		}
+	}
+	get := func(i int) string {
+		span := texts[i]
+		if span.lo == span.hi {
+			return ""
+		}
+		return owner[span.lo:span.hi]
+	}
+	for i, op := range plan {
+		v := slots[i]
+		if v.at == 0 {
+			continue
+		}
+		base := unsafe.Add(dst, op.off)
+		a, b := int(v.first), int(v.last)
+		switch op.kind {
+		case defs.T_i64, defs.T_double:
+			*(*uint64)(base) = binary.BigEndian.Uint64(src[v.at:])
+		case defs.T_enum:
+			*(*int64)(base) = int64(int32(binary.BigEndian.Uint32(src[v.at:])))
+		case defs.T_i32:
+			if op.indirect {
+				slab.ensure(4, 4)
+				p := unsafe.Pointer(&slab.buf[slab.pos])
+				slab.pos += 4
+				*(*unsafe.Pointer)(base) = p
+				base = p
+			}
+			*(*uint32)(base) = binary.BigEndian.Uint32(src[v.at:])
+		case defs.T_string:
+			if op.indirect {
+				p := slab.allocStrSlot()
+				*(*unsafe.Pointer)(base) = p
+				base = p
+			}
+			*(*string)(base) = get(a)
+		case defs.T_list:
+			var values []string
+			if stash != nil {
+				if data, c := stash.popSlice(stringElemKey, b-a); data != nil {
+					values = unsafe.Slice((*string)(data), c)[:b-a]
+				} else {
+					values = make([]string, b-a)
+				}
+			} else {
+				values = lists.alloc(b - a)
+			}
+			for j := range values {
+				values[j] = get(a + j)
+			}
+			*(*[]string)(base) = values
+		case defs.T_map:
+			m := reuseOrMakeMap[string, string](stash, itemMapKey, (b-a)/2)
+			for k := a; k < b; k += 2 {
+				m[get(k)] = get(k + 1)
+			}
+			*(*map[string]string)(base) = m
+		}
+	}
+	return pos + 1
+}

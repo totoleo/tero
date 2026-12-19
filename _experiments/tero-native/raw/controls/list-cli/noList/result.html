@@ -1,0 +1,87 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Tero 合成负载</title><style>
+:root{color-scheme:light;--ink:#202b36;--accent:#076955;--muted:#526377}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#f4f5f1;font:16px/1.62 system-ui,sans-serif}
+main{max-width:1220px;margin:auto;padding:4vw 3vw}article,details{background:white;border:1px solid #d8deda;border-radius:10px;padding:16px 22px;margin:14px 0}
+h1,h2{line-height:1.25;letter-spacing:-.03em}h2{margin-top:32px}summary,b{font-weight:650}
+summary{cursor:pointer}p,footer{color:var(--muted)}small{font-size:.88em}strong,.good{color:var(--accent)}
+.warn,.slow{color:#a33e18}.warn{background:#fff1e4;border-left:3px solid #bc5622;padding:10px 14px}
+.scroll{overflow:auto}table{border-collapse:collapse;min-width:100%;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{border-bottom:1px solid #ebedeb;text-align:right;padding:9px}th{font-weight:550;color:var(--muted)}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:white}
+td:first-child{font-weight:500}i{display:block;width:100%;min-width:140px;height:5px;background:#e4ebe8}i span{display:block;background:#197460;height:100%}.volume span{background:#456896}
+a{color:var(--accent)}.minor{font-size:.9em}.caps{letter-spacing:.12em;font-weight:700;color:var(--accent)}
+@media(max-width:640px){article,details{padding:10px}body{font-size:15px}table{font-size:14px}h1{font-size:26px}}
+@media print{.scroll{overflow:visible}table{font-size:9px}th,td{padding:3px}body{background:white}details{break-inside:avoid}}
+</style><body><main>
+<div class="caps">TERO　/　go1.26.12　linux amd64</div><h1>Tero 合成负载实测</h1>
+<p class="warn">冒烟检查。用于核对构建和输入，不能据此判断性能。</p>
+<p>每批每协程 41 条，1 个工作协程。1 个种子，各 2 轮。每项 2 对计时窗口，计时系数 0.2。</p>
+<p class="minor">基线 64e56ed　候选 b74890f　逻辑核 2　种子 642371</p>
+<p class="minor">调用侧使用双目标。仅对可复用的结构体列表，按列表 32 项分开，找不到可用提示时回到第一目标。两侧均含选择目标的开销，仍共用该类型的一个解码器。这个设置不延长已解码字符串或二进制的可用时间。</p>
+<p class="minor">GOGC 100　GOMAXPROCS 1　GOMEMLIMIT default</p>
+<h2>输入构成</h2><p>各个种子合计 41 条，每条平均 4,870.9 B。每个种子只计一批，所有版本和复用策略共享同一批输入。重复计时不计入下表。</p>
+<article>
+<div class="scroll"><table><thead><tr><th>服务</th><th>消息数</th><th>输入 B</th><th>消息占比</th><th>字节占比</th></tr></thead><tbody>
+<tr><td>额外嵌套</td><td>41</td><td>199,705</td><td>100.00%<i class=""><span style="width:100.00000%"></span></i></td><td>100.00%<i class="volume"><span style="width:100.00000%"></span></i></td></tr>
+</tbody></table></div>
+</article>
+<details><summary>按消息类型查看</summary>
+<div class="scroll"><table><thead><tr><th>类型</th><th>消息数</th><th>输入 B</th><th>消息占比</th><th>字节占比</th></tr></thead><tbody>
+<tr><td>ShortI32</td><td>25</td><td>139,649</td><td>60.98%<i class=""><span style="width:60.97561%"></span></i></td><td>69.93%<i class="volume"><span style="width:69.92764%"></span></i></td></tr>
+<tr><td>GroupedMaps</td><td>8</td><td>30,992</td><td>19.51%<i class=""><span style="width:19.51220%"></span></i></td><td>15.52%<i class="volume"><span style="width:15.51889%"></span></i></td></tr>
+<tr><td>TenLists</td><td>8</td><td>29,064</td><td>19.51%<i class=""><span style="width:19.51220%"></span></i></td><td>14.55%<i class="volume"><span style="width:14.55347%"></span></i></td></tr>
+</tbody></table></div>
+</details>
+<p class="minor">行分布 fixed，键名模式 mixed，同类分块 1，字段演进 0%。实际条数经整数配平。各行百分比独立四舍五入。</p>
+<h3>长短列表的相邻变化</h3>
+<p class="minor">每轮按 8 条长列表分组，若短列表不足则减少分组数。按同一个协程、同一类结构体指针列表观察，短列表 6–10 项，长列表 48–80 项。切换数包括每批最后一条到下批第一条。下表合计各输入种子和协程，各计一批。最后两列只看调用复用解码的子序列，跳过独立解码的消息。每个种子的记录和顺序校验值见 list-order.csv。</p>
+<div class="scroll"><table><thead><tr><th>策略</th><th>短列表</th><th>长列表</th><th>切换 / 全部列表</th><th>复用列表</th><th>切换 / 复用列表</th></tr></thead><tbody>
+<tr><td>R0</td><td>0</td><td>0</td><td>无列表</td><td>0</td><td>无列表</td></tr>
+<tr><td>R50</td><td>0</td><td>0</td><td>无列表</td><td>0</td><td>无列表</td></tr>
+<tr><td>R100</td><td>0</td><td>0</td><td>无列表</td><td>0</td><td>无列表</td></tr>
+</tbody></table></div>
+<h2>如何读表</h2><p>倍率为同一轮基线与候选墙钟耗时之比的中位数，超过 1 表示右侧更快。区间按配对中位数的顺序统计量计算。种子内的多轮共享输入，区间仅供参考。绝对值分别取各自的中位数。</p>
+<p>两侧均有足够大的输出缓冲。量长写入调用 EncodedSize 和 EncodeObject，追加调用 AppendObject。解码在返回前完成。若要让结果跨越下次解码或 Reset，请使用独立解码。复用路径要求目标由调用方独占，且每个工作协程持有自己的解码器。</p>
+<p class="minor">零 GC 列统计没有触发自动回收的计时窗口，依次为左侧和右侧。解码时若集中在一侧，可以增大 --scale 再验证。无分配的编码通常不触发回收。“按先后拆分”列依次给出左侧先测、右侧先测时的倍率中位数。若相差较大，应检查计时长度和机器负载。</p>
+<h2>解码、修改和写回</h2>
+<details open><summary>PR #8 · 量长写入 → 候选 · 量长写入　<small>同调用方式，比较实现</small></summary>
+<div class="scroll"><table><thead><tr><th>策略</th><th>复用条数 / 字节占比</th><th>倍率</th><th>配对区间</th><th>胜出轮次</th><th>胜出种子</th><th>左侧先测</th><th>按先后拆分</th><th>零 GC 窗口</th></tr></thead><tbody>
+<tr><td>全部独立</td><td>0.0% / 0.0%</td><td><b class="">0.824×</b></td><td>—</td><td>0 / 2</td><td>0 / 1</td><td>1 / 2</td><td>0.853× / 0.795×</td><td>0 → 0</td></tr>
+<tr><td>随机 50%</td><td>48.8% / 49.2%</td><td><b class="">0.999×</b></td><td>—</td><td>1 / 2</td><td>0 / 1</td><td>1 / 2</td><td>0.971× / 1.028×</td><td>0 → 0</td></tr>
+<tr><td>全部复用</td><td>100.0% / 100.0%</td><td><b class="">1.611×</b></td><td>—</td><td>2 / 2</td><td>1 / 1</td><td>1 / 2</td><td>1.348× / 1.874×</td><td>0 → 2</td></tr>
+</tbody></table></div>
+<p class="minor">每条消息的实际开销</p>
+<div class="scroll"><table><thead><tr><th>策略</th><th>条/秒</th><th>纳秒</th><th>分配 B</th><th>分配次数</th></tr></thead><tbody>
+<tr><td>全部独立</td><td>30,530 → 25,198</td><td>32,837.2 → 39,976.0</td><td>18,383.7 → 18,383.7</td><td>184.87 → 184.87</td></tr>
+<tr><td>随机 50%</td><td>30,472 → 30,488</td><td>32,874.5 → 32,962.0</td><td>15,831.5 → 9,969.9</td><td>182.62 → 105.46</td></tr>
+<tr><td>全部复用</td><td>26,464 → 41,828</td><td>38,300.7 → 23,963.5</td><td>12,930.9 → 1,263.7</td><td>180.10 → 24.84</td></tr>
+</tbody></table></div>
+</details>
+<h2>完整解码</h2>
+<details open><summary>PR #8 → 候选　<small>同调用方式，比较实现</small></summary>
+<div class="scroll"><table><thead><tr><th>策略</th><th>复用条数 / 字节占比</th><th>倍率</th><th>配对区间</th><th>胜出轮次</th><th>胜出种子</th><th>左侧先测</th><th>按先后拆分</th><th>零 GC 窗口</th></tr></thead><tbody>
+<tr><td>全部独立</td><td>0.0% / 0.0%</td><td><b class="">0.994×</b></td><td>—</td><td>1 / 2</td><td>0 / 1</td><td>1 / 2</td><td>1.112× / 0.876×</td><td>0 → 0</td></tr>
+<tr><td>随机 50%</td><td>48.8% / 49.2%</td><td><b class="">1.168×</b></td><td>—</td><td>2 / 2</td><td>1 / 1</td><td>1 / 2</td><td>1.203× / 1.133×</td><td>0 → 0</td></tr>
+<tr><td>全部复用</td><td>100.0% / 100.0%</td><td><b class="">1.282×</b></td><td>—</td><td>1 / 2</td><td>1 / 1</td><td>1 / 2</td><td>1.649× / 0.915×</td><td>0 → 2</td></tr>
+</tbody></table></div>
+<p class="minor">每条消息的实际开销</p>
+<div class="scroll"><table><thead><tr><th>策略</th><th>条/秒</th><th>纳秒</th><th>分配 B</th><th>分配次数</th></tr></thead><tbody>
+<tr><td>全部独立</td><td>42,696 → 42,353</td><td>23,430.3 → 23,845.1</td><td>17,661.4 → 17,661.4</td><td>164.96 → 164.96</td></tr>
+<tr><td>随机 50%</td><td>44,920 → 52,526</td><td>22,295.9 → 19,129.3</td><td>15,109.1 → 9,379.2</td><td>162.71 → 88.36</td></tr>
+<tr><td>全部复用</td><td>33,905 → 41,702</td><td>30,093.3 → 24,540.6</td><td>12,209.8 → 815.3</td><td>160.20 → 10.92</td></tr>
+</tbody></table></div>
+</details>
+<h2>完整编码</h2>
+<details open><summary>PR #8 · 量长写入 → 候选 · 量长写入　<small>同调用方式，比较实现</small></summary>
+<div class="scroll"><table><thead><tr><th>策略</th><th>复用条数 / 字节占比</th><th>倍率</th><th>配对区间</th><th>胜出轮次</th><th>胜出种子</th><th>左侧先测</th><th>按先后拆分</th><th>零 GC 窗口</th></tr></thead><tbody>
+<tr><td>不适用</td><td>—</td><td><b class="">1.196×</b></td><td>—</td><td>1 / 2</td><td>1 / 1</td><td>1 / 2</td><td>0.947× / 1.445×</td><td>2 → 2</td></tr>
+</tbody></table></div>
+<p class="minor">每条消息的实际开销</p>
+<div class="scroll"><table><thead><tr><th>策略</th><th>条/秒</th><th>纳秒</th><th>分配 B</th><th>分配次数</th></tr></thead><tbody>
+<tr><td>不适用</td><td>115,831 → 131,494</td><td>9,185.5 → 7,616.6</td><td>99.9 → 99.9</td><td>0.39 → 0.39</td></tr>
+</tbody></table></div>
+</details>
+<footer>仅含合成输入。编码仅展示一次，各策略的重复对照见 gains.csv。可在 comparison.csv 查看各行数值，在 workload.csv 查看分种子的分布。未计网络、业务逻辑和排队。</footer></main></body></html>

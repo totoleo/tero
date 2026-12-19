@@ -1,0 +1,100 @@
+Archive /dev/shm/tero-native/tmp/tmp.0ttRlibpDr/example.zip 13c90df9c59963f8fd427a30c99289b8c0646261749b53e91525651e1bdac7d8 560172 bytes 53 files
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built append8
+built appendCombined
+start 4201 TrialR0 append8 appendCombined
+done 4201 TrialR0 6.1 s
+start 4201 TrialR50 append8 appendCombined
+done 4201 TrialR50 7.6 s
+start 4201 TrialR100 append8 appendCombined
+done 4201 TrialR100 7.3 s
+Checked 3 batches, 9 comparisons.
+TrialR0 Encode append8 -> appendCombined wall 2.397 2 / 2
+TrialR0 Reuse append8 -> appendCombined wall 0.962 0 / 2
+TrialR0 ReuseEdit append8 -> appendCombined wall 0.706 0 / 2
+TrialR50 Encode append8 -> appendCombined wall 1.539 2 / 2
+TrialR50 Reuse append8 -> appendCombined wall 1.716 2 / 2
+TrialR50 ReuseEdit append8 -> appendCombined wall 0.793 1 / 2
+TrialR100 Encode append8 -> appendCombined wall 1.903 2 / 2
+TrialR100 Reuse append8 -> appendCombined wall 0.971 1 / 2
+TrialR100 ReuseEdit append8 -> appendCombined wall 1.951 2 / 2
+策略 / 操作 / 基线 → 候选 / 复用条数与字节占比 / 配对吞吐倍率 / 胜出轮次
+-             编码  append8 → appendCombined  —   2.397×  2/2
+R0            解码  append8 → appendCombined  0.00% / 0.00%   0.962×  0/2
+R0            读改写  append8 → appendCombined  0.00% / 0.00%   0.706×  0/2
+R50           解码  append8 → appendCombined  50.00% / 50.06%   1.716×  2/2
+R50           读改写  append8 → appendCombined  50.00% / 50.06%   0.793×  1/2
+R100          解码  append8 → appendCombined  100.00% / 100.00%   0.971×  1/2
+R100          读改写  append8 → appendCombined  100.00% / 100.00%   1.951×  2/2
+/workspace/tero-native/raw/controls/arrival-cli/original/comparison.csv
+/workspace/tero-native/raw/controls/arrival-cli/original/result.html
+本次只验证了构建和输入一致性，短测倍率不足以判断性能。
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built append8
+built appendCombined
+start 4201 TrialR0 append8 appendCombined
+done 4201 TrialR0 5.0 s
+start 4201 TrialR50 append8 appendCombined
+done 4201 TrialR50 6.1 s
+start 4201 TrialR100 append8 appendCombined
+done 4201 TrialR100 6.5 s
+Checked 3 batches, 9 comparisons.
+TrialR0 Encode append8 -> appendCombined wall 1.364 2 / 2
+TrialR0 Reuse append8 -> appendCombined wall 1.211 2 / 2
+TrialR0 ReuseEdit append8 -> appendCombined wall 1.11 1 / 2
+TrialR50 Encode append8 -> appendCombined wall 2.16 2 / 2
+TrialR50 Reuse append8 -> appendCombined wall 0.826 1 / 2
+TrialR50 ReuseEdit append8 -> appendCombined wall 2.051 1 / 2
+TrialR100 Encode append8 -> appendCombined wall 1.148 2 / 2
+TrialR100 Reuse append8 -> appendCombined wall 0.816 1 / 2
+TrialR100 ReuseEdit append8 -> appendCombined wall 1.175 2 / 2
+策略 / 操作 / 基线 → 候选 / 复用条数与字节占比 / 配对吞吐倍率 / 胜出轮次
+-             编码  append8 → appendCombined  —   1.364×  2/2
+R0            解码  append8 → appendCombined  0.00% / 0.00%   1.211×  2/2
+R0            读改写  append8 → appendCombined  0.00% / 0.00%   1.110×  1/2
+R50           解码  append8 → appendCombined  50.00% / 51.74%   0.826×  1/2
+R50           读改写  append8 → appendCombined  50.00% / 51.74%   2.051×  1/2
+R100          解码  append8 → appendCombined  100.00% / 100.00%   0.816×  1/2
+R100          读改写  append8 → appendCombined  100.00% / 100.00%   1.175×  2/2
+/workspace/tero-native/raw/controls/arrival-cli/reverse/comparison.csv
+/workspace/tero-native/raw/controls/arrival-cli/reverse/result.html
+本次只验证了构建和输入一致性，短测倍率不足以判断性能。
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built append8
+built appendCombined
+start 4201 TrialR0 append8 appendCombined
+done 4201 TrialR0 6.7 s
+start 4201 TrialR50 append8 appendCombined
+done 4201 TrialR50 7.0 s
+start 4201 TrialR100 append8 appendCombined
+done 4201 TrialR100 6.5 s
+Checked 3 batches, 9 comparisons.
+TrialR0 Encode append8 -> appendCombined wall 1.701 2 / 2
+TrialR0 Reuse append8 -> appendCombined wall 1.068 1 / 2
+TrialR0 ReuseEdit append8 -> appendCombined wall 1.019 1 / 2
+TrialR50 Encode append8 -> appendCombined wall 0.763 1 / 2
+TrialR50 Reuse append8 -> appendCombined wall 1.117 2 / 2
+TrialR50 ReuseEdit append8 -> appendCombined wall 1.821 2 / 2
+TrialR100 Encode append8 -> appendCombined wall 1.659 1 / 2
+TrialR100 Reuse append8 -> appendCombined wall 1.021 1 / 2
+TrialR100 ReuseEdit append8 -> appendCombined wall 0.988 1 / 2
+策略 / 操作 / 基线 → 候选 / 复用条数与字节占比 / 配对吞吐倍率 / 胜出轮次
+-             编码  append8 → appendCombined  —   1.701×  2/2
+R0            解码  append8 → appendCombined  0.00% / 0.00%   1.068×  1/2
+R0            读改写  append8 → appendCombined  0.00% / 0.00%   1.019×  1/2
+R50           解码  append8 → appendCombined  50.00% / 48.86%   1.117×  2/2
+R50           读改写  append8 → appendCombined  50.00% / 48.86%   1.821×  2/2
+R100          解码  append8 → appendCombined  100.00% / 100.00%   1.021×  1/2
+R100          读改写  append8 → appendCombined  100.00% / 100.00%   0.988×  1/2
+/workspace/tero-native/raw/controls/arrival-cli/shuffle/comparison.csv
+/workspace/tero-native/raw/controls/arrival-cli/shuffle/result.html
+本次只验证了构建和输入一致性，短测倍率不足以判断性能。
+PASS three optional field-order modes and one additional rejected mode
+PASS 16 invalid configurations, two deterministic generations and existing-path protection
+PASS original append 3 profiles, 7 comparisons
+PASS reverse append 3 profiles, 7 comparisons
+PASS shuffle append 3 profiles, 7 comparisons
+PASS 3 matching batches, 3 with three distinct orders

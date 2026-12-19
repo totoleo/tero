@@ -1,0 +1,6 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestActiveCPUCost
+CAPTURE,Groups,Decode,1229,7576f46d5d8937b356642c6793dfa6e6faf422c4b6aa70839f8f38e886faea97,1000,3795984,139,4028585288
+--- PASS: TestActiveCPUCost (5.14s)
+PASS

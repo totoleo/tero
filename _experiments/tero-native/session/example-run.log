@@ -1,0 +1,125 @@
+Archive /dev/shm/tero-native/tmp/tmp.Op41sYGfuY/test.zip f6acc65d77cdb7b1381dadb64798642506bd391480449ace1cebd44d11135a83 567640 bytes 55 files
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built release8
+built revised
+built append8
+built appendRevised
+start 2063 TrialR0 release8 revised append8 appendRevised
+done 2063 TrialR0 52.8 s
+start 2063 TrialR50 release8 revised append8 appendRevised
+done 2063 TrialR50 53.0 s
+start 2063 TrialR100 release8 revised append8 appendRevised
+done 2063 TrialR100 44.5 s
+start 2063 TrialOnlyNested release8 revised append8 appendRevised
+done 2063 TrialOnlyNested 52.6 s
+start 2063 TrialOnlyGroups release8 revised append8 appendRevised
+done 2063 TrialOnlyGroups 54.4 s
+start 2063 TrialEscapeNested release8 revised append8 appendRevised
+done 2063 TrialEscapeNested 47.7 s
+start 4091 TrialR0 release8 revised append8 appendRevised
+done 4091 TrialR0 51.4 s
+start 4091 TrialEscapeNested release8 revised append8 appendRevised
+done 4091 TrialEscapeNested 45.6 s
+start 4091 TrialOnlyGroups release8 revised append8 appendRevised
+done 4091 TrialOnlyGroups 50.5 s
+start 4091 TrialOnlyNested release8 revised append8 appendRevised
+done 4091 TrialOnlyNested 50.4 s
+start 4091 TrialR100 release8 revised append8 appendRevised
+done 4091 TrialR100 44.5 s
+start 4091 TrialR50 release8 revised append8 appendRevised
+done 4091 TrialR50 55.2 s
+start 6131 TrialR100 release8 revised append8 appendRevised
+done 6131 TrialR100 44.5 s
+start 6131 TrialOnlyNested release8 revised append8 appendRevised
+done 6131 TrialOnlyNested 54.6 s
+start 6131 TrialOnlyGroups release8 revised append8 appendRevised
+done 6131 TrialOnlyGroups 58.2 s
+start 6131 TrialEscapeNested release8 revised append8 appendRevised
+done 6131 TrialEscapeNested 50.1 s
+start 6131 TrialR0 release8 revised append8 appendRevised
+done 6131 TrialR0 62.5 s
+start 6131 TrialR50 release8 revised append8 appendRevised
+done 6131 TrialR50 59.3 s
+start 8191 TrialR100 release8 revised append8 appendRevised
+done 8191 TrialR100 48.2 s
+start 8191 TrialR50 release8 revised append8 appendRevised
+done 8191 TrialR50 56.4 s
+start 8191 TrialR0 release8 revised append8 appendRevised
+done 8191 TrialR0 56.7 s
+start 8191 TrialEscapeNested release8 revised append8 appendRevised
+done 8191 TrialEscapeNested 51.9 s
+start 8191 TrialOnlyGroups release8 revised append8 appendRevised
+done 8191 TrialOnlyGroups 57.3 s
+start 8191 TrialOnlyNested release8 revised append8 appendRevised
+done 8191 TrialOnlyNested 56.3 s
+Checked 24 batches, 108 comparisons.
+TrialR0 Encode release8 -> appendRevised wall 1.54 24 / 24
+TrialR0 Reuse release8 -> appendRevised wall 1.025 15 / 24
+TrialR0 ReuseEdit release8 -> appendRevised wall 1.13 19 / 24
+TrialR50 Encode release8 -> appendRevised wall 1.551 24 / 24
+TrialR50 Reuse release8 -> appendRevised wall 1.053 18 / 24
+TrialR50 ReuseEdit release8 -> appendRevised wall 1.102 21 / 24
+TrialR100 Encode release8 -> appendRevised wall 1.526 24 / 24
+TrialR100 Reuse release8 -> appendRevised wall 1.16 23 / 24
+TrialR100 ReuseEdit release8 -> appendRevised wall 1.268 24 / 24
+TrialOnlyNested Encode release8 -> appendRevised wall 1.538 24 / 24
+TrialOnlyNested Reuse release8 -> appendRevised wall 1.033 15 / 24
+TrialOnlyNested ReuseEdit release8 -> appendRevised wall 1.154 21 / 24
+TrialOnlyGroups Encode release8 -> appendRevised wall 1.516 23 / 24
+TrialOnlyGroups Reuse release8 -> appendRevised wall 1.002 13 / 24
+TrialOnlyGroups ReuseEdit release8 -> appendRevised wall 1.191 22 / 24
+TrialEscapeNested Encode release8 -> appendRevised wall 1.558 24 / 24
+TrialEscapeNested Reuse release8 -> appendRevised wall 1.014 15 / 24
+TrialEscapeNested ReuseEdit release8 -> appendRevised wall 1.165 24 / 24
+策略 / 操作 / 基线 → 候选 / 复用条数与字节占比 / 配对吞吐倍率 / 胜出轮次
+-             编码  release8 → revised  —   0.995×  11/24
+-             编码  release8 → append8  —   1.614×  24/24
+-             编码  release8 → appendRevised  —   1.540×  24/24
+-             编码  revised → appendRevised  —   1.584×  24/24
+-             编码  append8 → appendRevised  —   0.991×  7/24
+R0            解码  release8 → revised  0.00% / 0.00%   0.962×  10/24
+R0            读改写  release8 → revised  0.00% / 0.00%   0.988×  10/24
+R0            读改写  release8 → append8  0.00% / 0.00%   1.138×  23/24
+R0            读改写  release8 → appendRevised  0.00% / 0.00%   1.130×  19/24
+R0            读改写  revised → appendRevised  0.00% / 0.00%   1.152×  20/24
+R0            读改写  append8 → appendRevised  0.00% / 0.00%   0.980×  9/24
+R50           解码  release8 → revised  50.00% / 49.13%   1.049×  16/24
+R50           读改写  release8 → revised  50.00% / 49.13%   1.057×  16/24
+R50           读改写  release8 → append8  50.00% / 49.13%   1.128×  21/24
+R50           读改写  release8 → appendRevised  50.00% / 49.13%   1.102×  21/24
+R50           读改写  revised → appendRevised  50.00% / 49.13%   1.083×  20/24
+R50           读改写  append8 → appendRevised  50.00% / 49.13%   1.002×  12/24
+R100          解码  release8 → revised  100.00% / 100.00%   1.139×  23/24
+R100          读改写  release8 → revised  100.00% / 100.00%   1.145×  23/24
+R100          读改写  release8 → append8  100.00% / 100.00%   1.121×  23/24
+R100          读改写  release8 → appendRevised  100.00% / 100.00%   1.268×  24/24
+R100          读改写  revised → appendRevised  100.00% / 100.00%   1.145×  24/24
+R100          读改写  append8 → appendRevised  100.00% / 100.00%   1.155×  23/24
+OnlyNested    解码  release8 → revised  10.00% / 22.83%   1.007×  16/24
+OnlyNested    读改写  release8 → revised  10.00% / 22.83%   1.002×  13/24
+OnlyNested    读改写  release8 → append8  10.00% / 22.83%   1.157×  22/24
+OnlyNested    读改写  release8 → appendRevised  10.00% / 22.83%   1.154×  21/24
+OnlyNested    读改写  revised → appendRevised  10.00% / 22.83%   1.139×  22/24
+OnlyNested    读改写  append8 → appendRevised  10.00% / 22.83%   1.022×  14/24
+OnlyGroups    解码  release8 → revised  5.00% / 8.85%   1.041×  15/24
+OnlyGroups    读改写  release8 → revised  5.00% / 8.85%   1.048×  15/24
+OnlyGroups    读改写  release8 → append8  5.00% / 8.85%   1.147×  23/24
+OnlyGroups    读改写  release8 → appendRevised  5.00% / 8.85%   1.191×  22/24
+OnlyGroups    读改写  revised → appendRevised  5.00% / 8.85%   1.126×  22/24
+OnlyGroups    读改写  append8 → appendRevised  5.00% / 8.85%   1.002×  12/24
+EscapeNested  解码  release8 → revised  90.00% / 77.17%   1.004×  14/24
+EscapeNested  读改写  release8 → revised  90.00% / 77.17%   1.013×  14/24
+EscapeNested  读改写  release8 → append8  90.00% / 77.17%   1.107×  23/24
+EscapeNested  读改写  release8 → appendRevised  90.00% / 77.17%   1.165×  24/24
+EscapeNested  读改写  revised → appendRevised  90.00% / 77.17%   1.150×  24/24
+EscapeNested  读改写  append8 → appendRevised  90.00% / 77.17%   1.070×  17/24
+/workspace/tero-native/example/comparison.csv
+/workspace/tero-native/example/result.html
+PASS three optional field-order modes and one additional rejected mode
+PASS 16 invalid configurations, two deterministic generations and existing-path protection
+PASS example both 6 profiles, 41 comparisons
+compressed 24
+PASS three optional field-order modes and one additional rejected mode
+PASS 16 invalid configurations, two deterministic generations and existing-path protection
+PASS example both 6 profiles, 41 comparisons

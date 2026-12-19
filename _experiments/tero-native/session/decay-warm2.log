@@ -1,0 +1,15 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+built append8
+built emptyOnly
+built adaptive
+start 1921919 AfterSpike
+start 1921919 Plateau1
+start 1921919 Plateau4
+start 1921919 Plateau8
+start 1921919 Plateau32
+start 1921919 Plateau800
+PASS 3 versions and equal timed inputs
+PASS by-seed 36
+PASS seed-summary 36
+PASS ordering 6

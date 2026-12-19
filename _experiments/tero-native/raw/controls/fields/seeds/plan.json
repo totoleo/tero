@@ -1,0 +1,86 @@
+{
+  "root": "/dev/shm/tero-native/tmp/tero-sim-ne7em06g",
+  "out": "/dev/shm/tero-native/tmp/tmpqsmizuw1/records/seeds",
+  "workers": 1,
+  "cpu": "2",
+  "seeds": "95141,95311,96823,97771,98243,99523",
+  "rounds": 2,
+  "tail": 4,
+  "scale": 0.005,
+  "rpc": false,
+  "ops": [
+    "Encode",
+    "Reuse",
+    "ReuseEdit"
+  ],
+  "profiles": "TrialR100",
+  "versions": "release8,countRows,append8,appendCount",
+  "config": {
+    "batch": 52,
+    "services": {
+      "Gateway": {
+        "SmallRPCEnvelope": 54,
+        "StringHeavyOptional_Sparse": 16,
+        "StringHeavyOptional_Dense": 5,
+        "ScalarAndRequiredDense": 10,
+        "DeepStructTree": 3,
+        "ListOfPtrStructs_8": 3,
+        "ProdMapMatrix": 2,
+        "UltraWideSparse_136F": 1,
+        "NestedContainersAndSets": 1,
+        "BinaryPayload_4KB": 1,
+        "UnionLike": 3,
+        "EmptyStruct": 1
+      },
+      "Feed": {
+        "SmallRPCEnvelope": 10,
+        "StringHeavyOptional_Sparse": 5,
+        "StringHeavyOptional_Dense": 6,
+        "DeepStructTree": 4,
+        "ListOfPtrStructs_8": 30,
+        "ListOfPtrStructs_64": 20,
+        "PrimAndStringSlices_32": 7,
+        "PrimAndStringSlices_256": 2,
+        "ProdMapMatrix": 10,
+        "NestedContainersAndSets": 3,
+        "BinaryPayload_4KB": 2,
+        "UnionLike": 1
+      },
+      "Batch": {
+        "SmallRPCEnvelope": 5,
+        "StringHeavyOptional_Dense": 3,
+        "DeepStructTree": 5,
+        "ListOfPtrStructs_8": 5,
+        "ListOfPtrStructs_64": 8,
+        "PrimAndStringSlices_32": 10,
+        "PrimAndStringSlices_256": 25,
+        "ProdMapMatrix": 20,
+        "UltraWideSparse_136F": 5,
+        "NestedContainersAndSets": 7,
+        "BinaryPayload_4KB": 7
+      },
+      "Nested": {
+        "ShortI32": 60,
+        "GroupedMaps": 20,
+        "TenLists": 20
+      }
+    },
+    "profiles": {
+      "TrialR100": {
+        "weights": {
+          "Gateway": 48,
+          "Feed": 24,
+          "Batch": 8,
+          "Nested": 20
+        },
+        "keys": "mixed",
+        "burst": 1,
+        "evolve": 0,
+        "spread_attrs": false,
+        "unknown": "pad",
+        "geometry": "wide"
+      }
+    }
+  },
+  "identity": "71bc75c37b13c12197e9d330fbe432c917dfc4269e83e4e889e5a5978120a269"
+}

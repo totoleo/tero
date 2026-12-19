@@ -1,0 +1,25 @@
+{
+  "sources": {
+    "release8": {
+      "complete": "f3333b0edffadd44ec3ccf3b3948cb739e6657c5dac45865bb954e8001cd4057",
+      "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "flatCalls": {
+      "complete": "4d74e8aa02284f4fd671efa194cf7e1cc2c7972858cc6f12397e5fb7af66d3d5",
+      "library": "68ccac28a943ad2862f2b694305c1fee812d5624f63d9070684563564ee0a02c",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "sharedRows": {
+      "complete": "53e89228fceebefb8f51f4e16687896f8e98955db3a176257c69502ff4953fb2",
+      "library": "edc5d9e601e055da1bb38c4cdb0a84c5228cd77e4b2f81eb6089a47555f29a97",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "directRowsWrite": {
+      "complete": "72e0dc7ee0611a7ee6138ff5bd7772da313c17fac5b82cafa2d57dfe1285c291",
+      "library": "e5e12a911ed13d1c2bffabad2f510ef5adebb7d2ef7dee760a85fd315ccddf74",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    }
+  },
+  "compiler": "go version go1.26.12 linux/amd64"
+}

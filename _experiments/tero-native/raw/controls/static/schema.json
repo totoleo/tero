@@ -1,0 +1,2891 @@
+{
+  "BinaryPayload_4KB": null,
+  "DeepStructTree": {
+    "Tag": 12,
+    "Name": "ArchDeepStructTree",
+    "Fields": [
+      {
+        "Name": "ReqID",
+        "Id": 1,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10
+        }
+      },
+      {
+        "Name": "Main",
+        "Id": 2,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 12,
+          "Name": "ArchTreeL1",
+          "Pointer": true,
+          "Fields": [
+            {
+              "Name": "Title",
+              "Id": 1,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Sub1",
+              "Id": 2,
+              "OmitNil": true,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 12,
+                "Name": "ArchTreeL2",
+                "Pointer": true,
+                "Fields": [
+                  {
+                    "Name": "Key",
+                    "Id": 1,
+                    "OmitNil": false,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 11
+                    }
+                  },
+                  {
+                    "Name": "A",
+                    "Id": 2,
+                    "OmitNil": true,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 12,
+                      "Name": "ArchTreeL3",
+                      "Pointer": true,
+                      "Fields": [
+                        {
+                          "Name": "ID",
+                          "Id": 1,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 10
+                          }
+                        },
+                        {
+                          "Name": "Name",
+                          "Id": 2,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 11
+                          }
+                        },
+                        {
+                          "Name": "Left",
+                          "Id": 3,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Name": "Right",
+                          "Id": 4,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Name": "B",
+                    "Id": 3,
+                    "OmitNil": true,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 12,
+                      "Name": "ArchTreeL3",
+                      "Pointer": true,
+                      "Fields": [
+                        {
+                          "Name": "ID",
+                          "Id": 1,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 10
+                          }
+                        },
+                        {
+                          "Name": "Name",
+                          "Id": 2,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 11
+                          }
+                        },
+                        {
+                          "Name": "Left",
+                          "Id": 3,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Name": "Right",
+                          "Id": 4,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Name": "Count",
+                    "Id": 4,
+                    "OmitNil": false,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 8
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "Name": "Sub2",
+              "Id": 3,
+              "OmitNil": true,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 12,
+                "Name": "ArchTreeL2",
+                "Pointer": true,
+                "Fields": [
+                  {
+                    "Name": "Key",
+                    "Id": 1,
+                    "OmitNil": false,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 11
+                    }
+                  },
+                  {
+                    "Name": "A",
+                    "Id": 2,
+                    "OmitNil": true,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 12,
+                      "Name": "ArchTreeL3",
+                      "Pointer": true,
+                      "Fields": [
+                        {
+                          "Name": "ID",
+                          "Id": 1,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 10
+                          }
+                        },
+                        {
+                          "Name": "Name",
+                          "Id": 2,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 11
+                          }
+                        },
+                        {
+                          "Name": "Left",
+                          "Id": 3,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Name": "Right",
+                          "Id": 4,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Name": "B",
+                    "Id": 3,
+                    "OmitNil": true,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 12,
+                      "Name": "ArchTreeL3",
+                      "Pointer": true,
+                      "Fields": [
+                        {
+                          "Name": "ID",
+                          "Id": 1,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 10
+                          }
+                        },
+                        {
+                          "Name": "Name",
+                          "Id": 2,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 11
+                          }
+                        },
+                        {
+                          "Name": "Left",
+                          "Id": 3,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Name": "Right",
+                          "Id": 4,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Name": "Count",
+                    "Id": 4,
+                    "OmitNil": false,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 8
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "Name": "Alt",
+        "Id": 3,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 12,
+          "Name": "ArchTreeL1",
+          "Pointer": true,
+          "Fields": [
+            {
+              "Name": "Title",
+              "Id": 1,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Sub1",
+              "Id": 2,
+              "OmitNil": true,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 12,
+                "Name": "ArchTreeL2",
+                "Pointer": true,
+                "Fields": [
+                  {
+                    "Name": "Key",
+                    "Id": 1,
+                    "OmitNil": false,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 11
+                    }
+                  },
+                  {
+                    "Name": "A",
+                    "Id": 2,
+                    "OmitNil": true,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 12,
+                      "Name": "ArchTreeL3",
+                      "Pointer": true,
+                      "Fields": [
+                        {
+                          "Name": "ID",
+                          "Id": 1,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 10
+                          }
+                        },
+                        {
+                          "Name": "Name",
+                          "Id": 2,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 11
+                          }
+                        },
+                        {
+                          "Name": "Left",
+                          "Id": 3,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Name": "Right",
+                          "Id": 4,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Name": "B",
+                    "Id": 3,
+                    "OmitNil": true,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 12,
+                      "Name": "ArchTreeL3",
+                      "Pointer": true,
+                      "Fields": [
+                        {
+                          "Name": "ID",
+                          "Id": 1,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 10
+                          }
+                        },
+                        {
+                          "Name": "Name",
+                          "Id": 2,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 11
+                          }
+                        },
+                        {
+                          "Name": "Left",
+                          "Id": 3,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Name": "Right",
+                          "Id": 4,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Name": "Count",
+                    "Id": 4,
+                    "OmitNil": false,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 8
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "Name": "Sub2",
+              "Id": 3,
+              "OmitNil": true,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 12,
+                "Name": "ArchTreeL2",
+                "Pointer": true,
+                "Fields": [
+                  {
+                    "Name": "Key",
+                    "Id": 1,
+                    "OmitNil": false,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 11
+                    }
+                  },
+                  {
+                    "Name": "A",
+                    "Id": 2,
+                    "OmitNil": true,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 12,
+                      "Name": "ArchTreeL3",
+                      "Pointer": true,
+                      "Fields": [
+                        {
+                          "Name": "ID",
+                          "Id": 1,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 10
+                          }
+                        },
+                        {
+                          "Name": "Name",
+                          "Id": 2,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 11
+                          }
+                        },
+                        {
+                          "Name": "Left",
+                          "Id": 3,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Name": "Right",
+                          "Id": 4,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Name": "B",
+                    "Id": 3,
+                    "OmitNil": true,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 12,
+                      "Name": "ArchTreeL3",
+                      "Pointer": true,
+                      "Fields": [
+                        {
+                          "Name": "ID",
+                          "Id": 1,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 10
+                          }
+                        },
+                        {
+                          "Name": "Name",
+                          "Id": 2,
+                          "OmitNil": false,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 11
+                          }
+                        },
+                        {
+                          "Name": "Left",
+                          "Id": 3,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "Name": "Right",
+                          "Id": 4,
+                          "OmitNil": true,
+                          "OmitZero": false,
+                          "Type": {
+                            "Tag": 12,
+                            "Name": "ArchTreeL4",
+                            "Pointer": true,
+                            "Fields": [
+                              {
+                                "Name": "LeafID",
+                                "Id": 1,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 10
+                                }
+                              },
+                              {
+                                "Name": "Label",
+                                "Id": 2,
+                                "OmitNil": true,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 11,
+                                  "Pointer": true
+                                }
+                              },
+                              {
+                                "Name": "Score",
+                                "Id": 3,
+                                "OmitNil": false,
+                                "OmitZero": false,
+                                "Type": {
+                                  "Tag": 4
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "Name": "Count",
+                    "Id": 4,
+                    "OmitNil": false,
+                    "OmitZero": false,
+                    "Type": {
+                      "Tag": 8
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "Name": "Base",
+        "Id": 255,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 12,
+          "Name": "ArchRPCBase",
+          "Pointer": true,
+          "Fields": [
+            {
+              "Name": "LogID",
+              "Id": 1,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Caller",
+              "Id": 2,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Addr",
+              "Id": 3,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Client",
+              "Id": 4,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Extra",
+              "Id": 6,
+              "OmitNil": true,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 13,
+                "Key": {
+                  "Tag": 11
+                },
+                "Value": {
+                  "Tag": 11
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "EmptyStruct": {
+    "Tag": 12,
+    "Name": "ArchEmptyStruct"
+  },
+  "GroupedMaps": {
+    "Tag": 12,
+    "Name": "simGroups",
+    "Fields": [
+      {
+        "Name": "Rows",
+        "Id": 1,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 13,
+          "Key": {
+            "Tag": 8
+          },
+          "Value": {
+            "Tag": 15,
+            "Value": {
+              "Tag": 13,
+              "Key": {
+                "Tag": 11
+              },
+              "Value": {
+                "Tag": 11
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "ListOfPtrStructs_64": {
+    "Tag": 12,
+    "Name": "ArchListOfPtrStructs",
+    "Fields": [
+      {
+        "Name": "Items",
+        "Id": 1,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 15,
+          "Value": {
+            "Tag": 12,
+            "Name": "ArchListItem",
+            "Pointer": true,
+            "Fields": [
+              {
+                "Name": "ID",
+                "Id": 1,
+                "OmitNil": false,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 10
+                }
+              },
+              {
+                "Name": "Title",
+                "Id": 2,
+                "OmitNil": true,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 11,
+                  "Pointer": true
+                }
+              },
+              {
+                "Name": "Rank",
+                "Id": 3,
+                "OmitNil": true,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 8,
+                  "Pointer": true
+                }
+              },
+              {
+                "Name": "Score",
+                "Id": 4,
+                "OmitNil": false,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 4
+                }
+              },
+              {
+                "Name": "Tags",
+                "Id": 5,
+                "OmitNil": true,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 15,
+                  "Value": {
+                    "Tag": 11
+                  }
+                }
+              },
+              {
+                "Name": "Attrs",
+                "Id": 6,
+                "OmitNil": true,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 13,
+                  "Key": {
+                    "Tag": 11
+                  },
+                  "Value": {
+                    "Tag": 11
+                  }
+                }
+              },
+              {
+                "Name": "Status",
+                "Id": 7,
+                "OmitNil": false,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 8
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "Name": "Total",
+        "Id": 2,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10
+        }
+      },
+      {
+        "Name": "Base",
+        "Id": 255,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 12,
+          "Name": "ArchRPCBase",
+          "Pointer": true,
+          "Fields": [
+            {
+              "Name": "LogID",
+              "Id": 1,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Caller",
+              "Id": 2,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Addr",
+              "Id": 3,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Client",
+              "Id": 4,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Extra",
+              "Id": 6,
+              "OmitNil": true,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 13,
+                "Key": {
+                  "Tag": 11
+                },
+                "Value": {
+                  "Tag": 11
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "ListOfPtrStructs_8": {
+    "Tag": 12,
+    "Name": "ArchListOfPtrStructs",
+    "Fields": [
+      {
+        "Name": "Items",
+        "Id": 1,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 15,
+          "Value": {
+            "Tag": 12,
+            "Name": "ArchListItem",
+            "Pointer": true,
+            "Fields": [
+              {
+                "Name": "ID",
+                "Id": 1,
+                "OmitNil": false,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 10
+                }
+              },
+              {
+                "Name": "Title",
+                "Id": 2,
+                "OmitNil": true,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 11,
+                  "Pointer": true
+                }
+              },
+              {
+                "Name": "Rank",
+                "Id": 3,
+                "OmitNil": true,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 8,
+                  "Pointer": true
+                }
+              },
+              {
+                "Name": "Score",
+                "Id": 4,
+                "OmitNil": false,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 4
+                }
+              },
+              {
+                "Name": "Tags",
+                "Id": 5,
+                "OmitNil": true,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 15,
+                  "Value": {
+                    "Tag": 11
+                  }
+                }
+              },
+              {
+                "Name": "Attrs",
+                "Id": 6,
+                "OmitNil": true,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 13,
+                  "Key": {
+                    "Tag": 11
+                  },
+                  "Value": {
+                    "Tag": 11
+                  }
+                }
+              },
+              {
+                "Name": "Status",
+                "Id": 7,
+                "OmitNil": false,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 8
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "Name": "Total",
+        "Id": 2,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10
+        }
+      },
+      {
+        "Name": "Base",
+        "Id": 255,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 12,
+          "Name": "ArchRPCBase",
+          "Pointer": true,
+          "Fields": [
+            {
+              "Name": "LogID",
+              "Id": 1,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Caller",
+              "Id": 2,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Addr",
+              "Id": 3,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Client",
+              "Id": 4,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Extra",
+              "Id": 6,
+              "OmitNil": true,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 13,
+                "Key": {
+                  "Tag": 11
+                },
+                "Value": {
+                  "Tag": 11
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "NestedContainersAndSets": null,
+  "PrimAndStringSlices_256": {
+    "Tag": 12,
+    "Name": "ArchPrimAndStringSlices",
+    "Fields": [
+      {
+        "Name": "Strings",
+        "Id": 1,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 15,
+          "Value": {
+            "Tag": 11
+          }
+        }
+      },
+      {
+        "Name": "I64s",
+        "Id": 2,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 15,
+          "Value": {
+            "Tag": 10
+          }
+        }
+      },
+      {
+        "Name": "I32s",
+        "Id": 3,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 15,
+          "Value": {
+            "Tag": 8
+          }
+        }
+      },
+      {
+        "Name": "Enums",
+        "Id": 4,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 15,
+          "Value": {
+            "Tag": 8
+          }
+        }
+      },
+      {
+        "Name": "Doubles",
+        "Id": 5,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 15,
+          "Value": {
+            "Tag": 4
+          }
+        }
+      }
+    ]
+  },
+  "PrimAndStringSlices_32": {
+    "Tag": 12,
+    "Name": "ArchPrimAndStringSlices",
+    "Fields": [
+      {
+        "Name": "Strings",
+        "Id": 1,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 15,
+          "Value": {
+            "Tag": 11
+          }
+        }
+      },
+      {
+        "Name": "I64s",
+        "Id": 2,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 15,
+          "Value": {
+            "Tag": 10
+          }
+        }
+      },
+      {
+        "Name": "I32s",
+        "Id": 3,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 15,
+          "Value": {
+            "Tag": 8
+          }
+        }
+      },
+      {
+        "Name": "Enums",
+        "Id": 4,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 15,
+          "Value": {
+            "Tag": 8
+          }
+        }
+      },
+      {
+        "Name": "Doubles",
+        "Id": 5,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 15,
+          "Value": {
+            "Tag": 4
+          }
+        }
+      }
+    ]
+  },
+  "ProdMapMatrix": {
+    "Tag": 12,
+    "Name": "ArchProdMapMatrix",
+    "Fields": [
+      {
+        "Name": "StrStr",
+        "Id": 1,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 13,
+          "Key": {
+            "Tag": 11
+          },
+          "Value": {
+            "Tag": 11
+          }
+        }
+      },
+      {
+        "Name": "I64Ptr",
+        "Id": 2,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 13,
+          "Key": {
+            "Tag": 10
+          },
+          "Value": {
+            "Tag": 12,
+            "Name": "ArchMapVal",
+            "Pointer": true,
+            "Fields": [
+              {
+                "Name": "ID",
+                "Id": 1,
+                "OmitNil": false,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 10
+                }
+              },
+              {
+                "Name": "Name",
+                "Id": 2,
+                "OmitNil": false,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 11
+                }
+              },
+              {
+                "Name": "Score",
+                "Id": 3,
+                "OmitNil": false,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 4
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "Name": "StrPtr",
+        "Id": 3,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 13,
+          "Key": {
+            "Tag": 11
+          },
+          "Value": {
+            "Tag": 12,
+            "Name": "ArchMapVal",
+            "Pointer": true,
+            "Fields": [
+              {
+                "Name": "ID",
+                "Id": 1,
+                "OmitNil": false,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 10
+                }
+              },
+              {
+                "Name": "Name",
+                "Id": 2,
+                "OmitNil": false,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 11
+                }
+              },
+              {
+                "Name": "Score",
+                "Id": 3,
+                "OmitNil": false,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 4
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "Name": "I64I64",
+        "Id": 4,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 13,
+          "Key": {
+            "Tag": 10
+          },
+          "Value": {
+            "Tag": 10
+          }
+        }
+      },
+      {
+        "Name": "StrListStr",
+        "Id": 5,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 13,
+          "Key": {
+            "Tag": 11
+          },
+          "Value": {
+            "Tag": 15,
+            "Value": {
+              "Tag": 11
+            }
+          }
+        }
+      },
+      {
+        "Name": "I64ListPtr",
+        "Id": 6,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 13,
+          "Key": {
+            "Tag": 10
+          },
+          "Value": {
+            "Tag": 15,
+            "Value": {
+              "Tag": 12,
+              "Name": "ArchMapVal",
+              "Pointer": true,
+              "Fields": [
+                {
+                  "Name": "ID",
+                  "Id": 1,
+                  "OmitNil": false,
+                  "OmitZero": false,
+                  "Type": {
+                    "Tag": 10
+                  }
+                },
+                {
+                  "Name": "Name",
+                  "Id": 2,
+                  "OmitNil": false,
+                  "OmitZero": false,
+                  "Type": {
+                    "Tag": 11
+                  }
+                },
+                {
+                  "Name": "Score",
+                  "Id": 3,
+                  "OmitNil": false,
+                  "OmitZero": false,
+                  "Type": {
+                    "Tag": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "Name": "StrListPtr",
+        "Id": 7,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 13,
+          "Key": {
+            "Tag": 11
+          },
+          "Value": {
+            "Tag": 15,
+            "Value": {
+              "Tag": 12,
+              "Name": "ArchMapVal",
+              "Pointer": true,
+              "Fields": [
+                {
+                  "Name": "ID",
+                  "Id": 1,
+                  "OmitNil": false,
+                  "OmitZero": false,
+                  "Type": {
+                    "Tag": 10
+                  }
+                },
+                {
+                  "Name": "Name",
+                  "Id": 2,
+                  "OmitNil": false,
+                  "OmitZero": false,
+                  "Type": {
+                    "Tag": 11
+                  }
+                },
+                {
+                  "Name": "Score",
+                  "Id": 3,
+                  "OmitNil": false,
+                  "OmitZero": false,
+                  "Type": {
+                    "Tag": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "Name": "I64Str",
+        "Id": 8,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 13,
+          "Key": {
+            "Tag": 10
+          },
+          "Value": {
+            "Tag": 11
+          }
+        }
+      },
+      {
+        "Name": "StrI64",
+        "Id": 9,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 13,
+          "Key": {
+            "Tag": 11
+          },
+          "Value": {
+            "Tag": 10
+          }
+        }
+      },
+      {
+        "Name": "EnumPtr",
+        "Id": 10,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 13,
+          "Key": {
+            "Tag": 8
+          },
+          "Value": {
+            "Tag": 12,
+            "Name": "ArchMapVal",
+            "Pointer": true,
+            "Fields": [
+              {
+                "Name": "ID",
+                "Id": 1,
+                "OmitNil": false,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 10
+                }
+              },
+              {
+                "Name": "Name",
+                "Id": 2,
+                "OmitNil": false,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 11
+                }
+              },
+              {
+                "Name": "Score",
+                "Id": 3,
+                "OmitNil": false,
+                "OmitZero": false,
+                "Type": {
+                  "Tag": 4
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "Name": "NestedStrMap",
+        "Id": 11,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 13,
+          "Key": {
+            "Tag": 11
+          },
+          "Value": {
+            "Tag": 13,
+            "Key": {
+              "Tag": 11
+            },
+            "Value": {
+              "Tag": 11
+            }
+          }
+        }
+      }
+    ]
+  },
+  "ScalarAndRequiredDense": {
+    "Tag": 12,
+    "Name": "ArchScalarAndRequiredDense",
+    "Fields": [
+      {
+        "Name": "F1",
+        "Id": 1,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10
+        }
+      },
+      {
+        "Name": "F2",
+        "Id": 2,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10
+        }
+      },
+      {
+        "Name": "F3",
+        "Id": 3,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10
+        }
+      },
+      {
+        "Name": "F4",
+        "Id": 4,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10
+        }
+      },
+      {
+        "Name": "F5",
+        "Id": 5,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 8
+        }
+      },
+      {
+        "Name": "F6",
+        "Id": 6,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 8
+        }
+      },
+      {
+        "Name": "F7",
+        "Id": 7,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 8
+        }
+      },
+      {
+        "Name": "F8",
+        "Id": 8,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 8
+        }
+      },
+      {
+        "Name": "F9",
+        "Id": 9,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 4
+        }
+      },
+      {
+        "Name": "F10",
+        "Id": 10,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 4
+        }
+      },
+      {
+        "Name": "F11",
+        "Id": 11,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 2
+        }
+      },
+      {
+        "Name": "F12",
+        "Id": 12,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 8
+        }
+      },
+      {
+        "Name": "F13",
+        "Id": 13,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10
+        }
+      },
+      {
+        "Name": "F14",
+        "Id": 14,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10
+        }
+      },
+      {
+        "Name": "F15",
+        "Id": 15,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 8
+        }
+      },
+      {
+        "Name": "F16",
+        "Id": 16,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 8
+        }
+      },
+      {
+        "Name": "F17",
+        "Id": 17,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 6
+        }
+      },
+      {
+        "Name": "F18",
+        "Id": 18,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 6
+        }
+      },
+      {
+        "Name": "F19",
+        "Id": 19,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 3
+        }
+      },
+      {
+        "Name": "F20",
+        "Id": 20,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 3
+        }
+      },
+      {
+        "Name": "F21",
+        "Id": 21,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 2
+        }
+      },
+      {
+        "Name": "F22",
+        "Id": 22,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 4
+        }
+      },
+      {
+        "Name": "F23",
+        "Id": 23,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 8
+        }
+      },
+      {
+        "Name": "F24",
+        "Id": 24,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10
+        }
+      }
+    ]
+  },
+  "ShortI32": {
+    "Tag": 12,
+    "Name": "simShort",
+    "Fields": [
+      {
+        "Name": "Rows",
+        "Id": 1,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 13,
+          "Key": {
+            "Tag": 8
+          },
+          "Value": {
+            "Tag": 15,
+            "Value": {
+              "Tag": 12,
+              "Name": "ArchMapVal",
+              "Pointer": true,
+              "Fields": [
+                {
+                  "Name": "ID",
+                  "Id": 1,
+                  "OmitNil": false,
+                  "OmitZero": false,
+                  "Type": {
+                    "Tag": 10
+                  }
+                },
+                {
+                  "Name": "Name",
+                  "Id": 2,
+                  "OmitNil": false,
+                  "OmitZero": false,
+                  "Type": {
+                    "Tag": 11
+                  }
+                },
+                {
+                  "Name": "Score",
+                  "Id": 3,
+                  "OmitNil": false,
+                  "OmitZero": false,
+                  "Type": {
+                    "Tag": 4
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  "SmallRPCEnvelope": {
+    "Tag": 12,
+    "Name": "ArchSmallRPCEnvelope",
+    "Fields": [
+      {
+        "Name": "Payload",
+        "Id": 1,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 12,
+          "Name": "ArchSmallPayload",
+          "Pointer": true,
+          "Fields": [
+            {
+              "Name": "ID",
+              "Id": 1,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 10
+              }
+            },
+            {
+              "Name": "Token",
+              "Id": 2,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Code",
+              "Id": 3,
+              "OmitNil": false,
+              "OmitZero": true,
+              "Type": {
+                "Tag": 8
+              }
+            },
+            {
+              "Name": "Tag",
+              "Id": 4,
+              "OmitNil": true,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11,
+                "Pointer": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "Name": "BizType",
+        "Id": 2,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 8
+        }
+      },
+      {
+        "Name": "Base",
+        "Id": 255,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 12,
+          "Name": "ArchRPCBase",
+          "Pointer": true,
+          "Fields": [
+            {
+              "Name": "LogID",
+              "Id": 1,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Caller",
+              "Id": 2,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Addr",
+              "Id": 3,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Client",
+              "Id": 4,
+              "OmitNil": false,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 11
+              }
+            },
+            {
+              "Name": "Extra",
+              "Id": 6,
+              "OmitNil": true,
+              "OmitZero": false,
+              "Type": {
+                "Tag": 13,
+                "Key": {
+                  "Tag": 11
+                },
+                "Value": {
+                  "Tag": 11
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "StringHeavyOptional_Dense": {
+    "Tag": 12,
+    "Name": "ArchStringHeavyOptional",
+    "Fields": [
+      {
+        "Name": "S1",
+        "Id": 1,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S2",
+        "Id": 2,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S3",
+        "Id": 3,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S4",
+        "Id": 4,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S5",
+        "Id": 5,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S6",
+        "Id": 6,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S7",
+        "Id": 7,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S8",
+        "Id": 8,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S9",
+        "Id": 9,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S10",
+        "Id": 10,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S11",
+        "Id": 11,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S12",
+        "Id": 12,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "I1",
+        "Id": 13,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "I2",
+        "Id": 14,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "I3",
+        "Id": 15,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "I4",
+        "Id": 16,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "N1",
+        "Id": 17,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 8,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "N2",
+        "Id": 18,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 8,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "Flag",
+        "Id": 19,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 2,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "Kind",
+        "Id": 20,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 8,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "Rate",
+        "Id": 21,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 4,
+          "Pointer": true
+        }
+      }
+    ]
+  },
+  "StringHeavyOptional_Sparse": {
+    "Tag": 12,
+    "Name": "ArchStringHeavyOptional",
+    "Fields": [
+      {
+        "Name": "S1",
+        "Id": 1,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S2",
+        "Id": 2,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S3",
+        "Id": 3,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S4",
+        "Id": 4,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S5",
+        "Id": 5,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S6",
+        "Id": 6,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S7",
+        "Id": 7,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S8",
+        "Id": 8,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S9",
+        "Id": 9,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S10",
+        "Id": 10,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S11",
+        "Id": 11,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "S12",
+        "Id": 12,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 11,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "I1",
+        "Id": 13,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "I2",
+        "Id": 14,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "I3",
+        "Id": 15,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "I4",
+        "Id": 16,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 10,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "N1",
+        "Id": 17,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 8,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "N2",
+        "Id": 18,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 8,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "Flag",
+        "Id": 19,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 2,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "Kind",
+        "Id": 20,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 8,
+          "Pointer": true
+        }
+      },
+      {
+        "Name": "Rate",
+        "Id": 21,
+        "OmitNil": true,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 4,
+          "Pointer": true
+        }
+      }
+    ]
+  },
+  "TenLists": {
+    "Tag": 12,
+    "Name": "simDeep",
+    "Fields": [
+      {
+        "Name": "Rows",
+        "Id": 1,
+        "OmitNil": false,
+        "OmitZero": false,
+        "Type": {
+          "Tag": 15,
+          "Value": {
+            "Tag": 15,
+            "Value": {
+              "Tag": 15,
+              "Value": {
+                "Tag": 15,
+                "Value": {
+                  "Tag": 15,
+                  "Value": {
+                    "Tag": 15,
+                    "Value": {
+                      "Tag": 15,
+                      "Value": {
+                        "Tag": 15,
+                        "Value": {
+                          "Tag": 15,
+                          "Value": {
+                            "Tag": 15,
+                            "Value": {
+                              "Tag": 13,
+                              "Key": {
+                                "Tag": 11
+                              },
+                              "Value": {
+                                "Tag": 11
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "UltraWideSparse_136F": null,
+  "UnionLike": null
+}

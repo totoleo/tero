@@ -1,0 +1,8 @@
+go version go1.26.12 linux/amd64
+{
+	"CGO_ENABLED": "1",
+	"GOAMD64": "v1",
+	"GOARCH": "amd64",
+	"GOEXPERIMENT": "",
+	"GOOS": "linux"
+}

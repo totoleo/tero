@@ -1,0 +1,29 @@
+start 2357 Fleet release8 accepted append8 appendAccepted
+done 2357 Fleet 11.1 s
+start 2357 Plus5 release8 accepted append8 appendAccepted
+done 2357 Plus5 10.9 s
+start 2357 Plus20 release8 accepted append8 appendAccepted
+done 2357 Plus20 11.7 s
+start 2357 Groups release8 accepted append8 appendAccepted
+done 2357 Groups 25.2 s
+start 2357 Ten release8 accepted append8 appendAccepted
+retry 2357 Ten
+retry 2357 Long
+retry 4289 Fleet
+retry 4289 Long
+retry 4289 Ten
+retry 4289 Groups
+retry 4289 Plus20
+retry 4289 Plus5
+retry 6659 Plus20
+retry 6659 Groups
+retry 6659 Ten
+retry 6659 Long
+retry 6659 Fleet
+retry 6659 Plus5
+retry 9043 Plus20
+retry 9043 Plus5
+retry 9043 Fleet
+retry 9043 Long
+retry 9043 Ten
+retry 9043 Groups

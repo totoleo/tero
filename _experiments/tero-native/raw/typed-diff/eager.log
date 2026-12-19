@@ -1,0 +1,8 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestTypedRowDiff
+ROWS rows reuse=false count=396 success=54 sha=c426f7e14e8bc43dd12b9b432380a630b14d648381e62ffe1ee9b5afae03bf57
+ROWS rows reuse=true count=2376 success=324 sha=61ab85870079865773c57ee2145ce38d6b47c1ded17ea980f78e9da27a72c2da
+--- PASS: TestTypedRowDiff (0.07s)
+PASS
+ok  	command-line-arguments	0.081s

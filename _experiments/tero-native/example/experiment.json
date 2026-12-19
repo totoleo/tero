@@ -1,0 +1,31 @@
+{
+  "weights": "51,28,11,10",
+  "shapes": "50,30,20",
+  "reuse": "0,50,100,OnlyNested,OnlyGroups,EscapeNested",
+  "candidate": "guard",
+  "writer": "both",
+  "geometry": "varied",
+  "keys": "mixed",
+  "spread": true,
+  "batch": 1600,
+  "evolve": 10,
+  "burst": 8,
+  "seeds": "2063,4091,6131,8191",
+  "rounds": 6,
+  "scale": 8.0,
+  "workers": 1,
+  "cpu": "2",
+  "smoke": false,
+  "config_only": false,
+  "aliases": [
+    "release8",
+    "revised",
+    "append8",
+    "appendRevised"
+  ],
+  "heads": {
+    "PR8": "64e56ed263431dbca9890ab63ac633bf843f7ed8",
+    "perf/tero-eager-rows": "b74890fb9553a9a39119a7663894a2dbc064e211",
+    "perf/tero-row-guard": "ea0bc37d0db217ee7d6e725f1b3bfcc9effddb7c"
+  }
+}

@@ -1,0 +1,7 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestStringStreamDiff
+STREAM reuse=false total=4375 passed=149 sha=290b49bd0a32827d356892670a8980648f8adea6b387153507a6e91b94dabef2
+STREAM reuse=true total=4375 passed=149 sha=290b49bd0a32827d356892670a8980648f8adea6b387153507a6e91b94dabef2
+--- PASS: TestStringStreamDiff (0.20s)
+PASS

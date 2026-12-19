@@ -1,0 +1,10 @@
+=== RUN   TestAPIContract_Backend
+--- PASS: TestAPIContract_Backend (0.00s)
+=== RUN   TestItemEdges
+ITEMS family=0 reuse=0 success=17 failure=11463 hash=ed39283696dd416b03f03900344085ab8b501408737971da4f51c405070086d4
+ITEMS family=0 reuse=1 success=17 failure=11463 hash=38f33c17c0d5d7e5045f034b023f9224cae64282e34060344cc105e52f04aa71
+ITEMS family=1 reuse=0 success=17 failure=11463 hash=52e1ec64846841016e5b0a5ce8d420cd73d4572199ab464a47f2640e7381ed74
+ITEMS family=1 reuse=1 success=17 failure=11463 hash=9b08e374a29b2c1cdfbdc8da80bc970c56fcc3d582563e4463fb0689b270370a
+--- PASS: TestItemEdges (0.79s)
+PASS
+ok  	command-line-arguments	0.812s

@@ -1,0 +1,64 @@
+start 1279 GroupsEven geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 1279 GroupsEven 12.6 s
+start 1279 GroupsVaried geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 1279 GroupsVaried 13.5 s
+start 1279 GroupsWide geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 1279 GroupsWide 15.2 s
+start 1279 GroupsSkew geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 1279 GroupsSkew 17.4 s
+start 1279 TenEven geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 1279 TenEven 10.8 s
+start 1279 TenVaried geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 1279 TenVaried 13.8 s
+start 1279 TenSkew geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 1279 TenSkew 17.7 s
+start 1279 Plus20Skew geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 1279 Plus20Skew 7.6 s
+start 4107 GroupsEven geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 4107 GroupsEven 11.9 s
+start 4107 Plus20Skew geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 4107 Plus20Skew 7.5 s
+start 4107 TenSkew geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 4107 TenSkew 17.7 s
+start 4107 TenVaried geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 4107 TenVaried 13.1 s
+start 4107 TenEven geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 4107 TenEven 10.8 s
+start 4107 GroupsSkew geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 4107 GroupsSkew 23.8 s
+start 4107 GroupsWide geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 4107 GroupsWide 18.0 s
+start 4107 GroupsVaried geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 4107 GroupsVaried 14.5 s
+start 6479 GroupsWide geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 6479 GroupsWide 15.5 s
+start 6479 GroupsSkew geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 6479 GroupsSkew 17.7 s
+start 6479 TenEven geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 6479 TenEven 10.5 s
+start 6479 TenVaried geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 6479 TenVaried 14.1 s
+start 6479 TenSkew geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 6479 TenSkew 17.1 s
+start 6479 Plus20Skew geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 6479 Plus20Skew 7.6 s
+start 6479 GroupsEven geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 6479 GroupsEven 11.7 s
+start 6479 GroupsVaried geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 6479 GroupsVaried 13.7 s
+start 9371 GroupsWide geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 9371 GroupsWide 16.0 s
+start 9371 GroupsVaried geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 9371 GroupsVaried 15.0 s
+start 9371 GroupsEven geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 9371 GroupsEven 11.4 s
+start 9371 Plus20Skew geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 9371 Plus20Skew 7.4 s
+start 9371 TenSkew geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 9371 TenSkew 17.2 s
+start 9371 TenVaried geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 9371 TenVaried 13.8 s
+start 9371 TenEven geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 9371 TenEven 10.7 s
+start 9371 GroupsSkew geometryAccepted shapeLinkedRows shapeDirectRows shapePairedRows
+done 9371 GroupsSkew 17.9 s

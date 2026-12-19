@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>Tero | 混合负载与十倍吞吐预算</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f1;color:#16312e;font:16px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1180px;margin:auto;padding:40px 32px 64px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #b5c5bb;padding-bottom:13px;color:#42655f;letter-spacing:.05em;font-size:13px}b.logo{font:800 24px/1.2 ui-monospace,monospace;color:#16312e;letter-spacing:.12em}h1{font-size:clamp(1.8rem,4vw,3.15rem);letter-spacing:-.04em;line-height:1.22;margin:35px 0 14px}h2{font-size:1.45rem;margin:0 0 10px;line-height:1.25}h3{margin:12px 0 6px}p{margin:9px 0 15px}.lead{max-width:870px;color:#49625d;font-size:17px}.grid,.controls,.budget{display:grid;gap:18px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));margin:26px 0 32px}.grid div{border-top:3px solid #186c63;padding:13px 0 6px}.grid div:last-child{border-color:#994224}.grid strong{display:block;font-size:clamp(1.8rem,3.4vw,2.55rem);line-height:1.45}.grid span,.hint,small,footer{font-size:14px;color:#50635e}.panel{background:white;border:1px solid #d6dfd5;border-radius:12px;margin:0 0 24px;padding:26px 28px}.controls{grid-template-columns:1.5fr 1.2fr 1fr 1fr;margin:20px 0 14px}label{font-size:13px;color:#49655e;font-weight:600}select{min-width:0;max-width:100%;display:block;width:100%;background:#f5f7f3;border:1px solid #b7c7bd;color:#15322e;padding:10px;border-radius:6px;font:inherit;line-height:1.25;margin-top:5px}select:focus-visible{outline:3px solid #80c6b7}.copy{margin:16px 0;color:#335b53;font-size:15px}#caption{font-size:14px;padding:10px 14px;background:#edf4ed;border-radius:6px}.chartrow,.charthead{display:grid;grid-template-columns:100px minmax(90px,1fr) 80px 144px 76px;gap:8px;align-items:center}.charthead{font-size:13px;color:#50645e;padding:10px 0}.chartrow{border-top:1px solid #edf1ed;padding:10px 0;font-size:14px}.chartrow b{font-size:17px}.axis{height:26px;position:relative;background:linear-gradient(transparent 48%,#d2ddd8 48%,#d2ddd8 53%,transparent 53%)}.axis i,.axis em,.axis span{position:absolute;display:block}.axis i{height:calc(100% + 21px);top:-10px;width:1.5px;background:#294d47}.axis em{height:6px;top:10px;border-radius:4px;background:currentColor;opacity:.54}.axis span{height:14px;width:14px;border:2px solid white;background:currentColor;border-radius:50%;top:6px;transform:translateX(-50%);box-shadow:0 0 0 1px currentColor}.right{text-align:right}.ok{color:#08756c}.warn{color:#a34728}.unclear{color:#53676a}.scroller{overflow-x:auto}table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:14px}th,td{padding:9px 10px;text-align:right;border-bottom:1px solid #e1e7e2}th:first-child,td:first-child{text-align:left;padding-left:0}th{font-size:13px;color:#577068;font-weight:600}details{margin-top:20px}summary{cursor:pointer;font-size:14px;color:#1a615b;font-weight:600}.budget{grid-template-columns:1fr 1fr;margin:16px 0 20px}.budget>div{padding:15px 18px;background:#f5f7f3;border-radius:8px}.smallsel{display:inline-block;width:210px}.track{height:9px;background:#dde7e2;border-radius:3px;margin:8px 0 20px;position:relative}.track i{display:block;height:100%;border-radius:3px;background:#11786f}.track span{position:absolute;top:-5px;bottom:-5px;width:2px;background:#92442e}.line{display:flex;gap:10px;justify-content:space-between;font-size:14px}.line b{white-space:nowrap}.notes{font-size:14px;border-top:1px solid #ced9cf;padding-top:14px}.notes b{color:#123e37}a{color:#086e66}footer{margin-top:26px}.metric{font-family:ui-monospace,monospace}
+@media(max-width:850px){.controls{grid-template-columns:1fr 1fr}.budget{grid-template-columns:1fr}.chartrow,.charthead{grid-template-columns:94px minmax(68px,1fr) 65px 130px}.wins{display:none}}
+@media(max-width:600px){main{padding:18px 12px 38px}.panel{padding:18px 14px}.grid{grid-template-columns:1fr;gap:12px}.grid div{display:grid;grid-template-columns:1fr 1fr;gap:3px}.grid div span{grid-column:1/-1}.grid strong{font-size:23px;text-align:right}.controls{gap:9px}.controls label:nth-child(-n+2){grid-column:span 2}.chartrow,.charthead{grid-template-columns:83px 1fr 63px;font-size:13px;gap:4px}.chartrow .ci{grid-column:2/4;font-size:12px;color:#697873}.charthead .ci{display:none}.chartrow b{font-size:15px}.panel h2{font-size:1.2rem}header{font-size:11px}.line{font-size:13px}.lead{font-size:15px}}
+.compact{grid-template-columns:repeat(2,minmax(0,275px))}.chartrow span:first-child{overflow-wrap:anywhere}
+select{min-width:0;max-width:100%}label{min-width:0}#caption{font-size:15px;color:#335b53}
+@media(max-width:480px){.compact{grid-template-columns:1fr}}
+nav{display:flex;gap:8px 22px;flex-wrap:wrap;padding:4px 0 18px}nav a{font-size:14px;color:#075946;text-decoration-thickness:1px;text-underline-offset:4px}
+h2[id]{scroll-margin-top:16px} .focus div:last-child{border-color:#186c63} .focus{margin:8px 0 16px} .compact>label{min-width:0} .good{color:#065f46} .bad{color:#964017}
+@media(min-width:1020px){.focus{grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}.focus span{display:block}}
+</style></head><body><main>
+<header><b class="logo">TERO</b><span>Go 1.26 / 1.27 · Linux amd64 · 合成负载</span></header>
+<h1>哪些改动能改善完整编解码？</h1>
+<p class="lead">完整编解码尚未达到十倍吞吐。先看一个假设的服务组合，每 1,600 条有 816 条网关、448 条列表、176 条批处理和 160 条额外嵌套消息。数据全部本地合成，比例不代表线上服务。</p>
+<nav aria-label="跳到结果"><a href="#seedEvidence">两版 Go 的复测</a><a href="#sharedEvidence">双协程组合</a><a href="#writerEvidence">编码与缓冲</a><a href="#coldEvidence">重试与分配</a><a href="#arrivalEvidence">顺序偏差</a><a href="#archEvidence">仓库原版基准</a><a href="#schemaEvidence">接收端结构</a><a href="#guardEvidence">长尾与复用</a><a href="#allEvidence">全部实验</a><a href="#goalEvidence">十倍预算</a><a href="recipe.html">自定义配方 ↗</a></nav>
+<h2>Plan10 · 额外嵌套占 10%</h2>
+<p class="copy">PR #8（64e56ed）→ 按行数控制复用（f85b805）。Go 1.26.12，单协程。12 个新种子，各 6 轮。倍率高于 1 表示右侧更快。每项在同一调用方式下比较，全部解码均在返回前得到可修改对象。</p>
+<div class="grid focus">
+__FOCUS__
+</div>
+<p class="notes"><b>读数提示</b>　只有调用方独占目标且能在下一次解码或重置前消费结果，才适合使用复用路径。普通解码可独立保留结果。输入含 nocopy 字段时另须遵守输入缓冲的生命周期。计时不含网络和业务执行。</p>
+<section class="panel">
+<h2 id="seedEvidence">换 12 批输入，收益还能重现吗？</h2>
+<p class="copy">每批 1,600 条，三个版本按六种顺序各跑一轮。先在同一批内取配对倍率中位数，再比较 12 个新种子。每个点代表一批，中央竖线是 1 倍。点在右侧表示右侧版本吞吐更高。横轴对数刻度，同一视图共用比例。</p>
+<div class="controls compact">
+<label>配方<select id="seedShape"></select></label>
+<label>比较版本<select id="seedPair"></select></label>
+</div>
+<p class="hint" id="seedLegend"></p>
+<div class="scroller"><table><thead><tr><th>操作</th><th>Go</th><th>吞吐倍率</th><th>中位数区间</th><th>12 批的分布</th><th>加快批数</th><th>分配 B/条</th><th>P99 延迟比</th></tr></thead>
+<tbody id="seedRows"></tbody></table></div>
+<p class="notes">按包长为 ea0bc37，按行数为 f85b805。后者仅对符合条件的单字段根对象生效，读到容器头后限制旧行回收。独立种子假设下，排序后第 3 至第 10 个值覆盖总体中位数的概率约 96.14%。两个 Go 版本用同样输入，分别统计。P99 来自单独的逐条计时，左侧耗时除以右侧耗时。下方全部实验表使用逐轮口径，可能与本表略有差异。</p>
+</section>
+<section class="panel">
+<h2 id="sharedEvidence">两条并发请求流，共享容量提示后还能快多少？</h2>
+<p class="copy">两个协程分别处理 1,600 条不同消息，独占解码器、结果和输出缓冲。同一种类型的编码容量记录由两个协程共享。附加嵌套消息包含序号、标签、默认值和 Base，按服务及类型随机重排。两边都用 AppendObject 写入。</p>
+<div class="controls compact">
+<label>服务占比<select id="sharedProfile"></select></label>
+<label>比较版本<select id="sharedPair"></select></label>
+<label>输出缓冲<select id="sharedMode"></select></label>
+</div>
+<div class="scroller"><table><thead><tr><th>操作</th><th>Go</th><th>吞吐倍率和区间</th><th>加快批数</th><th>分配 B/条</th><th>分配次数/条</th><th>CPU 用时比</th></tr></thead><tbody id="sharedRows"></tbody></table></div>
+<p class="notes">单独编码补丁为 539c985。组合含五项存储修复、按包长回收和 539c985。每种配置使用相同的 12 对输入，每对测六种顺序。每个倍率都比较同等并发下的两个版本，CPU 用时比为左侧除以右侧。足量缓冲可检查零容量提示未启用时的性能。未包括网络和业务逻辑。</p>
+</section>
+<section class="panel">
+<h2 id="writerEvidence">输出缓冲改变了编码收益吗？</h2>
+<p class="copy">在 PR #8 上直接比较三种做法。先量长再写入、原有 AppendObject、加容量预测的 AppendObject。表中每行直接配对。第一个比值看调用方式，第二个看编码器改动，第三个把两者一起测。读改写使用相同的 PR #8 复用解码器。</p>
+<div class="controls compact"><label>消息组合<select id="writeShape"></select></label><label>操作<select id="writeOp"></select></label></div>
+<div class="scroller"><table><thead><tr><th>起始缓冲</th><th>原追加 ÷ 先量长</th><th>加预测 ÷ 原追加</th><th>加预测 ÷ 先量长</th><th>加预测胜原追加</th></tr></thead><tbody id="writeRows"></tbody></table></div>
+<p id="writeText" class="hint"></p>
+<div class="scroller"><table><thead><tr><th>起始缓冲</th><th>先量长 B/条</th><th>原追加 B/条</th><th>加预测 B/条</th><th>先量长 ns/条</th><th>原追加 ns/条</th><th>加预测 ns/条</th></tr></thead><tbody id="writeCost"></tbody></table></div>
+<p class="notes">Go 1.26.12，每组 12 批独立输入，各 6 轮。第二行每条从空缓冲开始，第三行轮换 8 个 1 KiB 缓冲，临时扩容只供当前消息使用。两者都保留最近 8 条输出。按容器大小分组预估是临时原型。下方另有 <a href="#retryEvidence">重试计数</a>。这些计数来自单独的实验。</p>
+</section>
+<section class="panel">
+<h2 id="coldEvidence">只在没有可用缓冲时预测长度，能少写几遍？</h2>
+<p class="copy">用同一批输入比较三种 AppendObject。PR #8 按类型记住上次的大小。分组原型按容器长度分档，跳过最多 12 层单元素列表。539c985 只在输出切片容量为零时使用分档提示。三者都会在空间不足时重新量长并完整写入。</p>
+<div class="controls compact"><label>消息组合<select id="coldShape"></select></label><label>操作<select id="coldOp"></select></label></div>
+<div class="scroller"><table><thead><tr><th>缓冲</th><th>分组原型 ÷ PR #8</th><th>539c985 ÷ PR #8</th><th>539c985 ÷ 分组原型</th><th>539c985 快于 PR #8</th><th>PR #8 → 539c985<br>分配 B/条</th></tr></thead><tbody id="coldRows"></tbody></table></div>
+<p class="hint">Go 1.26.12，12 个新种子，每个种子跑完六种先后顺序。倍率下方为种子中位数的区间。读改写包括复用解码、修改、写回。后两行用于检查已有缓冲的表现。</p>
+<h3>从零容量开始时的写入记录</h3>
+<div class="controls compact"><label>容量提示的历史<select id="hintHistory"></select></label></div>
+<div class="scroller"><table><thead><tr><th>版本</th><th>重试 / 消息</th><th>重试率</th><th>首次写失败<br>丢弃 B/条</th><th>成功后多留<br>B/条</th><th>申请的总容量<br>B/条</th></tr></thead><tbody id="attemptRows"></tbody></table></div>
+<p class="hint">单独插桩。每批先预热一遍，再计数一遍。容量按所有消息平摊，只计输出切片，未计入分配器对齐和其他分配。上表的分配量包含计时区间内的所有 Go 堆分配。</p>
+<p class="hint">独立进程每次更换配方或种子就重启，与计时进程划分一致。常驻进程按 Plan10、Fleet、Feed、GroupsWide、TenWide、OneI32Wide、Small、TenEven、Long 顺序运行，会留下各类型的容量提示。</p>
+</section>
+<section class="panel">
+<h2 id="arrivalEvidence">上一条消息是大还是小，会改写结论吗？</h2>
+<p class="copy">按相同种子生成后，只在每一服务每一额外嵌套类型原有的位置之间交换整条消息。逆序把从小到大和从大到小对调，随机排列打散相邻关系。核对了所有消息的内容、位置约束和工作总量。</p>
+<div class="controls compact"><label>消息组合<select id="arrivalShape"></select></label></div>
+<div class="scroller"><table><thead><tr><th>排列方式</th><th>嵌套变长 / 变短</th><th>编码重试率<br>PR #8 → 539c985</th><th>539c985<br>追加编码</th><th>539c985<br>复用读改写</th><th>组合<br>复用解码</th><th>组合<br>复用读改写</th></tr></thead><tbody id="arrivalRows"></tbody></table></div>
+<p class="hint">变长与变短按同服务同类嵌套消息输出字节数计，含批尾到批首。重试率按全部消息计。每条从空缓冲开始，所有倍率分母均为 PR #8。组合 = 五项修复、按包长回收和 539c985。仅 539c985 保留了 PR #8 解码器。每个配方 12 批，6 种先后顺序。</p>
+</section>
+<section class="panel">
+<h2 id="archEvidence">仓库原版 BenchmarkArchetypes</h2>
+<p class="copy">使用 PR #8 的 15 个固定样本逐个运行。追加每次复用足量缓冲，专门用来检查已有缓冲的性能。表头的倍率用左侧耗时除以右侧耗时，大于 1 表示右侧更快。每轮分别启动六个进程，轮换执行顺序。</p>
+<div class="controls compact"><label>版本比较<select id="archPair"></select></label><label>操作<select id="archOp"></select></label><label>Go 版本<select id="archGo"></select></label></div>
+<div class="scroller"><table><thead><tr><th>原版样本</th><th>吞吐倍率</th><th>第 3–10 位</th><th>右侧更快</th><th>ns/条</th><th>B/条</th><th>分配次数/条</th></tr></thead><tbody id="archRows"></tbody></table></div>
+<p class="hint">等条数估算在每轮取 15 个样本耗时的算术平均再求比，未测混排切换。12 轮重复同一组样本，排序后的第 3 到第 10 位只描述波动。每条分配量沿用 Go 基准的整数精度，零可能表示每次平均不足 1。</p>
+</section>
+<section class="panel">
+<h2 id="schemaEvidence">同一批字节换个接收端，还能快多少？</h2>
+<p class="copy">给每条额外嵌套输入加入 125 B 元数据。四种 Go 目标对象接收字节完全相同，认识的字段不同。按行数版 f85b805 只在单字段类型中有机会按行数限制回收，第四个实现尝试把这一条件放宽到有普通标量的结构。</p>
+<div class="controls compact"><label>消息组合<select id="viewShape"></select></label><label>操作<select id="viewOp"></select></label></div>
+<div class="scroller"><table><thead><tr><th>目标对象</th><th>包长版 ÷ PR #8</th><th>行数版 ÷ PR #8</th><th>允许标量 ÷ PR #8</th><th>允许标量 ÷ 行数版</th></tr></thead><tbody id="viewRows"></tbody></table></div>
+<p id="viewText" class="hint"></p>
+<p class="notes">Go 1.26.12，四个种子各六轮，使用逐轮配对区间。复用读改写的额外已知输出依次为 0、28、28、125 B。每行只比较使用相同结构的实现。带 InitDefault 的接收端会执行默认初始化。</p>
+</section>
+<section class="panel">
+<h2 id="guardEvidence">消息大小和顺序变化时，还值得回收旧行吗？</h2>
+<p class="hint">这一节固定比较 PR #8 与按包长控制回收的 ea0bc37。使用另 4 个新种子，每批六轮。</p>
+<div class="grid">
+__CARDS__
+</div>
+<p class="notes"><b>请按目标对象的生命周期选数据。</b> 第一项使用固定外层行数，第二、三项改变每条消息的大小。<a href="#guardEvidence">比较相同消息的两种顺序</a>，或看<a href="#shapeEvidence">原方案的等字节测试</a>。原候选 b74890f 与 68a9f0e 的库代码一致。</p>
+<p class="copy">三个版本运行相同消息。原方案会访问旧行，检查哪些存储可以再用。新方案发现同一目标的输入长度缩小到不足一半时跳过这一步。表中前两列相对 PR #8，第三列直接比较两个候选。</p>
+<div class="controls compact">
+<label>消息组合<select id="guardShape"></select></label>
+<label>操作<select id="guardOp"></select></label>
+</div>
+<div class="scroller"><table><thead><tr><th>配方</th><th>Go</th><th>原行复用</th><th>新方案</th><th>新方案 ÷ 原方案</th><th>新方案相对 PR #8 的区间</th><th>两种顺序和各种子的方向</th></tr></thead><tbody id="guardRows"></tbody></table></div>
+<p id="guardText" class="hint"></p>
+<p class="notes">方向一致要求四个种子的中位数、两种版本先后顺序、总耗时比、CPU 中位数和配对区间均在 1 的同侧。其余标为“未定”。仅用于检查稳定性。每轮重复相同输入，不能视为 24 个独立服务。两次解码都在返回前完成所有字段的读取与校验。</p>
+</section>
+<section class="panel">
+<h2>包长变了，解码需要的行数也会变吗？</h2>
+<p class="copy">固定 32 行。先给每类嵌套消息隔条加入一个会被跳过的 16 KiB 字段，再把另一个仅 7 字节的未知字段从末尾挪到开头。最后两种输入的每条消息等长，解出的对象也完全相同。</p>
+<div class="controls compact">
+<label>消息组合<select id="fieldShape"></select></label>
+<label>操作<select id="fieldOp"></select></label>
+</div>
+<div class="scroller"><table><thead><tr><th>输入</th><th>比较对象</th><th>相对 ea0bc37</th><th>配对区间</th><th>每条分配次数</th><th>每条分配字节</th></tr></thead>
+<tbody id="fieldRows"></tbody></table></div>
+<p id="fieldText" class="hint"></p>
+<p class="notes">表内按请求数计吞吐。分配列左边为 ea0bc37，右边为比较对象。每种输入使用 4 个种子，每个种子 6 轮。上两种和下两种输入使用不同的种子，均使用 Go 1.26。三个试验策略都在返回前完成解码。</p>
+</section>
+<section class="panel">
+<h2 id="allEvidence">选择对照，看收益是否稳定</h2>
+<div class="controls">
+<label>实验<select id="study"></select></label>
+<label>基线 → 候选<select id="pair"></select></label>
+<label>操作<select id="op"></select></label>
+<label>指标<select id="metric"></select></label>
+</div>
+<p id="caption"></p>
+<div class="charthead"><span>配方</span><span>← 变慢　|　加快 →</span><span class="right">倍率</span><span class="right ci">配对区间</span><span class="right wins">更快轮次</span></div>
+<div id="plot" aria-live="polite"></div>
+<p class="hint" id="method"></p>
+<details open><summary>每条耗时与分配</summary><div class="scroller"><table><thead><tr><th>配方</th><th>墙钟 ns</th><th>每秒万条</th><th>字节</th><th>分配次数</th><th>P99 μs</th></tr></thead><tbody id="numbers"></tbody></table></div></details>
+<details id="checks"><summary>检查不同种子、测试顺序和自动 GC 的影响</summary>
+<p class="hint">该表始终使用墙钟吞吐。每个种子先取多轮配对中位数。交换先后两列分别只选先测基线、先测候选的轮次。无 GC 一列是计时内没有发生自动 GC 的窗口数。总耗时比把每个版本的所有完整窗口加总后相除，长尾会影响该数值。</p>
+<div class="scroller"><table><thead><tr><th>配方</th><th>更快种子</th><th>种子倍率范围</th><th>先测基线</th><th>先测候选</th><th>无 GC 窗口<br>基线 → 候选</th><th>总耗时比</th></tr></thead><tbody id="strength"></tbody></table></div></details>
+</section>
+<section class="panel">
+<h2>计时窗口变长后，收益能保持吗？</h2>
+<p class="copy">锁定相同输入，长窗口重复 48 倍工作。每个版本在独立进程中运行，交错执行。每个种子轮换长短窗口与版本顺序，共 24 组。两列 GC 次数分别为基线和候选在窗口内触发自动回收的中位数。</p>
+<label class="smallsel">Go 版本<select id="spanGo"></select></label>
+<label class="smallsel">操作<select id="spanOp"></select></label>
+<div class="scroller"><table><thead><tr><th>配方</th><th>短窗口</th><th>长窗口</th><th>长窗口区间</th><th>各种子中位数范围</th><th>长短倍率之比</th><th>比值区间</th><th>短窗口 GC</th><th>长窗口 GC</th></tr></thead><tbody id="spanRows"></tbody></table></div>
+<p class="notes">逐轮计算长短窗口的倍率之比再取中位数。小于 1 表示长窗口测到的相对收益较低。窗口长度还会影响处理器温度和频率，无法把全部差异都归因于 GC。该对照有独立种子，和上方主结果分开统计。</p>
+</section>
+<section class="panel">
+<h2>哪些请求能用复用解码器？</h2>
+<p class="copy">同一组消息、同一顺序，改变每条消息走的公开接口。只给生命周期允许的请求使用复用解码，其他请求仍独立分配。修改和写回在下一次复用前完成。表内每一行都实际运行了两个版本。</p>
+<div class="controls compact">
+<label>模拟配方<select id="family"></select></label>
+<label>测量范围<select id="cycle"></select></label>
+</div>
+<div class="scroller"><table><thead><tr><th>复用策略</th><th>请求占比</th><th>字节占比（短 / 长）</th><th>短窗口倍率</th><th>配对区间</th><th>长窗口倍率</th><th>长窗口区间</th></tr></thead><tbody id="ownership"></tbody></table></div>
+<p class="notes">PR #8 → b74890f，Go 1.26.12。短窗口为 4 个种子各 6 轮，长窗口为 6 个新种子各 4 轮。横线表示未复测。随机比例共用一次打乱的顺序。限定类型的策略按消息内容选择。分组和十层列表只占 Plus5 的 2%、Plus20 的 8%。倍率均以相同策略下的 PR #8 为基线。</p>
+</section>
+<section class="panel">
+<h2>复用了解码器，目标对象也复用了吗？</h2>
+<p class="copy">原设定为每种 Go 类型保留一个解码器和一个目标。对照 A 仍按类型保留解码器，每次创建一个新目标。对照 B 保留各类型的目标，一个工作协程依次用同一个解码器处理所有类型。每个版本在三种设定下使用同一可执行文件。</p>
+<div class="controls compact"><label>对照<select id="targetMode"></select></label><label>操作<select id="targetOp"></select></label></div>
+<div class="scroller"><table><thead><tr><th>配方</th><th>原设定倍率</th><th>对照倍率</th><th>对照区间</th><th>候选切换设定后</th><th>候选分配次数变化</th><th>对照零 GC 窗口</th></tr></thead><tbody id="targetRows"></tbody></table></div>
+<p class="notes">前两项倍率均比较相同设定下的 PR #8 与候选。切换列固定候选代码，计算对照吞吐除以原设定吞吐。分配列为每条消息的分配次数。零 GC 窗口按基线、候选顺序列出，各共 24 个窗口。新目标内的字符串和字节仍受解码器生命周期约束。</p>
+</section>
+<section class="panel">
+<h2 id="shapeEvidence">总字节数相同，换成少量大消息会怎样？</h2>
+<p class="copy">在相同服务和消息类型中重新分配外层行数、每行长度和表项数量。每批 1,600 条。每种子、每种配方的四档消息数和总字节数逐项核对。表中展示消息大小和吞吐倍率的中位数。</p>
+<div class="controls compact"><label>等字节配方<select id="shape"></select></label><label>操作<select id="shapeOp"></select></label></div>
+<div class="scroller"><table><thead><tr><th>分布</th><th>平均 B</th><th>P50 B</th><th>P99 B</th><th>吞吐倍率</th><th>配对区间</th><th>分配次数</th></tr></thead><tbody id="shapeRows"></tbody></table></div>
+<p class="notes">PR #8 → b74890f。均匀档每条 32 行。变长档最多 106 行，宽行档最多 320 行。偏斜档还会让少量内层表达到 65 项。短结构体列表没有内层表，后两档输入等价。原始固定样本单独列在主结果中。编辑后写回的字节数可随分布变化。</p>
+</section>
+<section class="panel">
+<h2 id="retryEvidence">单次追加要重写几条消息？</h2>
+<p class="copy">对照当前 AppendObject 与三种预估实验。每条从空切片或 1 KiB 缓冲开始。四个种子各预热四批，再单独记录 1,000 次调用。计数与吞吐实验分开运行。</p>
+<div class="controls compact"><label>配方<select id="adviceKind"></select></label><label>起始空间<select id="space"></select></label></div>
+<div class="scroller"><table><thead><tr><th>预估方式</th><th>超出起始空间</th><th>预先量长</th><th>写入后重试</th><th>报文 B</th><th>新缓冲容量 B</th><th>其中闲置 B</th></tr></thead><tbody id="adviceRows"></tbody></table></div>
+<p class="notes">最后两列只计返回的新缓冲，每条分摊。首轮废弃的临时空间计入吞吐实验的 B/条。宽度估计、提前量长与组合方案均独立于本地候选。</p>
+</section>
+<section class="panel">
+<h2>大对象还会留下来吗？</h2>
+<p class="copy">只保留很短的切片，也可能留住大数组。用一条小消息替换大对象后，继续解码等长小消息。表中的 KiB 是每个目标相对起点额外存活的堆内存，取 5 次运行的中位数。每次包含 32 个目标。</p>
+<div class="scroller"><table><thead><tr><th>原始数据</th><th>旧版第 1 次</th><th>旧版第 1,024 次</th><th>候选第 1 次</th><th>候选第 68 次</th><th>候选第 1,024 次</th></tr></thead><tbody id="held"></tbody></table></div>
+<p class="notes" id="cadence"></p>
+<h2>大消息周期到达时，缩小缓冲有什么代价？</h2>
+<p class="copy">另一类内存来自解码器自己的字节缓冲。先解码 128 KiB 的 binary 字段，再处理 8,192 条消息。按所选周期插入同样的大字段。下表取 8 次运行的中位数。</p>
+<label class="smallsel">普通字段大小和大消息间隔<select id="spikeKind"></select></label>
+<div class="scroller"><table><thead><tr><th>策略</th><th>再次扩容次数</th><th>收缩次数</th><th>末尾容量 KiB</th><th>分配 B/条</th><th>耗时 ns/条</th></tr></thead><tbody id="spikeRows"></tbody></table></div>
+<p class="notes">固定策略等 64 或 256 条小消息后收缩。自适应策略遇到反复扩容会延长等待。三种实验都未纳入候选。末尾容量受最后一条消息影响，不能代表整个过程的平均留存。专项耗时含结果检查，仅作诊断。</p>
+<h2>分批替换会让单次调用慢多少？</h2>
+<p class="copy">Go 不公开表容量或底层数组的完整大小。候选跳过超过 64 项的内层表，按每个目标的访问次数分批换掉行存储。下表用固定位置比对 PR #8 和候选。</p>
+<label class="smallsel">专项输入<select id="renewalKind"></select></label>
+<div class="scroller"><table><thead><tr><th>版本</th><th>前一次 P50</th><th>第 64 次 P50</th><th>第 64 次 P95</th><th>第 64 次 P99</th><th>下一次 P50</th></tr></thead><tbody id="phase"></tbody></table></div>
+<p class="notes">单位为微秒。每种输入取 5 个种子的分位数中位数，每个种子观察 512 次第 64 次调用。候选每 8 次换一批，分 8 批。固定取第 64 次便于对齐，其他批次也可能发生替换。宽表是含 192 个外层键的合成压力样本。</p>
+</section>
+<section class="panel">
+<h2>只优化一类请求，整体能快多少？</h2>
+<p class="copy">用 PR #8 的逐条采样估算。假设所选消息的整次操作提速，其他消息耗时保持不变。把局部提升折算成整体吞吐，有助于判断优化范围。</p>
+<div class="controls">
+<label>混合负载<select id="mixImpact"></select></label>
+<label>消息类型<select id="subset"></select></label>
+<label>操作<select id="opImpact"></select></label>
+<label>该类消息提速<select id="factor"></select></label>
+</div>
+<div class="budget">
+<div id="share"></div>
+<div id="estimate" aria-live="polite"></div>
+</div>
+<div class="notes"><b>口径</b>　时间占比 f 按四个种子分别汇总后取中位数，提速 s 倍时整体倍率为 1 ÷ (1 − f + f ÷ s)。包含计时开销，忽略类型间缓存和 GC 的联动。结果是条件估算，无法预测线上流量。容器组合包括两种结构体列表、两种基础类型和字符串列表、Map 矩阵、嵌套集合以及全部额外压力类型。</div>
+</section>
+<section class="panel">
+<h2 id="goalEvidence">十倍目标还剩多少时间？</h2>
+<p class="copy">将同轮 PR #8 的编码和解码耗时各除以十，得到每条消息的目标预算。红线表示预算上限。每根柱子都是单独测量，不能求和。</p>
+<label class="smallsel">配方<select id="mix"></select></label>
+<div id="budget" class="budget"></div>
+<div class="notes"><b>如何解读</b>　复制使用已经准备好的完整报文。查表直接给出两个准确的键，只取两遍长度。建表只创建具有两个条目的字符串 Map，所有键和值已知。直接读取使用隔离实验中的 Go 工具链。这些对照都省略了部分工作，耗时取决于实现和硬件，不能充当理论下界。</div>
+</section>
+<section class="panel"><h2>怎样把结果用于评审</h2>
+<p><b>先评审四项存储修复。</b> 它们处理可选大字符串的生命周期，复用时对象和切片相互覆盖，以及无标签字段意外清空外部对象的问题。短字符串与嵌套小表复用可以分开评审。</p>
+<p><b>按自己的调用方式读表。</b> 复用解码可能重用目标内的容器，返回的字符串和二进制内容仅保证有效到同一解码器下一次解码或重置。读改写和复用读改写采用各自的解码器，修改真实对象后再次量长并写出。服务端先解小请求，再写混合响应。客户端方向相反。网络、排队和业务处理都没有计入。</p>
+<p><b>配方是可检验的假设。</b> Fleet 每 1,000 条按 600、300、100 同时模拟小请求、列表和批处理。Plus5 与 Plus20 分别替换 5% 和 20% 为 i32 短列表、分组 Map、十层列表，三者比例为 6∶2∶2。Long 和 SpreadLong 总字节数一致，后者打散了属性表大小。LongChurn 每行换键。</p>
+<p>用 <a href="recipe.html">离线配比页</a> 试算自己的消息条数，并生成本地测试命令。<a href="example/result.html">查看 10% 嵌套示例</a>。</p>
+</section>
+<footer>本文件自带数据，无需联网。详细口径与补丁见实验包内 README.md。用 audit.py 可从原始配对记录重算所有表格。</footer>
+</main><script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const byId=id=>document.getElementById(id);
+const data=JSON.parse(byId("data").textContent);
+const studies=data.studies;
+const names={adaptive:"连续八次未用满后下调容量",combined:"修复、按包长回收和零容量追加",emptyOnly:"只在零容量时预测长度",deep8:"按首个分叉处的行数提示容量",rootHint:"读取行数提示，失败用包长",sharedRows:"按行调用现有写入函数",directRowsWrite:"行内直接调用叶子程序",safeClean:"四项修复加列表清理",guardClean:"按包长版加列表清理",countClean:"按行数版加列表清理",flatSize:"循环外选择量长",flatCalls:"量长并直接进叶子程序",flatLoop:"量长并在 Go 中整行写出",scalarRows:"行数版 · 允许标量字段（实验）",sized8:"PR #8 先量长",bands8:"PR #8 加容量提示",exactChildren:"限前 N 行",zeroChildren:"仅清空被拒绝的元素",enoughChildren:"表和切片足够后停止",oneList:"按包长版 · 单目标",oneList8:"PR #8 · 单目标",bytesList:"按包长版 · 包长分组",prefixList:"按包长版 · 首字段分组",countList:"按包长版 · 按行分组",countList8:"PR #8 · 按行分组",linearSpan:"展开并复制整行",linearPack:"展开并只复制载荷",staticRange:"生成 Go 循环",staticPairs:"生成循环和双键预测",staticSize:"只生成量长代码",scaledRows:"按本次字节限制",countRows:"按已校验行数限制",itemReuse:"复用时逐行解析",itemPack:"读完一行再复制字符串",itemSpan:"整行复制后切分",peekRows:"预读首字段",oneTarget:"每类型一个目标",twoLists:"只给列表两个目标",twoEach:"每类型最多两个",sixEach:"每类型最多六个",missOnly:"只直接填充新行",shrinkOnly:"只跳过旧行",revised:"ea0bc37 按长度调整复用",single8:"PR #8 单目标",singleFull:"候选单目标",bands8:"PR #8 按大小选目标",bandsFull:"候选按大小选目标",admit:"按输入大小跳过",proportional:"限量回收",ratio:"按上次输入判断",fit:"按上次输入判断与匹配行长",test8:"PR #8 与基准",safe8:"四项修复与基准",full8:"完整候选",copy8:"PR #8 第二进程",copyAccepted:"候选第二进程",loopFold:"分组循环",loopPacked:"分组循环与短键",loopRows:"列表循环与短键",longAccepted:"候选",longLoopFold:"分组循环",longLoopPacked:"分组循环与短键",longLoopRows:"列表循环与短键",volumeAccepted:"候选",volumeLoopFold:"分组循环",volumeLoopPacked:"分组循环与短键",volumeLoopRows:"列表循环与短键",arenaAdaptive:"自适应缩小",arena64:"64 次后缩小",arena256:"256 次后缩小",legacy6:"PR #6",sizeNil:"量长 · 新分配",appendNil:"追加 · 从 nil 开始",size1K:"量长 · 1 KiB 轮换",append1K:"追加 · 1 KiB 轮换",splitNil:"分宽度 · 从 nil 开始",split1K:"分宽度 · 1 KiB",check1K:"预判不足 · 1 KiB",both1K:"分宽度并预判 · 1 KiB",linkedRows:"行和表一起回收",pairedRows:"一起回收并展开循环",directRows:"只展开循环",shapeLinkedRows:"行和表一起回收",shapeDirectRows:"只展开循环",shapePairedRows:"一起回收并展开循环",geometry8:"PR #8",geometryAccepted:"b74890f",accepted:"b74890f",acceptedg127:"b74890f",policyAccepted:"b74890f",appendAccepted:"b74890f 单次追加",rootGuard:"按目标分批替换",rowPulse:"按目标集中替换切片",epochGuard:"按全局代次分组",joinedRead:"合并循环与只读工具链",joinedAppend:"只读工具链与单次追加",byteWords:"分档复制短字符串",cachedWords:"复用编码过的短键",groupPrefix:"短键与分组循环",delivery:"c807b20",deliveryg127:"c807b20",policy8:"PR #8",policyFinal:"c807b20",append8:"PR #8 单次追加",appendDelivery:"c807b20 单次追加",eager:"436b9ec",eagerg127:"436b9ec",headerRow:"复用列表头校验",freshRow:"拆分普通解码",freshLeaf:"另展开子项调用",freshRowg127:"拆分普通解码",freshLeafg127:"另展开子项调用",wave4:"分 16 批替换",wave8:"分 8 批替换",wave16:"分 4 批替换",staggerRows:"每次分散替换",rotateRows:"集中替换",capRows:"限制旧表条目",cycleRows:"到期替换旧表",trackRows:"额外跟踪表地址",littleRows:"缩小条目阈值",periodRows:"周期替换",release8:"PR #8",reviewed:"候选 906a001",release8g127:"PR #8",reviewedg127:"候选 906a001",curve8:"PR #8",curveReview:"候选 906a001",curvePrefix:"限额内部分回收",wideGo:"Go 短结构体循环",leafStorage:"单字段 Map 回收",leafWide:"循环加单字段 Map 回收",editnative:"前序 ab77d87",editmaps:"仅回收小表和深层列表",editfull:"完整回收",edittall:"完整回收与 16 帧",pr6g127:"PR #6",foldgog127:"标准 Go 合并循环",foldprobeg127:"只读实验合并循环",mapsback:"回收小表和深层列表",slicesback:"再回收指针切片",allback:"再回收子结构体",foldgo:"标准 Go 合并循环",foldprobe:"只读实验合并循环",columns:"单独量属性表",rowsize:"按行量长",rowfast:"按行量长并展开",wipe64:"64 字节并清尾",wipe32:"32 字节并清尾",altbase:"标准候选",alt64:"64 字节并清尾",alt32:"32 字节并清尾",baseg127:"PR #8",nativeg127:"标准候选",probeg127:"只读实验",names:"记住键名",keynorm:"标准候选",keyhint:"记住键名",base:"PR #8",native:"标准候选",clean:"仅三项修复",pr6:"PR #6",finalprobe:"只读实验",maponly:"仅小表",tagonly:"仅三项列表",varbase:"PR #8",varnative:"标准候选",rowbind:"合并分配",rowsmall:"限制短值",rowsingle:"单独分配",seq:"逐项复制",wide:"只处理长列表",span:"保留长度字",f64:"64 字节复制",fbound:"分档复制",fexact:"精确复制",leafguard:"分离大值"};
+const ops={Encode:"量长并写入",Decode:"普通解码",Reuse:"复用解码",EditWrite:"读改写",ReuseEdit:"复用读改写",Server:"服务端",Client:"客户端"};
+const metricNames={wall_gain:"墙钟吞吐",gain:"CPU 时间比",gc_gain:"含批后 GC 的 CPU 比",p99_gain:"P99 延迟比"};
+const select=(id,a)=>{let el=byId(id);el.innerHTML=a.map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join('');el.value=a[0][0]};
+const value=id=>byId(id).value;
+const study=()=>studies[value("study")];
+const num=(x,d=2)=>x==null?"—":x.toFixed(d);
+const unique=items=>Array.from(new Set(items));
+function selectStudy(){
+ const sets=unique(study().results.map(r=>r.base+"/"+r.candidate));
+ select("pair",sets.map(k=>[k,k.split("/").map(x=>names[x]||x).join(" → ")]));
+ const def={"controls/decay-empty":"emptyOnly/adaptive","controls/decay-hot":"emptyOnly/adaptive","controls/arrival":"append8/combined","controls/cold-empty":"append8/emptyOnly","controls/cold-fixed":"append8/emptyOnly","controls/cold-hot":"append8/emptyOnly","controls/deep-empty":"bands8/deep8","controls/deep-fixed":"bands8/deep8","controls/deep-hot":"bands8/deep8","controls/roothint":"release8/rootHint","controls/payload":"release8/sharedRows","controls/listorder":"oneList/countList","controls/cleanup":"safe8/safeClean","controls/flat":"release8/flatLoop","controls/schema":"release8/countRows","controls/capacity-empty":"append8/bands8","controls/capacity-fixed":"append8/bands8","controls/capacity-hot":"append8/bands8","controls/itemcap":"revised/enoughChildren","controls/route":"oneList/countList","controls/routejoin":"oneList8/countList8","replication/go126":"release8/countRows","replication/go127":"release8/countRows","controls/linear":"revised/linearSpan","controls/static":"revised/staticPairs","controls/staticappend":"revised/staticPairs","controls/challenge":"release8/countRows","controls/demand":"revised/countRows","controls/items":"revised/itemPack","controls/signal":"revised/peekRows","controls/listbands":"oneTarget/twoLists","controls/guardparts":"accepted/revised","confirm/go126":"release8/revised","confirm/go127":"release8/revised","confirm/ordinary":"release8/revised","controls/slots":"singleFull/bandsFull","controls/screen":"geometry8/admit","controls/decision":"geometry8/ratio","controls/stages":"safe8/full8","controls/replicas":"accepted/copyAccepted",stock:"accepted/loopPacked","stock-key":"longAccepted/longLoopPacked","stock-shape":"volumeAccepted/volumeLoopPacked",arena:"accepted/arenaAdaptive",buffers:"sizeNil/appendNil",samecalls:"legacy6/accepted",attached:"accepted/pairedRows","attached-shape":"geometryAccepted/shapePairedRows","nil-hints":"appendNil/splitNil","cap-hints":"append1K/both1K",clean127:"release8g127/acceptedg127",geometry:"geometry8/geometryAccepted",exchange:"accepted/appendAccepted",accept:"release8/accepted",accept127:"release8g127/acceptedg127",concurrent:"release8/accepted",mixed:"policy8/policyAccepted",write:"accepted/appendAccepted",rootage:"delivery/rootGuard",guarded:"delivery/pulseGuard",sustained:"release8/accepted",stress:"release8/accepted",larger:"release8/accepted",steady:"policy8/policyAccepted",joined:"accepted/joinedAppend",words:"delivery/groupPrefix",delivery:"release8/delivery",delivery127:"release8g127/deliveryg127",dualDelivery:"release8/delivery",append:"delivery/appendDelivery",policy:"policy8/policyFinal",fresh:"eager/freshRow",fresh127:"eagerg127/freshRowg127",waves:"rotateRows/wave8",rotation:"eager/rotateRows",final:"release8/reviewed",final127:"release8g127/reviewedg127",parallel:"release8/reviewed",curve:"curveReview/curvePrefix",typed:"reviewed/leafStorage",edit:"editnative/editmaps",dualedit:"editnative/editfull",recycling:"native/mapsback",group127:"pr6g127/foldprobeg127",grouped:"pr6/foldprobe",groupmix:"native/foldgo",sizing:"native/rowsize",prefix:"native/wipe64",distribution:"altbase/alt64",main:"base/native",encoding:"native/finalprobe",release:"nativeg127/probeg127",rpc:"native/finalprobe",dual:"native/finalprobe",history:"pr6/native",isolate:"clean/native",stream:"native/span"};
+ if(sets.includes(def[value("study")]))byId("pair").value=def[value("study")];
+ const namesOp=/^controls\/(cold-|decay-|deep-|capacity-|staticappend|arrival)/.test(value("study"))?{...ops,Encode:"编码"}:["policy","steady","mixed"].includes(value("study"))?{Reuse:"混合解码",ReuseEdit:"混合读改写"}:["append","joined","write","buffers","nil-hints","cap-hints"].includes(value("study"))?{Encode:"编码",EditWrite:"读改写",ReuseEdit:"复用读改写"}:ops;
+ select("op",unique(study().results.map(r=>r.op)).map(k=>[k,namesOp[k]]));
+ if(["controls/stages","controls/replicas"].includes(value("study")))byId("op").value="Reuse";
+ if(["main","fresh","fresh127","repeat127"].includes(value("study")))byId("op").value="Decode";
+ if(["accept","accept127","clean127","geometry","attached","attached-shape","concurrent","delivery","delivery127","dualDelivery","sustained","stress","larger","final","parallel","final127","curve","typed"].includes(value("study")))byId("op").value="Reuse";
+ if(["edit","dualedit"].includes(value("study")))byId("op").value="ReuseEdit";
+ select("metric",Object.entries(metricNames).filter(([k])=>study().results.every(r=>r[k]!=null)));
+ render()
+}
+function render(){
+ const current=study(),kind=value("metric"),op=value("op");
+ const [a,b]=value("pair").split("/");
+ const rows=current.results.filter(r=>r.base===a&&r.candidate===b&&r.op===op);
+ const check=data.stability[[value("study"),a,b,op].join("/")]||[];
+ byId("checks").hidden=check.length===0;
+ byId("strength").innerHTML=check.map(r=>'<tr><td>'+r.profile+'</td><td>'+r.seed_wins+' / '+r.seeds+'</td><td>'+num(r.seed_min)+'–'+num(r.seed_max)+'</td><td>'+num(r.base_first)+'×</td><td>'+num(r.candidate_first)+'×</td><td>'+r.base_no_gc+' → '+r.candidate_no_gc+' / '+r.windows+'</td><td>'+num(r.total_gain)+'×</td></tr>').join('');
+ const col=kind==="wall_gain"?["wall_low","wall_high","wall_wins"]:kind==="gain"?["low","high","wins"]:null;
+ const lo=Math.min(.95,...rows.map(r=>col?r[col[0]]:r[kind])),hi=Math.max(1.05,...rows.map(r=>col?r[col[1]]:r[kind]));
+ const x=t=>num(4+92*(t-lo)/(hi-lo))+"%";
+ byId("caption").textContent=(["confirm/go127","replication/go127","release","accept127","clean127","group127","final127","delivery127","fresh127","repeat127"].includes(value("study"))?"Go 1.27.5":"Go 1.26.12")+" · "+current.workers+" 个工作协程 · "+current.counts+" 个种子 × "+current.rounds+" 轮。"+(["toolchain","group"].includes(value("study"))||a.includes("probe")||b.includes("probe")||a.startsWith("joined")||b.startsWith("joined")?"选择包含 Go 工具链实验。":"两组都在标准 Go 上运行。")+(value("study")==="binding"?" 合并分配会连带保留其他元素，已排除。":"")+(["names","namechange"].includes(value("study"))?" 实验跨调用保留键名，未采用。":"");
+ if(value("study").startsWith("confirm/"))byId("caption").textContent+=" 复核使用独立的新种子，每批 1,600 条。原方案与 68a9f0e 的库代码一致。";
+ if(value("study")==="accept127")byId("caption").textContent+=" 初测中，种子 3947 的 Matrix 和 Long 与一次短时构建预检有重叠。请以隔离复测作为主对照。";
+ if(["stock","stock-key","stock-shape"].includes(value("study")))byId("caption").textContent+=" 只改变编码实现。分组循环处理 i32 → 列表 → 字符串表，列表循环处理字符串表列表。三个试验均使用标准 Go。";
+ if(value("study")==="stock-key")byId("caption").textContent+=" 一个属性键从 4 字节变为 7 字节，相应的值缩短 3 字节。已核对输入、编码和编辑后总量。";
+ if(value("study")==="controls/replicas")byId("caption").textContent+=" 每个二进制文件各启动两个独立进程。两份 PR #8 或两份候选之间的差异可用于估计环境波动。";
+ if(value("study")==="controls/stages")byId("caption").textContent+=" 从同一 PR #8 起点应用三种补丁。三组测试完全相同，分别用于估计四项修复和后续优化的成本。";
+ if(value("study")==="fastcopy")byId("caption").textContent+=" 探索性测试和另一个核上的编译有重叠，另见独立复核 prefix。";
+ if(value("study")==="arena")byId("caption").textContent+=" 这里是普通混合和嵌套消息。128 KiB 突发的专项结果在下方内存面板。";
+ if(value("study")==="accept")byId("caption").textContent+=" 部分复用计时窗口没有触发自动 GC。另见长窗口对照。";
+ if(value("study")==="samecalls")byId("caption").textContent+=" PR #6 在 ShortI32 上报错。这里使用所有版本均能完整处理的四档相同输入。";
+ if(["attached","attached-shape"].includes(value("study")))byId("caption").textContent+=" 原型只针对单元素行，保留别名检查和替换周期。";
+ if(["buffers","nil-hints","cap-hints"].includes(value("study")))byId("caption").textContent+=" 保留最近 8 份编码结果。1 KiB 槽位可以轮换使用，临时扩容不会改变下一圈的容量。";
+ if(value("study")==="geometry")byId("caption").textContent+=" 每批 1,600 条。下方等字节分布表列出了输入大小。";
+ if(value("study")==="controls/payload")byId("caption").textContent+=" 在 PR #8 上比较三种编码改动。后两版共用键和列表头的标准逻辑，空间不足的元素及其后缀仍由原路径写入。";
+ if(value("study")==="controls/flat")byId("caption").textContent+=" 固定 PR #8 的解码器。量长实验适用三种键类型。后两版试验只在 i32 键的结构体指针列表上额外改变写入。备用缓冲足够大，先量长再编码。";
+ if(value("study")==="controls/roothint")byId("caption").textContent+=" 使用独立的四个种子。尝试识别首个可回收字段前的至多 11 个标量或字符串。只用列表或分组数限制回收，失败沿用长度判断，解码器仍从头校验。";
+ if(value("study")==="controls/schema")byId("caption").textContent+=" 同一配方按字节核对四种目标。Solo 只识别行，Scalar 还读序号和标签，Init 有相同字段并带 InitDefault，Rpc 另读 Base。只有 Scalar 额外符合实验版的行数优化条件。不同目标写回的长度可不同。";
+ if(value("study")==="controls/arrival")byId("caption").textContent+=" 只重排三个嵌套类型的消息。每一条都从零容量开始追加。Original 是生成顺序，Reverse 在每种消息原有的位置之间逆序，Shuffle 在同样的位置内独立打乱。";
+ if(value("study").startsWith("controls/decay-"))byId("caption").textContent+=" AfterSpike 为一条大消息接 1,599 条小消息。Plateau 后的数字为大小消息交替时每段的条数，五组输入的消息集合完全相同。每条为 3,537 B 或 5,585 B。比较连续八次使用不足 7/8 容量后下调的版本和 539c985。";
+ if(value("study").startsWith("controls/cold-"))byId("caption").textContent+=" 同一批输入的三种追加实现。只在零容量时预测的改动为 539c985。每批都先验证写入字节数和语义。上方重试面板按 12 个种子统计。";
+ if(value("study").startsWith("controls/deep-"))byId("caption").textContent+=" 三个版本均用 AppendObject。按第一个容器给容量分组时，内层的行数可能被单元素列表遮住。新增候选最多向里看 12 层，遇到多元素、非列表或空就停止。";
+ if(value("study").startsWith("controls/capacity-"))byId("caption").textContent+=" 先量长和原追加都用 PR #8。第三项在 PR #8 上用按容器长度分组的容量提示，并在预计剩余空间不足一半时量长。空缓冲和 1 KiB 组保留近八次结果，扩容不改变下一轮容量。12 个种子的区间另见 FINDINGS.md。";
+ if(value("study")==="controls/route")byId("caption").textContent+=" 同一可执行文件。Pad 和 Front 用同一未知字段把长短列表都填充到 16 KiB。Last 将列表移到其他字段后方。双目标仍共用一个解码器。";
+ if(value("study")==="controls/routejoin")byId("caption").textContent+=" 可固定库版本只比较单目标和按行数选择双目标，也可固定目标选择策略比较库版本。两项同时变化的结果仅供组合评估。";
+ if(value("study")==="controls/listorder")byId("caption").textContent+=" 固定列表所在的位置，只重排这些位置上的长短列表。同一组长列表、短列表各自的顺序保持不变。Cycle 后的数字为每轮最多连续出现的长列表数。两种方式使用相同二进制。";
+ if(value("study")==="controls/cleanup")byId("caption").textContent+=" 独立补丁在第一步和按包长版分别测量。在 GC 后对比添加 2 MiB 字符串与不添加的存活堆差额，见实测表。";
+ if(value("study")==="controls/itemcap")byId("caption").textContent+=" 三个试验都清空符合条件的旧列表中未被接纳的结构体。另外两项在上次列表更长且能从消息开头读到元素数 N 时，减少对旧列表内部容器的遍历。";
+ if(value("study")==="controls/linear")byId("caption").textContent+=" 固定一组字段类型的先后关系，按实际字段 ID 和偏移读取。遇到不匹配的行时退回常规解码。GroupsWide 不含匹配类型。";
+ if(value("study")==="controls/static")byId("caption").textContent+=" 在同一个调用入口比较生成的量长与写入代码。无法支持的类型仍走原路径。";
+ if(value("study")==="controls/staticappend")byId("caption").textContent+=" 本组使用 AppendObject 与足量缓冲。只生成量长代码是对照，追加操作一般不会调用它。";
+ if(value("study")==="controls/challenge")byId("caption").textContent+=" Block64 给 Wide 每条添加未知字段至 64 KiB。Text 把固定行数中隔条的已知字符串从 12 字节变为 192 字节。Thin 保留相同数量的空表。";
+ if(value("study")==="controls/demand")byId("caption").textContent+=" Tail 和 Front 把相同的 7 字节未知字段分别放在末尾和开头。其余字段、输入大小和顺序逐条相同。";
+ if(value("study")==="controls/signal")byId("caption").textContent+=" Extra 在隔条嵌套消息末尾追加 16 KiB 未知字段。行数保持 32。比较每秒请求数。";
+ if(value("study")==="exchange")byId("caption").textContent+=" 分别计服务端和客户端的编解码，不含排队、网络和业务逻辑。每次解码都产生独立对象。";
+ if([a,b].some(x=>["delivery","deliveryg127","policyFinal","appendDelivery"].includes(x)))byId("caption").textContent+=" c807b20 在小切片指向大数组、交替使用多个目标时可能留存旧对象。该版本只作历史对照。";
+ if([a,b].some(x=>["allback","edittall","editfull"].includes(x)))byId("caption").textContent+=" 该指针回收原型改变了部分截断报文的结果，已淘汰。";
+ if(["steady","policy","mixed"].includes(value("study")))byId("caption").textContent+=" R 后的数字为随机复用百分比。按类型选择的三种策略见下表。";
+ if(["joined","append","write","exchange"].includes(value("study")))byId("caption").textContent+=" 单次追加使用现有 AppendObject 接口，其他版本先量长再调用 EncodeObject。两边都复用足够大的输出缓冲。相同提交间的倍率仅反映调用方式差异。";
+ if(["accept","accept127","clean127","sustained","geometry","attached","attached-shape","concurrent","delivery","delivery127","dualDelivery"].includes(value("study")))byId("caption").textContent+=" Groups 为分组小 Map，Ten 为十层列表，OneI32 为 i32 键的结构体列表。编码器与 PR #8 相同。";
+ if(["steady","sustained"].includes(value("study")))byId("caption").textContent+=" 独立留出种子，每轮处理更多消息。计时倍数 "+current.scale+"。";
+ if(["stress","larger"].includes(value("study")))byId("caption").textContent+=" 每批 "+current.batch+" 条。Changed 同时改变键、键数、消息次序与字段。Evolved 添加未知字段并重排已有字段。";
+ if(value("study")==="curve")byId("caption").textContent+=" Width 指外层键数，Row 指每键列表长度，Keys 指内层表键数。Jitter 切换宽度，Ragged 在同一条消息里改变行长。";
+ if(value("study")==="final127")byId("caption").textContent+=" OneI32 的普通解码出现较慢信号，请结合独立复测判断。";
+ byId("plot").innerHTML=rows.map(r=>{
+   const k=r[kind],low=col&&r[col[0]],high=col&&r[col[1]],color=!col||low<=1&&high>=1?"unclear":low>1?"ok":"warn";
+   return '<div class="chartrow"><span>'+r.profile+'</span><div class="axis '+color+'"><i style="left:'+x(1)+'"></i>'+(col?'<em style="left:'+x(low)+';width:'+num(92*(high-low)/(hi-lo))+'%"></em>':'')+'<span style="left:'+x(k)+'"></span></div><b class="right '+color+'">'+num(k)+'×</b><span class="right ci">'+(col?num(low,3)+' – '+num(high,3):'—')+'</span><span class="right wins">'+(col?r[col[2]]+' / '+r.pairs:'—')+'</span></div>';
+ }).join('');
+ byId("method").textContent="倍率按基线耗时除以候选耗时计算。墙钟和 CPU 两项取配对中位数。大于 1 表示更快。"+(col?"竖线是 1×。横条为次序统计区间，灰色表示跨 1。相同种子的重复轮次相关，区间只描述本次实验。":kind==="p99_gain"?"逐条延迟来自额外的独立采样，按种子取 P99 再比较，不包含排队。":"每个计时窗口结束后再强制一次 GC。")+"下表按基线 → 候选列出各自中位数。";
+ byId("numbers").innerHTML=rows.map(r=>{
+   const pair=[a,b].map(v=>current.stats.find(x=>x.profile===r.profile&&x.op===op&&x.version===v));
+   const cells=[["wall_ns",1,0],["msg_s",10000,2],["B",1,0],["allocs",1,2],["p99_ns",1000,2]];
+   return '<tr><td>'+r.profile+'</td>'+cells.map(([k,n,d])=>'<td>'+(pair[0][k]==null?'—':pair.map(z=>num(z[k]/n,d)).join(' → '))+'</td>').join('')+'</tr>';
+ }).join('')
+}
+function showImpact(){
+ const r=data.impact.find(x=>x.profile===value("mixImpact")&&x.op===value("opImpact")&&x.subset===value("subset"));
+ const keys={request_pct:"条数占比",bytes_pct:"输入字节占比",time_pct:"采样耗时占比"};
+ byId("share").innerHTML=Object.entries(keys).map(([k,t])=>'<div class="line"><span>'+t+'</span><b>'+num(r[k],1)+'%</b></div><div class="track"><i style="width:'+num(r[k])+'%"></i></div>').join('');
+ byId("estimate").innerHTML='<b>估算整体吞吐</b><div style="font-size:34px;font-weight:700;color:#08756c">'+num(r[value("factor")])+'×</div><p class="hint">四批耗时占比在 '+num(r.min_pct,1)+'% 到 '+num(r.max_pct,1)+'% 之间。'+(r.request_pct===0?'这份配方中没有该类请求。':'即使这类消息完全不耗时，模型估计整体为 '+num(r.ideal)+'×。')+'</p>';
+}
+function budget(){
+ const rows=data.budget.filter(r=>r.profile===value("mix"));
+ const get=k=>rows.find(r=>r.operation===k&&r.version===(k==="Group"?"finalprobe":"base")).ns;
+ const times={Copy:"复制现成报文",Lookup:"已知键读两遍",Group:"直接读两遍",Build:"已知键值建表"};
+ byId("budget").innerHTML=[["Encode","编码",["Copy","Lookup","Group"]],["Decode","解码",["Build"]]].map(([k,name,list])=>{
+   const cap=get(k)/10, max=Math.max(1.25*cap,...list.map(get))*1.08;
+   return '<div><h3>'+name+'预算　'+num(cap,1)+' ns</h3><p class="hint">同轮基线 '+num(get(k),1)+' ns / 条</p>'+list.map(x=>'<div class="line"><span>'+times[x]+'</span><b>'+num(get(x),1)+' ns</b></div><div class="track"><i style="width:'+num(get(x)*100/max)+'%"></i><span style="left:'+num(cap*100/max)+'%"></span></div>').join('')+(k==="Decode"?'<p class="hint">每条约 '+num(rows[0].maps_per_frame,2)+' 张双键表，数值为各批次的中位数。</p>':'')+'</div>'
+ }).join('')
+}
+function showPolicy(){
+ const labels={R0:"全部独立",R25:"随机 25%",R50:"随机 50%",R75:"随机 75%",R100:"全部复用",OnlyNested:"仅新增嵌套类型",OnlyGroups:"仅分组与十层列表",EscapeNested:"新增嵌套类型独立"};
+ const rows=data.ownership.filter(r=>r.family===value("family")&&r.op===value("cycle"));
+ byId("ownership").innerHTML=rows.map(r=>{
+   const longer=data.steady.find(x=>x.profile===r.profile&&x.op===r.op);
+   const last=longer?'<b>'+num(longer.gain)+'×</b></td><td>'+num(longer.low)+'–'+num(longer.high):'—</td><td>—';
+   const tone=r.low>1?"#086957":r.high<1?"#a03b19":"#50635e";
+   return '<tr><td>'+labels[r.policy]+'</td><td>'+num(r.reuse_pct,0)+'%</td><td>'+num(r.reuse_input_pct,1)+'% / '+(longer?num(longer.reuse_input_pct,1)+'%':'—')+'</td><td><b style="color:'+tone+'">'+num(r.gain)+'×</b></td><td>'+num(r.low)+'–'+num(r.high)+'</td><td>'+last+'</td></tr>';
+ }).join('');
+}
+function showShape(){
+ const groups={Even:"均匀",Varied:"变长",Wide:"外层变宽",Skew:"表项偏斜"};
+ const op=value("shapeOp");
+ byId("shapeRows").innerHTML=Object.entries(groups).map(([mode,label])=>{
+   const name=value("shape")+mode;
+   const info=data.volume.find(r=>r.profile===name);
+   const r=studies.geometry.results.find(x=>x.profile===name&&x.op===op);
+   const alloc=v=>studies.geometry.stats.find(x=>x.profile===name&&x.op===op&&x.version===v).allocs;
+   const count=num(alloc(r.base),1)+' → '+num(alloc(r.candidate),1);
+   return '<tr><td>'+label+'</td><td>'+num(info.mean_B,1)+'</td><td>'+num(info.p50_B,0)+'</td><td>'+num(info.p99_B,0)+'</td><td><b>'+num(r.wall_gain)+'×</b></td><td>'+num(r.wall_low)+'–'+num(r.wall_high)+'</td><td>'+count+'</td></tr>';
+ }).join('');
+}
+select("shape",[["Groups","分组 Map"],["Ten","十层列表"],["OneI32","短结构体列表"],["Plus5","Plus5"],["Plus20","Plus20"]]);
+select("shapeOp",["Reuse","ReuseEdit","Encode","Decode","EditWrite"].map(k=>[k,ops[k]]));
+for(const id of ["shape","shapeOp"])byId(id).onchange=showShape;
+showShape();
+function showMemory(){
+ const labels={"map-crop":"分组 Map 的短切片","nested-crop":"嵌套列表的内层","nested-outer":"嵌套列表的外层","leaf-crop":"结构体指针列表","leaf-interior":"大数组中的结构体指针"};
+ byId("held").innerHTML=Object.entries(labels).map(([key,label])=>{
+   const values=(v,steps)=>steps.map(n=>'<td>'+num(data.memory.find(x=>x.case===key&&x.version===v)['after_'+n+'_B']/1024,1)+'</td>').join('');
+   return '<tr><td>'+label+'</td>'+values('delivery',[1,1024])+values('accepted',[1,68,1024])+'</tr>';
+ }).join('');
+ const kept=v=>data.cadence.filter(r=>r.version===v&&r.max_kept>0).map(r=>r.targets);
+ byId("cadence").textContent="旧版为 c807b20，候选为 b74890f。另用 8 种轮转方式验证，每个目标解码 268 次。至少一次仍保留原表的目标数量配置为旧版 "+(kept("delivery").join("、")||"无")+"，候选 "+(kept("accepted").join("、")||"无")+"。测量对象限于新增的行复用路径。";
+}
+showMemory();
+function showRenewal(){
+ const methods=[["release8","PR #8"],["accepted","b74890f"]];
+ byId("phase").innerHTML=methods.map(([k,title])=>{
+   const cases=data.renewal.filter(r=>r.profile===value("renewalKind")&&r.version===k);
+   const point=(p,q)=>num(cases.find(r=>r.phase===p)[q+"_ns"]/1000);
+   return '<tr'+(k==="accepted"?' style="background:#e8f3ed"':'')+'><td>'+title+'</td><td>'+point("before","p50")+'</td><td>'+point("renew","p50")+'</td><td>'+point("renew","p95")+'</td><td>'+point("renew","p99")+'</td><td>'+point("after","p50")+'</td></tr>';
+ }).join('');
+}
+select("family",[["Plus20","Plus20"],["Plus5","Plus5"],["Fleet","Fleet"]]);
+select("cycle",[["Reuse","解码"],["ReuseEdit","解码、修改并写回"]]);
+for(const id of ["family","cycle"])byId(id).onchange=showPolicy;
+select("renewalKind",[["GroupedMaps","分组 Map"],["TenLists","十层列表"],["WideMaps","192 键宽表"]]);
+byId("renewalKind").onchange=showRenewal;
+function showTargets(){
+ const rows=data.lifetime.filter(r=>r.study===value("targetMode")&&r.op===value("targetOp"));
+ byId("targetRows").innerHTML=rows.map(r=>'<tr><td>'+r.profile+'</td><td>'+num(r.type_gain)+'×</td><td>'+num(r.alternate_gain)+'×</td><td>'+num(r.alternate_low)+'–'+num(r.alternate_high)+'</td><td>'+num(r.full_change_gain)+'×</td><td>'+num(r.full_allocs,1)+' → '+num(r.alt_full_allocs,1)+'</td><td>'+r.alt_base_no_gc+' → '+r.alt_full_no_gc+'</td></tr>').join("");
+}
+select("targetMode",[["destination","A　每条新建目标"],["decoder","B　每协程一个解码器"]]);
+select("targetOp",["Reuse","ReuseEdit"].map(k=>[k,ops[k]]));
+byId("targetMode").onchange=byId("targetOp").onchange=showTargets;
+showTargets();
+function showSpans(){
+ const rows=data.horizon.filter(r=>r.toolchain===value("spanGo")&&r.op===value("spanOp"));
+ byId("spanRows").innerHTML=rows.map(r=>'<tr><td>'+r.profile+'</td><td>'+num(r.brief_gain)+'×</td><td>'+num(r.long_gain)+'×</td><td>'+num(r.long_low)+'–'+num(r.long_high)+'</td><td>'+num(r.long_seed_min)+'–'+num(r.long_seed_max)+'</td><td>'+num(r.long_over_brief)+'</td><td>'+num(r.low)+'–'+num(r.high)+'</td><td>'+r.brief_base_gc+' → '+r.brief_candidate_gc+'</td><td>'+r.long_base_gc+' → '+r.long_candidate_gc+'</td></tr>').join("");
+}
+select("spanGo",["1.26.12","1.27.5"].map(k=>[k,k]));
+byId("spanGo").onchange=showSpans;
+select("spanOp",["Reuse","ReuseEdit","Decode"].map(k=>[k,ops[k]]));
+byId("spanOp").onchange=showSpans;
+showSpans();
+function showAdvice(){
+ const rows=data.advice.filter(r=>r.profile===value("adviceKind")&&r.scratch===+value("space"));
+ const labels={current:"当前候选",width:"按容器宽度",preflight:"空间不足先量长",combined:"两者组合"};
+ byId("adviceRows").innerHTML=rows.map(r=>'<tr><td>'+labels[r.policy]+'</td><td>'+num(r.larger_pct,1)+'%</td><td>'+num(r.checked_pct,1)+'%</td><td>'+num(r.retry_pct,1)+'%</td><td>'+num(r.wire_B,1)+'</td><td>'+num(r.returned_new_cap_B,1)+'</td><td>'+num(r.unused_new_cap_B,1)+'</td></tr>').join("");
+}
+function showSpikes(){
+ const r=data.spikes.filter(x=>x.normal_size+"/"+x.period===value("spikeKind"));
+ const labels={accepted:"当前候选",arena64:"64 条",arena256:"256 条",arenaAdaptive:"自适应"};
+ const order=Object.keys(labels);
+ r.sort((x,y)=>order.indexOf(x.version)-order.indexOf(y.version));
+ byId("spikeRows").innerHTML=r.map(x=>'<tr><td>'+labels[x.version]+'</td><td>'+x.growths+'</td><td>'+x.trims+'</td><td>'+num(x.ending_arena/1024,1)+'</td><td>'+num(x.allocated_B,1)+'</td><td>'+num(x.ns,1)+'</td></tr>').join("");
+}
+select("spikeKind",data.spikes.filter(r=>r.version==="accepted").sort((a,b)=>a.normal_size-b.normal_size||a.period-b.period).map(r=>[r.normal_size+"/"+r.period,r.normal_size+" B · "+(r.period?"每 "+r.period+" 条":"无后续大消息")]));
+byId("spikeKind").onchange=showSpikes;
+select("adviceKind",unique(data.advice.map(r=>r.profile)).map(k=>[k,k]));
+byId("adviceKind").value="Plus20";
+select("space",[["1024","1 KiB"],["0","nil"]]);
+for(const id of ["adviceKind","space"])byId(id).onchange=showAdvice;
+showAdvice();showSpikes();
+showPolicy();showRenewal();
+const descriptions={
+ Plan10:"网关、列表、批处理和额外嵌套各占 51%、28%、11%、10%。连续 8 条成块打乱，加入变长行、键数变化和 10% 字段演进。",
+ Fleet:"网关、列表和批处理按 6∶3∶1 混合。没有额外注入嵌套样本。",
+ Plus20:"20% 额外嵌套，三类嵌套分别采用原始固定行数。",
+ Plus20Wide:"20% 额外嵌套，外层行数 2 至 320，逐条打乱。",
+ Plus20Drift:"20% 额外嵌套，2 至 320 行，连续 8 条一组，改变键与表项分布并加入 20% 字段演进。",
+ Plus20Even:"20% 额外嵌套，每条固定 32 行。",
+ Plus20Front:"在 Plus20Even 的额外嵌套样本前加 7 字节未知字段，每类隔条再加一个 16 KiB 未知字段。已知内容保持不变。",
+ GroupsWide:"仅分组小表，2 至 320 行。",TenWide:"仅十层列表，2 至 320 行。",OneI32Even:"仅 i32 键短结构体列表，每条固定 32 行。"
+};
+function compareSeeds(){
+ const shape=value("seedShape"),[base,other]=value("seedPair").split("/");
+ const records=data.validation.filter(r=>r.profile===shape&&r.base===base&&r.candidate===other);
+ const extent=Math.max(Math.log(1.1),...records.flatMap(r=>r.dots.map(([s,g])=>Math.abs(Math.log(g)))));
+ const point=g=>Math.round(77+71*Math.log(g)/extent);
+ const endpoints=num(Math.exp(-extent))+"× 至 "+num(Math.exp(extent))+"×";
+ byId("seedLegend").textContent=descriptions[shape]+"  图中范围 "+endpoints+"。";
+ let rows="";
+ for(const action of ["Encode","Decode","Reuse","EditWrite","ReuseEdit"])for(const r of records.filter(q=>q.op===action)){
+  const dots=r.dots.map(([seed,g],i)=>'<circle cx="'+point(g)+'" cy="'+(4+(i%4)*5)+'" r="2.45" opacity=".83" fill="'+(g>1?"#006c53":"#a24b20")+'"><title>种子 '+seed+'　'+num(g,3)+'×</title></circle>').join("");
+  const plot='<svg width="154" height="24" style="display:block" role="img" aria-label="12 组中 '+r.faster+' 组更快，最小 '+num(r.min_gain,3)+' 倍，最大 '+num(r.max_gain,3)+' 倍"><path stroke="#b7c6c1" d="M4 12H150M77 0V24"/>'+dots+'</svg>';
+  const cells=[ops[action],r.compiler,"<b>"+num(r.wall,3)+"×</b>",num(r.lo,3)+"–"+num(r.hi,3),plot,r.faster+"/12",num(r.base_B,0)+" → "+num(r.candidate_B,0),num(r.p99,2)+"×"];
+  rows+="<tr>"+cells.map(v=>"<td>"+v+"</td>").join("")+"</tr>";
+ }
+ byId("seedRows").innerHTML=rows;
+}
+select("seedShape",Object.keys(descriptions).map(s=>[s,s]));
+select("seedPair",[["release8/countRows","PR #8 → 按行数"],["release8/revised","PR #8 → 按包长"],["revised/countRows","按包长 → 按行数"]]);
+byId("seedShape").onchange=byId("seedPair").onchange=compareSeeds;
+compareSeeds();
+const writeModes=[["hot","容量充足"],["empty","空缓冲"],["fixed","1 KiB 轮换"]];
+function ratioCell(x,seed=true){
+ const [v,lo,hi]=seed?[x.wall,x.lo,x.hi]:[x.wall_gain,x.wall_low,x.wall_high];
+ const c=lo>1?"good":hi<1?"bad":"";
+ return '<td><b class="'+c+'">'+num(v,3)+'×</b><br><small>'+num(lo,3)+'–'+num(hi,3)+'</small></td>';
+}
+function showShared(){
+ const rows=data.shared.filter(x=>x.profile===value("sharedProfile")&&x.base+"/"+x.candidate===value("sharedPair")&&x.mode===value("sharedMode"));
+ const labels={Encode:"追加编码",Decode:"普通解码",Reuse:"复用解码",EditWrite:"普通读改写",ReuseEdit:"复用读改写"};
+ let result="";
+ for(const [action,label] of Object.entries(labels)){
+  for(const go of ["go126","go127"]){
+   const item=rows.find(r=>r.op===action&&r.go===go);
+   const cost=(key,digits)=>"<td>"+num(item["base_"+key],digits)+" → "+num(item["candidate_"+key],digits)+"</td>";
+   result+="<tr><td>"+label+"</td><td>"+(go==="go126"?"1.26.12":"1.27.5")+"</td>"+ratioCell(item)+"<td>"+item.faster+" / "+item.seeds+"</td>"+cost("B",0)+cost("allocs",2)+"<td>"+num(item.cpu,3)+"×</td></tr>";
+  }
+ }
+ byId("sharedRows").innerHTML=result;
+}
+select("sharedProfile",[["Service10","10% 额外嵌套 · 2–106 行"],["Service0","0% 额外嵌套"],["Service20Wide","20% 额外嵌套 · 2–320 行"],["TenRPCWide","全十层列表 · 2–320 行"]]);
+select("sharedPair",[["append8/combined","PR #8 → 组合"],["append8/emptyOnly","PR #8 → 单独编码补丁"],["emptyOnly/combined","单独编码补丁 → 组合"]]);
+select("sharedMode",[["empty","零容量"],["hot","足量复用"]]);
+byId("sharedMode").onchange=byId("sharedProfile").onchange=byId("sharedPair").onchange=showShared;
+showShared();
+function compareWrite(){
+ const shape=value("writeShape"),op=value("writeOp");
+ let html="",cost="";
+ for(const [mode,label] of writeModes){
+  const get=(a,b)=>data.writer.find(r=>r.profile===shape&&r.op===op&&r.base===a&&r.candidate===b&&r.mode===mode);
+  const direct=get("sized8","append8"),hint=get("append8","bands8"),both=get("sized8","bands8");
+  html+="<tr><td>"+label+"</td>"+ratioCell(direct)+ratioCell(hint)+ratioCell(both)+"<td>"+hint.faster+"/12</td></tr>";
+  cost+="<tr><td>"+label+"</td>";
+  for(const metric of ["B","ns"])for(const x of [direct["base_"+metric],direct["candidate_"+metric],both["candidate_"+metric]])cost+="<td>"+num(x,0)+"</td>";
+  cost+="</tr>";
+ }
+ byId("writeRows").innerHTML=html;
+ byId("writeCost").innerHTML=cost;
+ byId("writeText").textContent="每个倍率下方是以输入种子为单位的区间。区间跨过 1 时，不能排除没有提升。下表列出每条消息的独立测量中位数。";
+}
+select("writeShape",unique(data.writer.map(r=>r.profile)).map(k=>[k,k]));
+select("writeOp",[["Encode","编码"],["ReuseEdit",ops.ReuseEdit]]);
+byId("writeShape").onchange=byId("writeOp").onchange=compareWrite;
+compareWrite();
+function showCold(){
+ const profile=value("coldShape"),action=value("coldOp");
+ const r=data.cold.filter(x=>x.profile===profile&&x.op===action);
+ let html="";
+ for(const [mode,label] of [writeModes[1],writeModes[2],writeModes[0]]){
+  const pick=(a,b)=>r.find(x=>x.mode===mode&&x.base===a&&x.candidate===b);
+  const current=pick("append8","emptyOnly");
+  html+="<tr><td>"+label+"</td>"+ratioCell(pick("append8","deep8"))+ratioCell(current)+ratioCell(pick("deep8","emptyOnly"))+"<td>"+current.faster+"/12</td><td>"+num(current.base_B,0)+" → "+num(current.candidate_B,0)+"</td></tr>";
+ }
+ byId("coldRows").innerHTML=html;
+ byId("attemptRows").innerHTML=[["append8","PR #8"],["deep8","分组原型"],["emptyOnly","539c985"]].map(([key,label])=>{
+  const a=data.events.find(x=>x.history===value("hintHistory")&&x.profile===profile&&x.op===action&&x.version===key);
+  return "<tr><td>"+label+"</td><td>"+a.retries+" / "+a.count+"</td><td>"+num(100*a.miss_rate,2)+"%</td><td>"+num(a.failed_capacity/a.count,1)+"</td><td>"+num(a.spare/a.count,1)+"</td><td>"+num(a.requested_per_msg,1)+"</td></tr>";
+ }).join("");
+}
+select("coldShape",unique(data.cold.map(r=>r.profile)).map(k=>[k,k]));
+select("coldOp",[["Encode","追加编码"],["ReuseEdit",ops.ReuseEdit]]);
+select("hintHistory",[["fresh-append","每批独立进程"],["append-account","常驻进程，依次换配方"]]);
+byId("coldShape").onchange=byId("coldOp").onchange=byId("hintHistory").onchange=showCold;
+showCold();
+function showArrival(){
+ const labels=[["Original","原序"],["Reverse","逆序"],["Shuffle","随机"]];
+ byId("arrivalRows").innerHTML=labels.map(([mode,title])=>{
+  const name=value("arrivalShape")+mode;
+  const observations=data.flow.filter(x=>x.profile===name);
+  const sum=k=>observations.reduce((s,r)=>s+r[k],0);
+  const miss=k=>num(100*data.orderEvents.find(r=>r.profile===name&&r.version===k).miss_rate,2)+"%";
+  const rel=(k,op)=>ratioCell(data.order.find(r=>r.profile===name&&r.candidate===k&&r.op===op));
+  return "<tr><td>"+title+"</td><td>"+sum("larger")+" / "+sum("smaller")+"</td><td>"+miss("append8")+" → "+miss("emptyOnly")+"</td>"+rel("emptyOnly","Encode")+rel("emptyOnly","ReuseEdit")+rel("combined","Reuse")+rel("combined","ReuseEdit")+"</tr>";
+ }).join("");
+}
+select("arrivalShape",[["Plan10","10% 嵌套 · 2–106 行"],["PlanWide","10% 嵌套 · 2–320 行"],["NestedVar","全嵌套 · 2–106 行"],["NestedWide","全嵌套 · 2–320 行"]]);
+byId("arrivalShape").onchange=showArrival;
+showArrival();
+const archNames={release8:"PR #8",safeClean:"五项修复",guardClean:"修复和按包长回收",countClean:"修复和按行数回收",emptyOnly:"539c985",both:"修复、按包长回收和 539c985"};
+function showArchetypes(){
+ const rows=data.archetypes.filter(r=>r.go===value("archGo")&&r.base+"/"+r.candidate===value("archPair")&&r.op===value("archOp"));
+ byId("archRows").innerHTML=[rows[rows.length-1],...rows.slice(0,-1)].map(r=>{
+  const label=r.profile==="EqualCount"?"等条数估算":r.profile;
+  const both=k=>"<td>"+num(r["base_"+k],1)+" → "+num(r["candidate_"+k],1)+"</td>";
+  return "<tr><td>"+label+"</td><td><b>"+num(r.gain,3)+"×</b></td><td>"+num(r.low3,3)+"–"+num(r.high3,3)+"</td><td>"+r.wins+"/12</td>"+both("ns")+both("B")+both("allocs")+"</tr>";
+ }).join("");
+}
+select("archPair",unique(data.archetypes.map(r=>r.base+"/"+r.candidate)).map(k=>[k,k.split("/").map(x=>archNames[x]).join(" → ")]));
+select("archGo",[["go126","1.26.12"],["go127","1.27.5"]]);
+select("archOp",[["AppendObject","复用缓冲追加"],["EncodeObject","量长并写入"],["DecodeObject","普通解码"],["DecodeReuse","复用解码"]]);
+byId("archPair").value="release8/emptyOnly";
+byId("archPair").onchange=byId("archOp").onchange=byId("archGo").onchange=showArchetypes;
+showArchetypes();
+const views=[["Solo","只读行容器"],["Scalar","另读序号和标签"],["Init","再加 InitDefault"],["Rpc","再读 RPC Base"]];
+const families=["Plan10","GroupsWide","TenWide","OneI32Wide","GroupsFront","TenFront"];
+function compareView(){
+ const shape=value("viewShape"),op=value("viewOp");
+ const panel=studies["controls/schema"];
+ let html="";
+ for(const [suffix,label] of views){
+  const get=(a,b)=>panel.results.find(r=>r.profile===shape+suffix&&r.op===op&&r.base===a&&r.candidate===b);
+  html+="<tr><td>"+label+"</td>";
+  for(const k of ["revised","countRows","scalarRows"])html+=ratioCell(get("release8",k),false);
+  html+=ratioCell(get("countRows","scalarRows"),false)+"</tr>";
+ }
+ byId("viewRows").innerHTML=html;
+ byId("viewText").textContent="每批 800 条。"+(shape==="Plan10"?"其中 80 条带额外嵌套，采用变长行和 10% 字段演进。":shape.endsWith("Wide")?"外层行数在 2 至 320 之间变化。":"固定 32 行。前置未知字段，隔条加 16 KiB 的未知字符串。");
+}
+select("viewShape",families.map(k=>[k,k]));
+select("viewOp",["Reuse","ReuseEdit"].map(k=>[k,ops[k]]));
+byId("viewShape").onchange=byId("viewOp").onchange=compareView;
+compareView();
+const guardCases={
+ mix:["Fleet","Plus5","Plus20","Plan10","Plus5Varied","Plus5Wide","Plus20Varied","Plus20Wide","Plus20Skew","Plus20Drift"],
+ order:["GroupsWide","GroupsWideBlock","TenWide","TenWideBlock","Plus20Wide","Plus20WideBlock"],
+ groups:["Groups","GroupsEven","GroupsVaried","GroupsWide","GroupsSkew"],
+ deep:["Ten","TenEven","TenVaried","TenWide","TenSkew"],
+ short:["OneI32","OneI32Even","OneI32Varied","OneI32Wide","OneI32Skew"]
+};
+const guardNotes={
+ mix:"Fleet 为网关、列表、批处理三类消息按 6∶3∶1 混合。Plus5 和 Plus20 另配 5% 和 20% 嵌套样本。Plan10 配比为 51%、28%、11%、10%，按 8 条分块，10% 消息模拟字段演进。Drift 同时变化键、行长、字段和顺序。",
+ order:"Block 只改变消息次序。每批先生成相同的 1,600 条消息，将连续 16 条同类消息组成一块，再随机排列各块，尾块可能不足 16 条。顺序调整前后逐条哈希的多重集合完全相同。"
+};
+function compareGuard(){
+ const family=value("guardShape"),op=value("guardOp");
+ const cases=guardCases[family];
+ byId("guardText").textContent=guardNotes[family]||"无后缀表示原固定行数配方。其余四档每 16 条同类消息保持总行数与字节数一致。Even 固定为 32 行，Varied 为 2 至 106 行，Wide 和 Skew 为 2 至 320 行。Skew 还把分组表和十层列表的表项集中到少数大表。短结构体列表没有内层表，Skew 与 Wide 是同一输入的重复测量。";
+ let html="";
+ for(const p of cases)for(const tool of ["go126","go127"]){
+  const all=data.review.filter(r=>r.profile===p&&r.op===op&&r.compiler===tool);
+  const get=(a,b)=>all.find(r=>r.base===a&&r.candidate===b);
+  const old=get("release8","accepted"),fresh=get("release8","revised"),increment=get("accepted","revised");
+  const words={faster:"加快",slower:"变慢",unclear:"未定"};
+  const cells=[p,tool==="go126"?"1.26.12":"1.27.5",num(old.gain)+"×",num(fresh.gain)+"×",num(increment.gain)+"×",num(fresh.lo)+"–"+num(fresh.hi),words[fresh.direction]];
+  html+="<tr>"+cells.map(v=>"<td>"+v+"</td>").join("")+"</tr>";
+ }
+ byId("guardRows").innerHTML=html;
+}
+select("guardShape",[["mix","混合负载"],["order","只改变顺序"],["groups","分组小表"],["deep","十层列表"],["short","i32 短结构体列表"]]);
+select("guardOp",["Reuse","ReuseEdit"].map(k=>[k,ops[k]]));
+byId("guardShape").onchange=byId("guardOp").onchange=compareGuard;
+compareGuard();
+function compareFields(){
+ const family=value("fieldShape"),op=value("fieldOp");
+ const conditions=[["signal","Even","未加字段"],["signal","Extra","隔条追加大字段"],["demand","Tail","小字段在末尾"],["demand","Front","小字段在开头"]];
+ let html="";
+ for(const [study,suffix,title] of conditions){
+  const panel=studies["controls/"+study],profile=family+suffix;
+  const metrics=v=>panel.stats.find(r=>r.profile===profile&&r.version===v&&r.op===op);
+  const a=metrics("revised");
+  for(const v of (study==="signal"?["peekRows"]:["peekRows","scaledRows","countRows"])){
+   const b=metrics(v),r=panel.results.find(r=>r.profile===profile&&r.op===op&&r.base==="revised"&&r.candidate===v);
+   html+="<tr><td>"+title+"</td><td>"+names[v]+"</td><td><strong>"+num(r.wall_gain)+"×</strong></td><td>"+num(r.wall_low)+"–"+num(r.wall_high)+"</td><td>"+num(a.allocs,1)+" → "+num(b.allocs,1)+"</td><td>"+num(a.B,0)+" → "+num(b.B,0)+"</td></tr>";
+  }
+ }
+ byId("fieldRows").innerHTML=html;
+ byId("fieldText").textContent=(family==="Plus20"?"混合配方中 20% 为额外嵌套，只有这部分消息参与字段变动。":"每批 1,600 条，800 条带有大字段。")+" 预读首字段只在开头匹配时提供提示。按已校验行数限制的试验直接使用正常解码过程中取得的容器计数。";
+}
+select("fieldShape",[["Groups","分组小表"],["Ten","十层列表"],["OneI32","i32 短结构体列表"],["Plus20","20% 额外嵌套"]]);
+select("fieldOp",["Reuse","ReuseEdit"].map(k=>[k,ops[k]]));
+byId("fieldShape").onchange=byId("fieldOp").onchange=compareFields;
+compareFields();
+select("study",Object.entries(studies).map(([k,v])=>[k,v.label]));
+select("mix",unique(data.budget.map(r=>r.profile)).map(k=>[k,k]));
+byId("study").onchange=selectStudy;
+for(const id of ["pair","op","metric"])byId(id).onchange=render;
+byId("mix").onchange=budget;
+select("mixImpact",["Fleet","Plus5","Plus20"].map(k=>[k,k]));
+select("opImpact",Object.entries(ops).filter(([k])=>["Encode","Decode","Reuse","EditWrite"].includes(k)));
+byId("opImpact").value="Decode";
+select("subset",Object.entries({Lists:"两种结构体列表",Long:"长结构体列表",Matrix:"Map 矩阵",Words:"含字符串的基础类型列表",Small:"小请求",Groups:"分组小 Map",Extra:"全部额外压力类型",Containers:"容器组合"}));
+select("factor",[["gain_10","10 倍"],["gain_2","2 倍"],["gain_5","5 倍"],["gain_20","20 倍"],["ideal","完全消除耗时"]]);
+for(const id of ["mixImpact","opImpact","subset","factor"])byId(id).onchange=showImpact;
+selectStudy();budget();showImpact();
+</script></body></html>

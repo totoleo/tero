@@ -1,0 +1,3 @@
+profile,op,version,messages,cpu_ms,estimated_ns,tables_pct,allocator_pct,collector_pct,reuse_helpers_pct,other_codec_pct,copy_compare_pct,other_tero_pct,external_pct,other_pct
+GroupsWide,Reuse,release8,40000,1040.0,26000.0,14.423077,7.692308,45.192308,1.923077,11.538462,3.846154,0.0,0.0,15.384615
+GroupsWide,Reuse,accepted,33600,1030.0,30654.761905,12.621359,8.737864,34.951456,8.737864,12.621359,8.737864,0.0,0.0,13.592233

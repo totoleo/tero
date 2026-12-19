@@ -1,0 +1,69 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+matched labels 14 of 18 templates 11
+PASS staticRange (700, 150)
+PASS staticPairs (700, 150)
+PASS staticSize (700, 150)
+built revised
+built staticRange
+built staticPairs
+built staticSize
+start 67079 Long
+PASS 4 versions and equal timed inputs
+PASS direct writer coverage {'Long': 1600}
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+matched labels 14 of 18 templates 11
+PASS staticRange (700, 150)
+PASS staticPairs (700, 150)
+PASS staticSize (700, 150)
+built revised
+built staticRange
+built staticPairs
+built staticSize
+start 67079 Long
+start 67079 Short
+start 67079 SpreadLong
+start 67079 Groups
+start 67079 Ten
+start 67079 OneI32
+start 67079 GroupsWide
+start 67079 OneI32Varied
+start 67079 Fleet
+start 67079 Plan10
+start 67079 Plus20Drift
+start 69653 Long
+start 69653 Plus20Drift
+start 69653 Plan10
+start 69653 Fleet
+start 69653 OneI32Varied
+start 69653 GroupsWide
+start 69653 OneI32
+start 69653 Ten
+start 69653 Groups
+start 69653 SpreadLong
+start 69653 Short
+start 71209 SpreadLong
+start 71209 Groups
+start 71209 Ten
+start 71209 OneI32
+start 71209 GroupsWide
+start 71209 OneI32Varied
+start 71209 Fleet
+start 71209 Plan10
+start 71209 Plus20Drift
+start 71209 Long
+start 71209 Short
+start 73961 SpreadLong
+start 73961 Short
+start 73961 Long
+start 73961 Plus20Drift
+start 73961 Plan10
+start 73961 Fleet
+start 73961 OneI32Varied
+start 73961 GroupsWide
+start 73961 OneI32
+start 73961 Ten
+start 73961 Groups
+PASS 4 versions and equal timed inputs
+PASS direct writer coverage {'Long': 1600, 'Short': 1600, 'SpreadLong': 1600, 'Groups': 1600, 'Ten': 1600, 'OneI32': 1600, 'GroupsWide': 1600, 'OneI32Varied': 1600, 'Fleet': 1483, 'Plan10': 1492, 'Plus20Drift': 1506}

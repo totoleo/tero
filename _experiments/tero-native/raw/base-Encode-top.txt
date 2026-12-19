@@ -1,0 +1,59 @@
+File: base.test
+Build ID: fcd2d29e7f81c88b72e826a2aebf143e9f602b64
+Type: cpu
+Time: 2026-12-17 23:26:55 UTC
+Duration: 4.86s, Total samples = 4.84s (99.53%)
+Showing nodes accounting for 4.45s, 91.94% of 4.84s total
+Dropped 96 nodes (cum <= 0.02s)
+Showing top 50 nodes out of 109
+      flat  flat%   sum%        cum   cum%
+     1.56s 32.23% 32.23%      1.56s 32.23%  runtime._ExternalCode
+     0.44s  9.09% 41.32%      0.92s 19.01%  internal/runtime/maps.(*Map).getWithoutKeySmallFastStr
+     0.28s  5.79% 47.11%      2.34s 48.35%  github.com/cloudwego/frugal/internal/jit/codec.runEncode
+     0.26s  5.37% 52.48%      0.26s  5.37%  aeshashbody
+     0.19s  3.93% 56.40%      1.38s 28.51%  github.com/cloudwego/frugal/internal/jit/codec.(*stringMapPair).lookup
+     0.16s  3.31% 59.71%      1.08s 22.31%  runtime.mapaccess2_faststr
+     0.16s  3.31% 63.02%      0.16s  3.31%  runtime.memmove
+     0.15s  3.10% 66.12%      0.30s  6.20%  github.com/cloudwego/frugal/internal/jit/codec.writeStringEntry (inline)
+     0.13s  2.69% 68.80%      0.23s  4.75%  internal/runtime/maps.(*Iter).Next
+     0.09s  1.86% 70.66%      0.09s  1.86%  memeqbody
+     0.08s  1.65% 72.31%      1.02s 21.07%  github.com/cloudwego/frugal/internal/jit/codec.encodeMapWithPair
+     0.07s  1.45% 73.76%      0.07s  1.45%  github.com/cloudwego/frugal/internal/jit/vm.Enter
+     0.06s  1.24% 75.00%      0.06s  1.24%  internal/runtime/maps.(*ctrlGroup).setEmpty (inline)
+     0.06s  1.24% 76.24%      0.06s  1.24%  internal/runtime/maps.(*groupReference).key (inline)
+     0.06s  1.24% 77.48%      0.06s  1.24%  runtime.memequal
+     0.05s  1.03% 78.51%      0.05s  1.03%  internal/runtime/maps.h2 (inline)
+     0.05s  1.03% 79.55%      0.08s  1.65%  runtime.tryDeferToSpanScan
+     0.04s  0.83% 80.37%      0.96s 19.83%  github.com/cloudwego/frugal/internal/jit/codec.measureMapWithPair
+     0.03s  0.62% 80.99%      0.03s  0.62%  encoding/binary.bigEndian.PutUint32 (inline)
+     0.03s  0.62% 81.61%      0.03s  0.62%  internal/runtime/gc/scan.scanSpanPackedAVX512
+     0.03s  0.62% 82.23%      0.03s  0.62%  internal/runtime/maps.(*ctrlGroup).get (inline)
+     0.03s  0.62% 82.85%      0.03s  0.62%  runtime.arenaIndex (inline)
+     0.03s  0.62% 83.47%      0.03s  0.62%  runtime.ifaceeq
+     0.03s  0.62% 84.09%      0.27s  5.58%  runtime.mapIterStart
+     0.03s  0.62% 84.71%      0.29s  5.99%  runtime.mapassign
+     0.03s  0.62% 85.33%      0.03s  0.62%  runtime.memclrNoHeapPointers
+     0.03s  0.62% 85.95%      0.03s  0.62%  runtime.memhash64
+     0.02s  0.41% 86.36%      0.03s  0.62%  fmt.(*pp).doPrintf
+     0.02s  0.41% 86.78%      0.05s  1.03%  gcWriteBarrier
+     0.02s  0.41% 87.19%      0.08s  1.65%  internal/runtime/maps.(*Iter).Init
+     0.02s  0.41% 87.60%      0.08s  1.65%  internal/runtime/maps.(*table).uncheckedPutSlot
+     0.02s  0.41% 88.02%      0.06s  1.24%  internal/runtime/maps.rand
+     0.02s  0.41% 88.43%      0.49s 10.12%  reflect.deepValueEqual
+     0.02s  0.41% 88.84%      0.04s  0.83%  runtime.rand
+     0.01s  0.21% 89.05%      2.38s 49.17%  command-line-arguments.(*simWorker).do
+     0.01s  0.21% 89.26%      2.39s 49.38%  command-line-arguments.(*simWorker).pass
+     0.01s  0.21% 89.46%      0.08s  1.65%  command-line-arguments.makeArchListOfPtrStructs
+     0.01s  0.21% 89.67%      1.10s 22.73%  github.com/cloudwego/frugal.EncodedSize
+     0.01s  0.21% 89.88%      1.09s 22.52%  github.com/cloudwego/frugal/internal/jit/codec.EncodedSize
+     0.01s  0.21% 90.08%      0.12s  2.48%  internal/runtime/maps.(*table).reset
+     0.01s  0.21% 90.29%      0.06s  1.24%  internal/runtime/maps.typedmemmove
+     0.01s  0.21% 90.50%      0.03s  0.62%  reflect.mapIterStart
+     0.01s  0.21% 90.70%      0.04s  0.83%  runtime.interhash
+     0.01s  0.21% 90.91%      0.03s  0.62%  runtime.mapIterNext
+     0.01s  0.21% 91.12%      0.07s  1.45%  runtime.mapassign_faststr
+     0.01s  0.21% 91.32%      0.04s  0.83%  runtime.newobject
+     0.01s  0.21% 91.53%      0.10s  2.07%  runtime.scanSpan
+     0.01s  0.21% 91.74%      0.18s  3.72%  runtime.systemstack
+     0.01s  0.21% 91.94%      0.05s  1.03%  runtime.wbBufFlush1
+         0     0% 91.94%      0.65s 13.43%  command-line-arguments.(*simTrace).validate

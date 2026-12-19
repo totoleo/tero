@@ -1,0 +1,3 @@
+profile,seeds,count,input_B,encoded_B,edited_B,evolved,mean_B,p50_B,p95_B,p99_B
+TrialR0,1,160,329566,329566,337239,0,2059.7875,218,10965,18820
+TrialR100,1,160,329566,329566,337239,0,2059.7875,218,10965,18820

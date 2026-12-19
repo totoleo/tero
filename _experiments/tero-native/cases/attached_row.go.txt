@@ -1,0 +1,38 @@
+// Keep a one-element row and its cleared table in the same slot. The
+// caller has already checked slice identity, capacity, range and renewal.
+var rowTableType = rtypeKey(reflect.TypeOf(map[string]string(nil)))
+
+func (s *reuseStash) keepRowTable(slot *map[string]string) bool {
+    if s.totalMaps == maxStashMaps || *slot == nil || len(*slot) > maxRowMapEntries {return false}
+    ptr := *(*unsafe.Pointer)(unsafe.Pointer(slot))
+    if s.renewStorage(ptr) || !s.markSeen(ptr){return false}
+    clearMap(*slot)
+    s.attached=append(s.attached,slot)
+    s.totalMaps++
+    s.totalSlices++
+    return true
+}
+
+func (s *reuseStash) popRowTable() *map[string]string {
+    last:=len(s.attached)-1
+    slot:=s.attached[last]
+    s.attached[last]=nil
+    s.attached=s.attached[:last]
+    s.totalMaps--
+    s.totalSlices--
+    return slot
+}
+
+// A failed pair probe has changed neither the slot nor the slab. Make
+// the original nil slot visible before falling back to the general decoder.
+func decodeRowTable(md *mapDesc, buf []byte,pos int, dst unsafe.Pointer, slab *noscanSlab, cur *decCtxBuf,depth int,s *reuseStash)(int,error){
+    slot:=s.popRowTable()
+    items:=unsafe.Slice((*unsafe.Pointer)(unsafe.Pointer(slot)),1)
+    *(*[]unsafe.Pointer)(dst)=items
+    if _,n:=tryStringMapInto(buf[pos:],slab,s,md.rtKey,*slot);n!=0{return pos+n,nil}
+    s.pushMap(md.rtKey,items[0])
+    items[0]=nil
+    raw,end,err:=decodeMap(md,buf,pos,slab,cur,depth,s)
+    if err==nil{items[0]=raw}
+    return end,err
+}

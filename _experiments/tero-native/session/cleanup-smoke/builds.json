@@ -1,0 +1,45 @@
+{
+  "sources": {
+    "release8": {
+      "complete": "f3333b0edffadd44ec3ccf3b3948cb739e6657c5dac45865bb954e8001cd4057",
+      "library": "70f36c80167306013c7907d6130d9b0dae070ca164f831e6500da77572131772",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "accepted": {
+      "complete": "11a4e68045b247d848ea4d3ad8e849db817c74641114982df518c8053a5e124b",
+      "library": "48a161eb2737f8943efbd82b912b9c40cefb972623cd7e990877675aa06fc624",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "revised": {
+      "complete": "3a4190af47a220ffe0b680beb342a2ba5d3b06569f114a6a3c7120ffe978b67e",
+      "library": "6101b2ba77cccce1c7a7ad46911ad225183877b5c10b1739541919a87759ca3e",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "safe8": {
+      "complete": "2c24e48b7cf078a4646dbd0196cc2307dc9a4b2f42364b2e249c0aaa5c66807d",
+      "library": "7651c7463ddf2e953206df77c628325dcd6bf3a929bea4b4d385b8eb4ca2b26a",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "countRows": {
+      "complete": "d296d9061322186cfd3e35edd66a989c4f67e68cec405f9f1e9667e048842272",
+      "library": "c6302d37a959f6a700513867110e1aad7e32db7678a4a49f0c98df7d7bb14b75",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "safeClean": {
+      "complete": "1cdcd5330aa53c81378352a83c0a41a7a8fc4eb1c2ad42fab2c4c0b85bbcc668",
+      "library": "c184dc973c098b313efedab0139c090f75f676849ad79286f4f2a1a3b5bf2b19",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "guardClean": {
+      "complete": "1cd996ae6363b5cf1e8ac8ac481686d4f767a25b82a07603542a704a2d5f7076",
+      "library": "f50d7355316addf5957804f2b30be6ea2ca64587263dd7020db14841e1fa450e",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    },
+    "countClean": {
+      "complete": "a735d5337d820c8316ed15525d956387039e5fc225fdab662104f881da7012fa",
+      "library": "0c4fc65b5828d9615ba8b481238cd8ca99aa1f4a9583c04b54b0c487ce2bc745",
+      "harness": "8a72f18556836680ea8b0a206b2436c41b17ac284e0c1b8bcb0758aa419978ae"
+    }
+  },
+  "compiler": "go version go1.26.12 linux/amd64"
+}

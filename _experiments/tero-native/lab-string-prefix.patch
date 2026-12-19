@@ -1,0 +1,169 @@
+diff --git a/internal/jit/codec/dec_runtime.go b/internal/jit/codec/dec_runtime.go
+--- a/internal/jit/codec/dec_runtime.go
++++ b/internal/jit/codec/dec_runtime.go
+@@ -999,6 +999,20 @@
+ 						ctx.SlabPos = int64(slab.pos)
+ 						top.Counter = 0
+ 						decodedInGo = true
++					} else if cnt > 16 && !slab.reusable {
++						advanced, done := fillStringPrefix(buf[ctx.IC:], unsafe.Slice((*string)(elemBase), cnt), slab)
++						ctx.IC += int64(advanced)
++						slabBase = unsafe.Pointer(unsafe.SliceData(slab.buf))
++						ctx.SlabPtr = uintptr(slabBase)
++						ctx.SlabPos = int64(slab.pos)
++						ctx.SlabCap = int64(len(slab.buf))
++						if done == cnt {
++							top.Counter = 0
++							decodedInGo = true
++						} else {
++							elemBase = unsafe.Add(elemBase, uintptr(done)*unsafe.Sizeof(""))
++							cnt -= done
++						}
+ 					}
+ 				case sliceAllocBinary:
+ 					var capN int
+@@ -3004,3 +3018,56 @@
+ 		return pos + consumed, err
+ 	}
+ }
++
++// fillStringPrefix completes a prefix of an owning list. On a miss the
++// original decoder resumes at the first unconsumed element, including its
++// length word. This preserves the partial result and error position.
++func fillStringPrefix(src []byte, dst []string, slab *noscanSlab) (int, int) {
++	used, done := 0, 0
++	rest := slab.buf[slab.pos:]
++	for ; done < len(dst); done++ {
++		if len(src)-used < 4 {
++			break
++		}
++		n := int(binary.BigEndian.Uint32(src[used:]))
++		data := src[used+4:]
++		if n == 0 {
++			dst[done] = ""
++			used += 4
++			continue
++		}
++		// Every following element has at least four length bytes. On
++		// valid input the bounded read stays inside this list, even if
++		// all remaining elements are empty. Check both slices as well.
++		// Reserve only n bytes and never touch a previously owned byte.
++		if n <= 64 && len(dst)-done > 16 && len(data) >= 64 && len(rest) >= 64 {
++			copy(rest[:64], data[:64])
++		} else {
++			if n > defaultSlabSize/2 || n > len(data) {
++				break
++			}
++			if n > len(rest) {
++				wipeStringTail(rest)
++				slab.pos = len(slab.buf) - len(rest)
++				slab.ensure(n, 1)
++				rest = slab.buf[slab.pos:]
++			}
++			copy(rest[:n], data[:n])
++		}
++		dst[done] = unsafe.String(unsafe.SliceData(rest), n)
++		rest = rest[n:]
++		used += 4 + n
++	}
++	wipeStringTail(rest)
++	slab.pos = len(slab.buf) - len(rest)
++	return used, done
++}
++
++// The next slab allocation must never inherit bytes read ahead by this
++// loop. At most 64-1 uncommitted bytes may have been touched.
++func wipeStringTail(rest []byte) {
++	if len(rest) > 64-1 {
++		rest = rest[:64-1]
++	}
++	clearSlice(rest)
++}
+diff --git a/internal/jit/codec/prefix_test.go b/internal/jit/codec/prefix_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/jit/codec/prefix_test.go
+@@ -0,0 +1,83 @@
++//go:build (arm64 || amd64) && !race
++
++/*
++ * Copyright 2026 CloudWeGo Authors
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package codec
++
++import (
++	"bytes"
++	"encoding/binary"
++	"runtime"
++	"strings"
++	"testing"
++
++	"github.com/stretchr/testify/require"
++)
++
++// Each destination reserves exactly its payload. Unused scratch must be
++// zero even when the next element is too large or the input is truncated.
++func TestStringPrefixSafety(t *testing.T) {
++	for _, width := range []int{0, 1, 31, 32, 33, 62, 63, 64, 65, 129, 2048} {
++		for _, where := range []int{0, 7, 16, 17, 33, 80} {
++			for _, remaining := range []int{0, 1, 32, 63, 64, 65, 113, 2048, 2247, 4080} {
++				prefix := bytes.Repeat([]byte{0x52}, defaultSlabSize-remaining)
++				end := bytes.Repeat([]byte{0x69}, 89)
++				raw := append(append(bytes.Clone(prefix), make([]byte, remaining)...), end...)
++				s := noscanSlab{buf: raw[:defaultSlabSize:defaultSlabSize], pos: len(prefix)}
++				names := make([]string, where)
++				for i := range names {
++					names[i] = "abcd"
++					if i%5 == 0 {
++						names[i] = strings.Repeat("x", width)
++					}
++					if i%6 == 4 {
++						names[i] = ""
++					}
++				}
++				msg := stringRunWire(names...)
++				total := len(msg)
++				msg = binary.BigEndian.AppendUint32(msg, 2049)
++				msg = append(msg, bytes.Repeat([]byte("z"), 2050)...)
++				dst := make([]string, where+20)
++				dst[where] = "untouched"
++				consumed, done := fillStringPrefix(msg, dst, &s)
++				require.Equal(t, total, consumed)
++				require.Equal(t, where, done)
++				require.Equal(t, "untouched", dst[where])
++				require.Equal(t, prefix, raw[:len(prefix)])
++				require.Equal(t, end, raw[defaultSlabSize:])
++				require.True(t, bytes.Equal(s.buf[s.pos:], make([]byte, len(s.buf)-s.pos)))
++				for i := range msg {
++					msg[i] = 0xcc
++				}
++				if where == 80 && remaining == 113 {
++					runtime.GC()
++				}
++				require.Equal(t, names, dst[:where])
++			}
++		}
++	}
++	wire := stringRunWire(strings.Repeat("t", 31), strings.Repeat("x", 64), "", "", "z")
++	for i := 0; i <= len(wire); i++ {
++		s := noscanSlab{buf: make([]byte, defaultSlabSize)}
++		dst := make([]string, 25)
++		n, count := fillStringPrefix(wire[:i], dst, &s)
++		require.LessOrEqual(t, n, i)
++		require.Equal(t, []int{0, 35, 103, 107, 111, 116}[count], n)
++		require.True(t, bytes.Equal(s.buf[s.pos:], make([]byte, len(s.buf)-s.pos)))
++	}
++}

@@ -1,0 +1,36 @@
+// The sequence of keys and number of containers stay fixed for Text.
+// Thin removes all entries without changing the number of maps.
+func sizeChallenge(obj any,profile string,index int){
+    thin:=strings.HasSuffix(profile,"Thin")
+    if !thin && (!strings.HasSuffix(profile,"Text") || index%2==0){return}
+    change:=func(row []map[string]string) {
+        for _,m:=range row {
+            for k,v:=range m {
+                if thin{delete(m,k)}else{m[k]=strings.Repeat(v,16)}
+            }
+        }
+    }
+    switch x:=obj.(type) {
+    case *simShort:
+        for _,row:=range x.Rows{for _,a:=range row{a.Name=strings.Repeat(a.Name,16)}}
+    case *simGroups:
+        for _,row:=range x.Rows{change(row)}
+    case *simDeep:
+        for _,row:=range x.Rows[0][0][0][0][0][0][0][0]{change(row)}
+    }
+}
+
+func padToBlock(trace *simTrace){
+    // The field includes its 3-byte header and 4-byte length.
+    for i:=range trace.frames{
+        f:=&trace.frames[i]
+        start:=65536-len(f.wire)
+        if start<7{panic("insufficient room")}
+        w:=make([]byte,65536)
+        size:=start-7
+        copy(w,[]byte{11,0x7f,0xf9,0,0,byte(size>>8),byte(size)})
+        copy(w[start:],f.wire)
+        f.evolved=true
+        f.wire=w
+    }
+}

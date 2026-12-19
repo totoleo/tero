@@ -1,0 +1,31 @@
+{
+  "weights": "0,1,0,0",
+  "shapes": "60,20,20",
+  "reuse": "0,50,100",
+  "targets": "count",
+  "candidate": "guard",
+  "writer": "sized",
+  "geometry": "fixed",
+  "keys": "mixed",
+  "spread": false,
+  "batch": 1600,
+  "evolve": 0,
+  "burst": 1,
+  "list_run": 64,
+  "seeds": "642371",
+  "rounds": 6,
+  "scale": 1.2,
+  "workers": 1,
+  "cpu": "2",
+  "smoke": true,
+  "config_only": false,
+  "aliases": [
+    "release8",
+    "revised"
+  ],
+  "heads": {
+    "PR8": "64e56ed263431dbca9890ab63ac633bf843f7ed8",
+    "perf/tero-eager-rows": "b74890fb9553a9a39119a7663894a2dbc064e211",
+    "perf/tero-row-guard": "ea0bc37d0db217ee7d6e725f1b3bfcc9effddb7c"
+  }
+}

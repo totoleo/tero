@@ -1,0 +1,13 @@
+version,case,runs,after_1_B,after_68_B,after_1024_B,dropped_B
+linkedRows,control,5,0.0,0.5,0.5,-24215.5
+linkedRows,leaf-crop,5,131088.0,0.0,0.0,-24216.0
+linkedRows,leaf-interior,5,262120.0,0.0,0.0,-24216.0
+linkedRows,map-crop,5,131400.0,80.75,88.0,-23336.0
+linkedRows,nested-crop,5,131400.0,82.25,88.0,-23048.0
+linkedRows,nested-outer,5,262464.0,77.0,88.0,-23048.0
+pairedRows,control,5,0.0,0.5,0.5,-24215.5
+pairedRows,leaf-crop,5,131088.0,0.0,0.0,-24216.0
+pairedRows,leaf-interior,5,262120.0,0.0,0.0,-24216.0
+pairedRows,map-crop,5,131400.0,82.5,88.0,-23336.0
+pairedRows,nested-crop,5,131400.0,82.0,88.0,-23048.0
+pairedRows,nested-outer,5,262464.0,81.0,88.0,-23048.0

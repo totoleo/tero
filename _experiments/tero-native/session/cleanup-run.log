@@ -1,0 +1,63 @@
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS full package suites and storage ownership safeClean
+PASS full package suites and storage ownership guardClean
+PASS full package suites and storage ownership countClean
+PASS item values and truncated prefixes release8
+PASS item values and truncated prefixes safeClean
+PASS item values and truncated prefixes guardClean
+PASS item values and truncated prefixes countClean
+built safe8
+built safeClean
+built revised
+built guardClean
+start 533297 Long
+PASS 4 versions and equal timed inputs
+PASS list payload retention 14
+verified release8 c4cc48a2880e48f65f5badfaba39541b325b8a427476c3d71703079cadbc352c
+verified accepted 00a6d7286db867197632e2d825c168c0da654541c350603e8ca3b3a5b87e9527
+PASS full package suites and storage ownership safeClean
+PASS full package suites and storage ownership guardClean
+PASS full package suites and storage ownership countClean
+PASS item values and truncated prefixes release8
+PASS item values and truncated prefixes safeClean
+PASS item values and truncated prefixes guardClean
+PASS item values and truncated prefixes countClean
+built safe8
+built safeClean
+built revised
+built guardClean
+start 533297 Long
+start 533297 SpreadLong
+start 533297 Short
+start 533297 Feed
+start 533297 Fleet
+start 533297 Plan10
+start 533297 Plus20Drift
+start 533297 GroupsWide
+start 556093 Long
+start 556093 GroupsWide
+start 556093 Plus20Drift
+start 556093 Plan10
+start 556093 Fleet
+start 556093 Feed
+start 556093 Short
+start 556093 SpreadLong
+start 574907 Short
+start 574907 Feed
+start 574907 Fleet
+start 574907 Plan10
+start 574907 Plus20Drift
+start 574907 GroupsWide
+start 574907 Long
+start 574907 SpreadLong
+start 599801 Short
+start 599801 SpreadLong
+start 599801 Long
+start 599801 GroupsWide
+start 599801 Plus20Drift
+start 599801 Plan10
+start 599801 Fleet
+start 599801 Feed
+PASS 4 versions and equal timed inputs
+PASS list payload retention 14

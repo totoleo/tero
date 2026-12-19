@@ -1,0 +1,152 @@
+package tests
+
+import (
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
+	"testing"
+)
+
+// Arrange only the two existing list queues. Short and long messages keep
+// their own relative order. The generator runs before the timed calls.
+func simSeries(frames []simFrame, run int) {
+	if run < 1 {
+		return
+	}
+	var short, long []simFrame
+	var positions []int
+	for i, f := range frames {
+		switch f.kind {
+		case "ListOfPtrStructs_8":
+			short = append(short, f)
+		case "ListOfPtrStructs_64":
+			long = append(long, f)
+		default:
+			continue
+		}
+		positions = append(positions, i)
+	}
+	if len(short) == 0 || len(long) == 0 {
+		return
+	}
+	groups := (len(long) + run - 1) / run
+	if groups > len(short) {
+		groups = len(short)
+	}
+	pos := 0
+	for group := 0; group < groups; group++ {
+		for _, queue := range [][]simFrame{short, long} {
+			for _, f := range queue[len(queue)*group/groups : len(queue)*(group+1)/groups] {
+				frames[positions[pos]] = f
+				pos++
+			}
+		}
+	}
+}
+
+type seriesMarks struct {
+	Short, Long, Changes int
+}
+
+func (m *seriesMarks) add(big bool, first, prev *bool) {
+	if m.Short+m.Long == 0 {
+		*first = big
+	} else if big != *prev {
+		m.Changes++
+	}
+	*prev = big
+	if big {
+		m.Long++
+	} else {
+		m.Short++
+	}
+}
+
+type seriesInfo struct {
+	All, Reused                        seriesMarks
+	ShortHash, LongHash, PositionsHash string
+}
+
+// Count each worker separately, including the wrap-around to its next pass.
+// Observe which messages actually take the reusable path, not just the
+// requested percentage. The hashes identify the inputs before timing.
+func simSeriesInfo(t *simTrace) seriesInfo {
+	var info seriesInfo
+	var first, prev, firstR, prevR bool
+	other, short, long := sha256.New(), sha256.New(), sha256.New()
+	for i, f := range t.frames {
+		dst := other
+		fmt.Fprintf(other, "%d/", i)
+		if x, ok := f.value.(*ArchListOfPtrStructs); ok {
+			big := len(x.Items) >= 32
+			if big != (f.kind == "ListOfPtrStructs_64") {
+				panic("unexpected list width")
+			}
+			info.All.add(big, &first, &prev)
+			if f.loan {
+				info.Reused.add(big, &firstR, &prevR)
+			}
+			if big {
+				dst = long
+			} else {
+				dst = short
+			}
+			fmt.Fprint(other, "L;")
+		}
+		fmt.Fprintf(dst, "%q/%q/%q/%v/%d/", f.service, f.kind, f.variant, f.evolved, f.size)
+		var buf [8]byte
+		binary.BigEndian.PutUint64(buf[:], uint64(len(f.wire)))
+		dst.Write(buf[:])
+		dst.Write(f.wire)
+	}
+	if first != prev {
+		info.All.Changes++
+	}
+	if firstR != prevR {
+		info.Reused.Changes++
+	}
+	info.ShortHash = fmt.Sprintf("%x", short.Sum(nil))
+	info.LongHash = fmt.Sprintf("%x", long.Sum(nil))
+	info.PositionsHash = fmt.Sprintf("%x", other.Sum(nil))
+	return info
+}
+
+func TestSyntheticListSeries(t *testing.T) {
+	for _, size := range [][2]int{{0, 0}, {0, 2}, {2, 0}, {7, 9}, {27, 11}, {6, 6}} {
+		var src []simFrame
+		push := func(kind string, n int) {
+			v := &ArchListOfPtrStructs{Items: make([]*ArchListItem, n)}
+			src = append(src, simFrame{kind: kind, value: v, loan: len(src)%3 != 0, wire: []byte{byte(len(src)), byte(n)}})
+		}
+		for i := 0; i < size[0]; i++ {
+			push("ListOfPtrStructs_8", 6)
+		}
+		src = append(src, simFrame{kind: "other", wire: []byte("position")})
+		for i := 0; i < size[1]; i++ {
+			push("ListOfPtrStructs_64", 80)
+		}
+		original := simSeriesInfo(&simTrace{frames: src})
+		for _, run := range []int{0, 1, 2, 8, 64} {
+			a := append([]simFrame(nil), src...)
+			simSeries(a, run)
+			x := simSeriesInfo(&simTrace{frames: a})
+			if a[size[0]].kind != "other" || x.PositionsHash != original.PositionsHash || x.ShortHash != original.ShortHash || x.LongHash != original.LongHash || x.All.Short != size[0] || x.All.Long != size[1] {
+				t.Fatal(size, run, x)
+			}
+			want := 0
+			if size[0] > 0 && size[1] > 0 {
+				want = 2
+				if run > 0 {
+					count := (size[1] + run - 1) / run
+					if count > size[0] {
+						count = size[0]
+					}
+					want = 2 * count
+				}
+			}
+			if x.All.Changes != want || x.Reused.Changes%2 != 0 || x.Reused.Changes > x.All.Changes {
+				t.Fatal("changes", size, run, want, x)
+			}
+		}
+	}
+}

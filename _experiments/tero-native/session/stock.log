@@ -1,0 +1,56 @@
+start 1223 Groups accepted loopFold loopPacked loopRows
+done 1223 Groups 21.7 s
+start 1223 GroupsStable accepted loopFold loopPacked loopRows
+done 1223 GroupsStable 19.6 s
+start 1223 GroupsChurn accepted loopFold loopPacked loopRows
+done 1223 GroupsChurn 23.6 s
+start 1223 Ten accepted loopFold loopPacked loopRows
+done 1223 Ten 19.8 s
+start 1223 Long accepted loopFold loopPacked loopRows
+done 1223 Long 29.5 s
+start 1223 Fleet accepted loopFold loopPacked loopRows
+done 1223 Fleet 11.6 s
+start 1223 Plus20 accepted loopFold loopPacked loopRows
+done 1223 Plus20 12.6 s
+start 3451 Groups accepted loopFold loopPacked loopRows
+done 3451 Groups 23.2 s
+start 3451 Plus20 accepted loopFold loopPacked loopRows
+done 3451 Plus20 12.5 s
+start 3451 Fleet accepted loopFold loopPacked loopRows
+done 3451 Fleet 11.6 s
+start 3451 Long accepted loopFold loopPacked loopRows
+done 3451 Long 28.5 s
+start 3451 Ten accepted loopFold loopPacked loopRows
+done 3451 Ten 19.2 s
+start 3451 GroupsChurn accepted loopFold loopPacked loopRows
+done 3451 GroupsChurn 23.6 s
+start 3451 GroupsStable accepted loopFold loopPacked loopRows
+done 3451 GroupsStable 20.9 s
+start 6521 GroupsChurn accepted loopFold loopPacked loopRows
+done 6521 GroupsChurn 30.7 s
+start 6521 Ten accepted loopFold loopPacked loopRows
+done 6521 Ten 19.5 s
+start 6521 Long accepted loopFold loopPacked loopRows
+done 6521 Long 28.3 s
+start 6521 Fleet accepted loopFold loopPacked loopRows
+done 6521 Fleet 11.7 s
+start 6521 Plus20 accepted loopFold loopPacked loopRows
+done 6521 Plus20 12.6 s
+start 6521 Groups accepted loopFold loopPacked loopRows
+done 6521 Groups 21.7 s
+start 6521 GroupsStable accepted loopFold loopPacked loopRows
+done 6521 GroupsStable 19.1 s
+start 7691 GroupsChurn accepted loopFold loopPacked loopRows
+done 7691 GroupsChurn 24.8 s
+start 7691 GroupsStable accepted loopFold loopPacked loopRows
+done 7691 GroupsStable 21.4 s
+start 7691 Groups accepted loopFold loopPacked loopRows
+done 7691 Groups 21.9 s
+start 7691 Plus20 accepted loopFold loopPacked loopRows
+done 7691 Plus20 13.3 s
+start 7691 Fleet accepted loopFold loopPacked loopRows
+done 7691 Fleet 14.8 s
+start 7691 Long accepted loopFold loopPacked loopRows
+done 7691 Long 29.5 s
+start 7691 Ten accepted loopFold loopPacked loopRows
+done 7691 Ten 19.5 s

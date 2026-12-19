@@ -1,0 +1,53 @@
+// The list is the first eligible aggregate in the root. Only specialize
+// children with a string list and string map, and no nested struct storage.
+// The check is run while the reusable plan is built.
+func childLimitHeader(p *reusePlan) uint32 {
+    if p.trackStructRanges || len(p.fields)==0{return 0}
+    f:=&p.fields[0]
+    if f.kind!=reuseFieldSlice || f.sliceKind!=reuseSlicePtrStruct ||
+        f.subPlan==p || f.subPlan==nil || len(f.subPlan.fields)!=2 {return 0}
+    var list,table bool
+    for _,h:=range f.subPlan.fields{
+        if h.kind==reuseFieldSlice && h.ft==reflect.TypeOf([]string(nil)){list=true}
+        if h.kind==reuseFieldMap && h.ft==reflect.TypeOf(map[string]string(nil)){table=true}
+    }
+    if !list||!table{return 0}
+    fields,err:=defs.ResolveFields(p.vt)
+    if err!=nil{return 0}
+    for _,g:=range fields{
+        if uintptr(g.F)==f.offset && g.Type.T==defs.T_list && g.Type.S==f.ft{
+            return uint32(defs.T_list)<<24|uint32(g.ID)<<8|uint32(defs.T_struct)
+        }
+    }
+    return 0
+}
+
+// Interpret at most the first eight bytes. This bounds recycling only.
+// All tags, lengths, incomplete objects and errors still go through the VM.
+func childRequest(header uint32,buf []byte) int{
+    if header==0||len(buf)<8||binary.BigEndian.Uint32(buf)!=header{return -1}
+    n:=int(binary.BigEndian.Uint32(buf[4:]))
+    if n>=maxStashSlices||n>len(buf)-8{return -1}
+    return n
+}
+
+func harvestChildList(child *reusePlan,ptrs []unsafe.Pointer,s *reuseStash,n int) {
+    // This is the first aggregate and contains only *leaf. The known
+    // storage inside each leaf is []string and map[string]string.
+    // No struct can overlap another object except by pointer equality.
+    // Do not admit a new pointer when markSeen rejects it. Do zero it
+    // because a sibling in the output can keep its whole array alive.
+    // No pointers are popped or decoded during this pass.
+    if n<0 || n>=len(ptrs) { n=len(ptrs) }
+    PREFIX
+    for _,p:=range ptrs{
+        if p==nil{continue}
+        depth:=1
+        if SKIP{depth=maxHarvestDepth}
+        before:=s.totalStructs
+        harvestPtrStruct(child,p,s,depth)
+        if s.totalStructs==before{zeroStruct(child,p)}
+        AFTER
+    }
+}
+
