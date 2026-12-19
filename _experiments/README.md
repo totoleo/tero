@@ -1,5 +1,7 @@
 # Tero 合成负载实验归档
 
+[实验复盘](retrospective/README.md) · [离线 HTML](retrospective/report.html) · [20 条经验与成立条件](retrospective/evidence/conditions.csv) · [五个 Codex 技能](../.agents/skills)
+
 代码对应 [PR #8](https://github.com/totoleo/tero/pull/8) 的 f4f41f1，性能基线为 64e56ed。所有消息均由本地生成。服务占比是一组假设，未采集或下载线上流量。
 
 ## 如何查找记录

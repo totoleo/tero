@@ -1,0 +1,6 @@
+family	time_pct	modeled_x	ceiling_x
+Nested	31.9863	1.4043	1.4703
+Lists	44.0909	1.6579	1.7886
+Matrix	10.7376	1.1070	1.1203
+Primitives	2.6442	1.0244	1.0272
+Others	9.5790	1.0943	1.1059
