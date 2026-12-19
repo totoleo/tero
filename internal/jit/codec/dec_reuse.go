@@ -48,7 +48,6 @@ type mapBucket struct {
 
 type sliceItem struct {
 	data unsafe.Pointer
-	end  uintptr
 	cap  int
 }
 
@@ -68,17 +67,20 @@ type seenEntry struct {
 }
 
 type reuseStash struct {
-	maps         []mapBucket
-	slices       []sliceBucket
-	structs      []structBucket
-	totalMaps    int
-	totalSlices  int
-	totalStructs int
-	gen          uint32
-	mapIterBusy  bool
-	tmpPtr       unsafe.Pointer
-	mapIter      reflect.MapIter
-	seen         [seenTableSize]seenEntry
+	trackStructRanges bool
+	bits              [64]uint64
+	ranges            []reuseRange
+	maps              []mapBucket
+	slices            []sliceBucket
+	structs           []structBucket
+	totalMaps         int
+	totalSlices       int
+	totalStructs      int
+	gen               uint32
+	mapIterBusy       bool
+	tmpPtr            unsafe.Pointer
+	mapIter           reflect.MapIter
+	seen              [seenTableSize]seenEntry
 }
 
 func (s *reuseStash) nextGen() {
@@ -159,38 +161,63 @@ func sliceByteEnd(data unsafe.Pointer, c int, elemSize uintptr) (uintptr, bool) 
 	return start + span, true
 }
 
-func (s *reuseStash) overlapsSlice(data unsafe.Pointer, c int, elemSize uintptr) bool {
-	if s.totalSlices == 0 {
+// Half-open byte range. Only compare these addresses during harvesting.
+// The root and typed buckets keep the reusable allocations alive.
+type reuseRange struct{ lo, hi uintptr }
+
+// reserve rejects storage already claimed for another result. In particular,
+// the start of an embedded field or a list element can differ from the start
+// of its containing allocation, so markSeen alone cannot detect the overlap.
+func (s *reuseStash) reserve(data unsafe.Pointer, n int, width uintptr) bool {
+	end, ok := sliceByteEnd(data, n, width)
+	if !ok {
 		return false
 	}
-	end, ok := sliceByteEnd(data, c, elemSize)
-	if !ok {
-		return true
-	}
 	start := uintptr(data)
-	for i := range s.slices {
-		items := s.slices[i].items
-		for j := range items {
-			it := items[j]
-			if uintptr(it.data) < end && start < it.end {
-				return true
+	if s.markBlocks(start, end) {
+		for _, other := range s.ranges {
+			if start < other.hi && other.lo < end {
+				return false
 			}
 		}
 	}
-	return false
+	s.ranges = append(s.ranges, reuseRange{start, end})
+	return true
 }
 
-func (s *reuseStash) pushSlice(elemRT uintptr, data unsafe.Pointer, c int, elemSize uintptr) {
-	if s.totalSlices >= maxStashSlices || c <= 0 || data == nil {
-		return
+// markBlocks sets one bit per touched eight-byte block. Each 512-byte
+// region maps to one word. Mixing higher address bits reduces collisions
+// between aligned allocations. Collisions, including those introduced by
+// rejected candidates, only cause an exact range check.
+func (s *reuseStash) markBlocks(start, end uintptr) bool {
+	first, last := start>>3, (end-1)>>3
+	conflict := false
+	// Bound the work for very large backing arrays.
+	if last-first >= 64*uintptr(len(s.bits)) {
+		for i := range s.bits {
+			s.bits[i] = ^uint64(0)
+		}
+		return true
 	}
-	end, ok := sliceByteEnd(data, c, elemSize)
-	if !ok {
-		return
+	for first <= last {
+		i := ((first >> 6) ^ (first >> 14)) & (uintptr(len(s.bits)) - 1)
+		mask := ^uint64(0) << (first & 63)
+		if first>>6 == last>>6 {
+			mask &= ^uint64(0) >> (63 - (last & 63))
+		}
+		if s.bits[i]&mask != 0 {
+			conflict = true
+		}
+		s.bits[i] |= mask
+		first = (first | 63) + 1
 	}
+	return conflict
+}
+
+func (s *reuseStash) pushSlice(elemRT uintptr, data unsafe.Pointer, c int) {
 	for i := range s.slices {
 		if s.slices[i].elemRT == elemRT {
-			s.slices[i].items = append(s.slices[i].items, sliceItem{data: data, end: end, cap: c})
+			s.slices[i].items = append(s.slices[i].items, sliceItem{data: data, cap: c})
 			s.totalSlices++
 			return
 		}
@@ -198,7 +225,7 @@ func (s *reuseStash) pushSlice(elemRT uintptr, data unsafe.Pointer, c int, elemS
 	if len(s.slices) >= maxStashBuckets {
 		return
 	}
-	s.slices = append(s.slices, sliceBucket{elemRT: elemRT, items: []sliceItem{{data: data, end: end, cap: c}}})
+	s.slices = append(s.slices, sliceBucket{elemRT: elemRT, items: []sliceItem{{data: data, cap: c}}})
 	s.totalSlices++
 }
 
@@ -278,6 +305,10 @@ func (s *reuseStash) hasStruct(rt uintptr) bool {
 }
 
 func (s *reuseStash) wipe() {
+	if len(s.ranges) > 0 {
+		s.ranges = s.ranges[:0]
+		s.bits = [64]uint64{}
+	}
 	if s.totalMaps > 0 {
 		for i := range s.maps {
 			raws := s.maps[i].raws
@@ -314,6 +345,7 @@ func (s *reuseStash) wipe() {
 
 func (s *reuseStash) reset() {
 	s.wipe()
+	s.ranges = nil
 	s.maps = nil
 	s.slices = nil
 	s.structs = nil
@@ -400,18 +432,48 @@ type reuseField struct {
 }
 
 type reusePlan struct {
-	vt            reflect.Type
-	rtKey         uintptr
-	size          uintptr
-	hasContainers bool
-	isNoscan      bool
-	fields        []reuseField
+	trackStructRanges bool
+	vt                reflect.Type
+	rtKey             uintptr
+	size              uintptr
+	hasContainers     bool
+	isNoscan          bool
+	fields            []reuseField
 }
 
 var (
 	reusePlanMu  sync.Mutex
 	reusePlanMap = make(map[reflect.Type]*reusePlan)
 )
+
+// A struct pointer can refer to the interior of an inline aggregate
+// or to an element of a struct slice. Include untagged and unexported
+// fields, since the decoder clears the whole struct. For pointer-only
+// relationships markSeen is sufficient. Slices always use capacity checks.
+func needsStructRanges(t reflect.Type, seen map[reflect.Type]bool) bool {
+	if seen[t] {
+		return false
+	}
+	seen[t] = true
+	switch t.Kind() {
+	case reflect.Array:
+		return true
+	case reflect.Struct:
+		for i := 0; i < t.NumField(); i++ {
+			f := t.Field(i).Type
+			if f.Kind() == reflect.Struct || needsStructRanges(f, seen) {
+				return true
+			}
+		}
+	case reflect.Map:
+		return needsStructRanges(t.Key(), seen) || needsStructRanges(t.Elem(), seen)
+	case reflect.Slice:
+		return t.Elem().Kind() == reflect.Struct || needsStructRanges(t.Elem(), seen)
+	case reflect.Pointer:
+		return needsStructRanges(t.Elem(), seen)
+	}
+	return false
+}
 
 func getReusePlan(prog *decProg) *reusePlan {
 	if p := prog.reusePlan.Load(); p != nil {
@@ -568,10 +630,11 @@ func buildReusePlanLocked(vt reflect.Type) *reusePlan {
 		return p
 	}
 	plan := &reusePlan{
-		vt:       vt,
-		rtKey:    rtypeKey(vt),
-		size:     vt.Size(),
-		isNoscan: isNoscanType(vt),
+		vt:                vt,
+		rtKey:             rtypeKey(vt),
+		trackStructRanges: needsStructRanges(vt, make(map[reflect.Type]bool)),
+		size:              vt.Size(),
+		isNoscan:          isNoscanType(vt),
 	}
 	// Register before recursing to handle cyclic/self-referential structs safely.
 	reusePlanMap[vt] = plan
@@ -583,8 +646,16 @@ func buildReusePlanLocked(vt reflect.Type) *reusePlan {
 	n := vt.NumField()
 	for i := 0; i < n; i++ {
 		f := vt.Field(i)
-		if f.PkgPath != "" {
-			continue // skip unexported fields
+		// Match the field selection in defs.DoResolveFields. A reset
+		// clears the entire destination, but must not clear or reuse
+		// objects reached only through fields absent from the schema.
+		if f.Anonymous || f.PkgPath != "" {
+			continue
+		}
+		if _, ok := f.Tag.Lookup("frugal"); !ok {
+			if _, ok := f.Tag.Lookup("thrift"); !ok {
+				continue
+			}
 		}
 		ft := f.Type
 		switch ft.Kind() {
@@ -665,11 +736,11 @@ func clearAndPushStrSlice(v []string, stash *reuseStash) {
 		return
 	}
 	data := unsafe.Pointer(unsafe.SliceData(v))
-	if data == nil || !stash.markSeen(data) || stash.overlapsSlice(data, c, unsafe.Sizeof("")) {
+	if data == nil || !stash.markSeen(data) || !stash.reserve(data, c, unsafe.Sizeof("")) {
 		return
 	}
 	clearSlice(v)
-	stash.pushSlice(stringElemKey, data, c, unsafe.Sizeof(""))
+	stash.pushSlice(stringElemKey, data, c)
 }
 
 //go:noinline
@@ -891,7 +962,7 @@ func zeroStruct(plan *reusePlan, ptr unsafe.Pointer) {
 }
 
 func harvestPtrStruct(plan *reusePlan, ptr unsafe.Pointer, stash *reuseStash, depth int) {
-	if ptr == nil || !stash.markSeen(ptr) {
+	if ptr == nil || !stash.markSeen(ptr) || (stash.trackStructRanges && !stash.reserve(ptr, 1, plan.size)) {
 		return
 	}
 	if depth < maxHarvestDepth && plan.hasContainers {
@@ -918,7 +989,13 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
 			if hdr.cap <= 0 || hdr.data == nil || !stash.markSeen(hdr.data) {
 				continue
 			}
-			keepSlice := stash.totalSlices < maxStashSlices && !stash.overlapsSlice(hdr.data, hdr.cap, f.elemSize)
+			keepSlice := stash.totalSlices < maxStashSlices && stash.reserve(hdr.data, hdr.cap, f.elemSize)
+			// Reserve the full capacity before descending. A nested slice
+			// can start inside this range, even past the parent's length.
+			// Nothing is popped until the entire harvest is complete.
+			if keepSlice {
+				stash.pushSlice(f.elemKey, hdr.data, hdr.cap)
+			}
 			switch f.sliceKind {
 			case reuseSliceNoscan:
 				// Noscan elements contain 0 GC pointers and ExitAllocSlice overwrites [0:cnt].
@@ -988,9 +1065,6 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
 					}
 				}
 			}
-			if keepSlice {
-				stash.pushSlice(f.elemKey, hdr.data, hdr.cap, f.elemSize)
-			}
 		case reuseFieldPtrStruct:
 			subPtr := *(*unsafe.Pointer)(fieldPtr)
 			if subPtr != nil {
@@ -1006,7 +1080,10 @@ func harvestFields(plan *reusePlan, base unsafe.Pointer, stash *reuseStash, dept
 
 func harvestAndZeroRoot(plan *reusePlan, root unsafe.Pointer, stash *reuseStash) {
 	stash.markSeen(root)
-	harvestFields(plan, root, stash, 0)
+	stash.trackStructRanges = plan.trackStructRanges
+	if !stash.trackStructRanges || stash.reserve(root, 1, plan.size) {
+		harvestFields(plan, root, stash, 0)
+	}
 	zeroStruct(plan, root)
 }
 

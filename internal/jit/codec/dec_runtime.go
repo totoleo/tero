@@ -842,10 +842,12 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 				case 1:
 					*(*[]byte)(dst) = cp
 				case 2:
-					slot := (*string)(slab.allocStrSlot())
+					// A pointer into strBuf keeps every slot alive, including
+					// slots filled by later decodes. Keep large payloads out
+					// of that shared array in the owning decoder.
+					slot := new(string)
 					*slot = unsafe.String(unsafe.SliceData(cp), n)
 					*(*unsafe.Pointer)(dst) = unsafe.Pointer(slot)
-					syncStrSlabCtx(ctx, slab)
 				}
 			}
 			ctx.IC += 4 + int64(n)
