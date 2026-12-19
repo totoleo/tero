@@ -61,6 +61,8 @@ type encProg struct {
 	strLit      [][]byte // keep pinned while entryPC is live
 	opts        opts.Options
 	encSizeHint atomic.Uint32
+	appendField appendField
+	emptySizes  atomic.Pointer[appendSizes]
 	flatLists   []payloadListTerm
 }
 
@@ -98,6 +100,7 @@ func loadEncoder(ir *encIR, vt reflect.Type, o opts.Options) (*encProg, error) {
 	}
 	atomic.AddUint64(&EncTypeCount, 1)
 	return &encProg{
+		appendField: ir.appendField,
 		entryPC:     pc,
 		leafPC:      leafPC,
 		vt:          vt,
@@ -375,8 +378,15 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
 
 	base := len(dst)
 	avail := cap(dst) - base
-	hint := int(prog.encSizeHint.Load())
+	hintSlot := &prog.encSizeHint
+	hint := int(hintSlot.Load())
 	if avail == 0 || (base > 0 && hint > 0 && avail < hint) {
+		// Only choose a size class when the caller has no storage at all.
+		// Keep the existing behavior for prefixes and reusable buffers.
+		if base == 0 && prog.appendField.index != 0 {
+			hintSlot = prog.emptyHint(val)
+			hint = int(hintSlot.Load())
+		}
 		need := hint
 		if need == 0 {
 			if prog.flatMeasure {
@@ -390,7 +400,7 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
 				need = sz
 				if sz > 0 && sz <= maxAdaptiveEncHint {
 					h := roundEncHint(sz)
-					prog.encSizeHint.Store(h)
+					hintSlot.Store(h)
 					hint = int(h)
 				}
 			} else {
@@ -411,7 +421,7 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
 	n, err := runEncode(prog, out, nil, wp)
 	if err == nil {
 		if n <= maxAdaptiveEncHint && (n > hint || (hint > 0 && n < hint>>1)) {
-			prog.encSizeHint.Store(roundEncHint(n))
+			hintSlot.Store(roundEncHint(n))
 		}
 		runtime.KeepAlive(val)
 		runtime.KeepAlive(directSlot)
@@ -426,7 +436,7 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
 			return dst[:base], merr
 		}
 		if exact <= maxAdaptiveEncHint && (exact > hint || (hint > 0 && exact < hint>>1)) {
-			prog.encSizeHint.Store(roundEncHint(exact))
+			hintSlot.Store(roundEncHint(exact))
 		}
 		if base == 0 {
 			dst = make([]byte, 0, exact)

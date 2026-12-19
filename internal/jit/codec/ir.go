@@ -535,6 +535,7 @@ type payloadListTerm struct {
 }
 
 type encIR struct {
+	appendField appendField
 	ins         []encInstr
 	maps        []*mapDesc
 	defers      []reflect.Type
@@ -1019,6 +1020,9 @@ func (c *encCompiler) encodeStruct(sp int, vt *defs.Type, startpc int) {
 	fvs, err := defs.ResolveFields(vt.S)
 	if err != nil {
 		panic(err)
+	}
+	if sp == 0 && len(c.active) == 1 {
+		c.ir.appendField = selectAppendField(vt.S, fvs)
 	}
 	curOff := int64(0)
 	for i := 0; i < len(fvs); {
