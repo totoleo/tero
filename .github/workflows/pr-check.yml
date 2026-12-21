@@ -31,3 +31,6 @@ jobs:
         with:
           version: latest
           only-new-issues: true
+
+      - name: Check Public API Freeze
+        run: go run ./internal/tools/apilint

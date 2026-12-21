@@ -21,6 +21,7 @@ package codec
 import (
 	"unsafe"
 
+	"github.com/cloudwego/frugal/internal/defs"
 	"github.com/cloudwego/frugal/internal/jit/vm"
 )
 
@@ -611,19 +612,52 @@ func (g *encGenA64) emitInstr(in encInstr) {
 		g.a.b(g.lbl[in.to])
 		g.a.bind(lDone)
 	case eMeasureMap:
-		g.a.movImm(aX1, uint64(in.iv))
-		g.a.str(aX1, e64CTX, vm.EncOffArg0)
-		lRes := g.a.newLabel()
-		g.emitVMExit(vm.ExitMeasureMap, lRes)
-		g.a.bind(lRes)
-		g.emitLoadCtx()
+		md := g.ir.maps[in.iv]
+		if spec, ok := swissJITSpecFor(md); ok {
+			g.emitMeasureSwissMap(spec, in.iv)
+		} else {
+			lNonNil := g.a.newLabel()
+			lDone := g.a.newLabel()
+			g.a.ldr(aX1, e64WP, 0)
+			g.a.cbnz(aX1, lNonNil)
+			g.a.addImm(e64POS, e64POS, 6, aX7)
+			g.a.b(lDone)
+			g.a.bind(lNonNil)
+			g.a.movImm(aX1, uint64(in.iv))
+			g.a.str(aX1, e64CTX, vm.EncOffArg0)
+			lRes := g.a.newLabel()
+			g.emitVMExit(vm.ExitMeasureMap, lRes)
+			g.a.bind(lRes)
+			g.emitLoadCtx()
+			g.a.bind(lDone)
+		}
 	case eEncodeMap:
-		g.a.movImm(aX1, uint64(in.iv))
-		g.a.str(aX1, e64CTX, vm.EncOffArg0)
-		lRes := g.a.newLabel()
-		g.emitVMExit(vm.ExitEncodeMap, lRes)
-		g.a.bind(lRes)
-		g.emitLoadCtx()
+		md := g.ir.maps[in.iv]
+		if spec, ok := swissJITSpecFor(md); ok {
+			g.emitEncodeSwissMap(md, spec, in.iv)
+		} else {
+			lNonNil := g.a.newLabel()
+			lDone := g.a.newLabel()
+			g.a.ldr(aX1, e64WP, 0)
+			g.a.cbnz(aX1, lNonNil)
+			g.a.subReg(aX2, e64BLEN, e64POS)
+			g.a.cmpImm(aX2, 6, aX7)
+			g.a.bCond(aLO, g.lNoMem)
+			g.a.addReg(aX2, e64BUF, e64POS)
+			g.a.movImm(aX1, uint64(md.kTag)|(uint64(md.vTag)<<8))
+			g.a.strh(aX1, aX2, 0)
+			g.a.sturw(aXZR, aX2, 2)
+			g.a.addImm(e64POS, e64POS, 6, aX7)
+			g.a.b(lDone)
+			g.a.bind(lNonNil)
+			g.a.movImm(aX1, uint64(in.iv))
+			g.a.str(aX1, e64CTX, vm.EncOffArg0)
+			lRes := g.a.newLabel()
+			g.emitVMExit(vm.ExitEncodeMap, lRes)
+			g.a.bind(lRes)
+			g.emitLoadCtx()
+			g.a.bind(lDone)
+		}
 	case eEncodeDefer:
 		g.a.movImm(aX1, uint64(in.iv))
 		g.a.str(aX1, e64CTX, vm.EncOffArg0)
@@ -643,6 +677,273 @@ func (g *encGenA64) emitInstr(in encInstr) {
 		g.a.bind(lRes)
 		g.emitLoadCtx()
 	}
+}
+
+// emitMulConst computes dst = src * mult for mult in {8, 12, 16}. dst must not alias src.
+func (g *encGenA64) emitMulConst(dst, src a64Reg, mult int64) {
+	switch mult {
+	case 8:
+		g.a.lslImm(dst, src, 3)
+	case 12:
+		g.a.lslImm(dst, src, 1)
+		g.a.addReg(dst, dst, src)
+		g.a.lslImm(dst, dst, 2)
+	case 16:
+		g.a.lslImm(dst, src, 4)
+	default:
+		g.a.movImm(dst, uint64(mult))
+		g.a.mulReg(dst, src, dst)
+	}
+}
+
+// emitSwissSlotAddr computes slotReg = baseReg + idxReg * stride for stride in {8, 16, 24, 32}.
+// Clobbers idxReg and aX2.
+func (g *encGenA64) emitSwissSlotAddr(slotReg, baseReg, idxReg a64Reg, stride int64) {
+	switch stride {
+	case 8:
+		g.a.lslImm(idxReg, idxReg, 3)
+	case 16:
+		g.a.lslImm(idxReg, idxReg, 4)
+	case 24:
+		g.a.lslImm(aX2, idxReg, 1)
+		g.a.addReg(idxReg, idxReg, aX2)
+		g.a.lslImm(idxReg, idxReg, 3)
+	case 32:
+		g.a.lslImm(idxReg, idxReg, 5)
+	}
+	g.a.addReg(slotReg, baseReg, idxReg)
+}
+
+func (g *encGenA64) emitMeasureSwissMap(spec swissJITSpec, mapIdx int64) {
+	lEmpty := g.a.newLabel()
+	lSlow := g.a.newLabel()
+	lDone := g.a.newLabel()
+
+	g.a.ldr(aX1, e64WP, 0) // hdr
+	g.a.cbz(aX1, lEmpty)
+	g.a.ldr(aX2, aX1, 24) // dirLen
+	g.a.cbnz(aX2, lSlow)
+	g.a.ldr(aX2, aX1, 0) // used
+	g.a.cbz(aX2, lEmpty)
+
+	if spec.keyWire > 0 && spec.valWire > 0 {
+		// Fixed-size K & V: size += 6 + used * (keyWire + valWire). Zero loop.
+		g.emitMulConst(aX3, aX2, spec.keyWire+spec.valWire)
+		g.a.addImm(aX3, aX3, 6, aX7)
+		g.a.addReg(e64POS, e64POS, aX3)
+		g.a.b(lDone)
+	} else {
+		g.a.ldr(aX9, aX1, 16) // dirPtr
+		g.a.cbz(aX9, lSlow)
+		kFixed := spec.keyWire
+		if kFixed == 0 {
+			kFixed = 4
+		}
+		vFixed := spec.valWire
+		if vFixed == 0 {
+			vFixed = 4
+		}
+		g.emitMulConst(aX3, aX2, kFixed+vFixed)
+		g.a.addImm(aX3, aX3, 6, aX7)
+		g.a.addReg(e64POS, e64POS, aX3)
+
+		g.a.ldr(aX3, aX9, 0) // ctrl
+		g.a.movImm(aX8, 0x8080808080808080)
+		g.a.bicReg(aX8, aX8, aX3) // mask = (^ctrl) & 0x8080808080808080
+		g.a.cbz(aX8, lDone)
+		g.a.addImm(aX9, aX9, 8, aX7) // slotsBase = dirPtr + 8
+
+		lLoop := g.a.newLabel()
+		g.a.bind(lLoop)
+		g.a.rbit(aX1, aX8)
+		g.a.clz(aX1, aX1)
+		g.a.lsrImm(aX1, aX1, 3) // idx = ctz(mask) >> 3
+		g.a.subImm(aX2, aX8, 1, aX7)
+		g.a.andReg(aX8, aX8, aX2) // mask &= mask - 1
+		g.emitSwissSlotAddr(aX10, aX9, aX1, spec.slotStride)
+		if spec.keyWire == 0 {
+			g.a.ldr(aX3, aX10, 8) // len(key)
+			g.a.addReg(e64POS, e64POS, aX3)
+		}
+		if spec.valWire == 0 {
+			g.a.ldr(aX3, aX10, uint32(spec.valOff+8)) // len(val)
+			g.a.addReg(e64POS, e64POS, aX3)
+		}
+		g.a.cbnz(aX8, lLoop)
+		g.a.b(lDone)
+	}
+
+	g.a.bind(lEmpty)
+	g.a.addImm(e64POS, e64POS, 6, aX7)
+	g.a.b(lDone)
+
+	g.a.bind(lSlow)
+	g.a.movImm(aX1, uint64(mapIdx))
+	g.a.str(aX1, e64CTX, vm.EncOffArg0)
+	lRes := g.a.newLabel()
+	g.emitVMExit(vm.ExitMeasureMap, lRes)
+	g.a.bind(lRes)
+	g.emitLoadCtx()
+
+	g.a.bind(lDone)
+}
+
+func (g *encGenA64) emitEncodeSwissElem(slotReg a64Reg, slotOff, wire int64) {
+	switch wire {
+	case 0: // string
+		g.a.ldr(aX2, slotReg, uint32(slotOff))   // src ptr
+		g.a.ldr(aX3, slotReg, uint32(slotOff+8)) // len
+		g.a.addImm(aX5, aX3, 4, aX7)             // need = len + 4
+		g.a.subReg(aX6, e64BLEN, e64POS)         // rem
+		g.a.cmpReg(aX6, aX5)
+		g.a.bCond(aLO, g.lNoMem)
+		g.a.addReg(aX1, e64BUF, e64POS) // dst
+		g.a.rev32(aX5, aX3)
+		g.a.sturw(aX5, aX1, 0)
+		g.a.addImm(aX1, aX1, 4, aX7)
+		g.a.addImm(e64POS, e64POS, 4, aX7)
+		g.a.addReg(e64POS, e64POS, aX3)
+		g.emitInlineCopy(aX1, aX2, aX3)
+	case 4: // i32 / enum
+		g.a.subReg(aX6, e64BLEN, e64POS)
+		g.a.cmpImm(aX6, 4, aX7)
+		g.a.bCond(aLO, g.lNoMem)
+		g.a.addReg(aX1, e64BUF, e64POS)
+		g.a.ldrw(aX3, slotReg, uint32(slotOff))
+		g.a.rev32(aX3, aX3)
+		g.a.sturw(aX3, aX1, 0)
+		g.a.addImm(e64POS, e64POS, 4, aX7)
+	case 8: // i64 / float64
+		g.a.subReg(aX6, e64BLEN, e64POS)
+		g.a.cmpImm(aX6, 8, aX7)
+		g.a.bCond(aLO, g.lNoMem)
+		g.a.addReg(aX1, e64BUF, e64POS)
+		g.a.ldr(aX3, slotReg, uint32(slotOff))
+		g.a.rev64(aX3, aX3)
+		g.a.stur(aX3, aX1, 0)
+		g.a.addImm(e64POS, e64POS, 8, aX7)
+	}
+}
+
+func (g *encGenA64) emitEncodeSwissMap(md *mapDesc, spec swissJITSpec, mapIdx int64) {
+	lEmpty := g.a.newLabel()
+	lSlow := g.a.newLabel()
+	lDone := g.a.newLabel()
+
+	g.a.ldr(aX1, e64WP, 0) // hdr
+	g.a.cbz(aX1, lEmpty)
+	g.a.ldr(aX2, aX1, 24) // dirLen
+	g.a.cbnz(aX2, lSlow)
+	g.a.ldr(aX2, aX1, 0) // used
+	g.a.cbz(aX2, lEmpty)
+	g.a.ldr(aX9, aX1, 16) // dirPtr
+	g.a.cbz(aX9, lSlow)
+
+	hdrTags := uint64(md.kTag) | (uint64(md.vTag) << 8)
+	if spec.keyWire > 0 && spec.valWire > 0 {
+		// Fixed-size K & V: single bounds check for 6 + used*(keyWire+valWire).
+		entryWire := spec.keyWire + spec.valWire
+		g.emitMulConst(aX3, aX2, entryWire)
+		g.a.addImm(aX3, aX3, 6, aX7)
+		g.a.subReg(aX4, e64BLEN, e64POS)
+		g.a.cmpReg(aX4, aX3)
+		g.a.bCond(aLO, g.lNoMem)
+
+		g.a.addReg(aX4, e64BUF, e64POS)
+		g.a.movImm(aX3, hdrTags)
+		g.a.strh(aX3, aX4, 0)
+		g.a.rev32(aX3, aX2)
+		g.a.sturw(aX3, aX4, 2)
+		g.a.addImm(e64POS, e64POS, 6, aX7)
+
+		g.a.ldr(aX3, aX9, 0) // ctrl
+		g.a.movImm(aX8, 0x8080808080808080)
+		g.a.bicReg(aX8, aX8, aX3)
+		g.a.cbz(aX8, lDone)
+		g.a.addImm(aX9, aX9, 8, aX7) // slotsBase
+
+		lLoop := g.a.newLabel()
+		g.a.bind(lLoop)
+		g.a.rbit(aX1, aX8)
+		g.a.clz(aX1, aX1)
+		g.a.lsrImm(aX1, aX1, 3)
+		g.a.subImm(aX2, aX8, 1, aX7)
+		g.a.andReg(aX8, aX8, aX2)
+		g.emitSwissSlotAddr(aX10, aX9, aX1, spec.slotStride)
+		g.a.addReg(aX4, e64BUF, e64POS)
+		if spec.keyWire == 4 {
+			g.a.ldrw(aX3, aX10, 0)
+			g.a.rev32(aX3, aX3)
+			g.a.sturw(aX3, aX4, 0)
+		} else {
+			g.a.ldr(aX3, aX10, 0)
+			g.a.rev64(aX3, aX3)
+			g.a.stur(aX3, aX4, 0)
+		}
+		if spec.valWire == 4 {
+			g.a.ldrw(aX3, aX10, uint32(spec.valOff))
+			g.a.rev32(aX3, aX3)
+			g.a.sturw(aX3, aX4, int32(spec.keyWire))
+		} else {
+			g.a.ldr(aX3, aX10, uint32(spec.valOff))
+			g.a.rev64(aX3, aX3)
+			g.a.stur(aX3, aX4, int32(spec.keyWire))
+		}
+		g.a.addImm(e64POS, e64POS, entryWire, aX7)
+		g.a.cbnz(aX8, lLoop)
+		g.a.b(lDone)
+	} else {
+		g.a.subReg(aX4, e64BLEN, e64POS)
+		g.a.cmpImm(aX4, 6, aX7)
+		g.a.bCond(aLO, g.lNoMem)
+
+		g.a.addReg(aX4, e64BUF, e64POS)
+		g.a.movImm(aX3, hdrTags)
+		g.a.strh(aX3, aX4, 0)
+		g.a.rev32(aX3, aX2)
+		g.a.sturw(aX3, aX4, 2)
+		g.a.addImm(e64POS, e64POS, 6, aX7)
+
+		g.a.ldr(aX3, aX9, 0) // ctrl
+		g.a.movImm(aX8, 0x8080808080808080)
+		g.a.bicReg(aX8, aX8, aX3)
+		g.a.cbz(aX8, lDone)
+		g.a.addImm(aX9, aX9, 8, aX7) // slotsBase
+
+		lLoop := g.a.newLabel()
+		g.a.bind(lLoop)
+		g.a.rbit(aX1, aX8)
+		g.a.clz(aX1, aX1)
+		g.a.lsrImm(aX1, aX1, 3)
+		g.a.subImm(aX2, aX8, 1, aX7)
+		g.a.andReg(aX8, aX8, aX2)
+		g.emitSwissSlotAddr(aX10, aX9, aX1, spec.slotStride)
+		g.emitEncodeSwissElem(aX10, 0, spec.keyWire)
+		g.emitEncodeSwissElem(aX10, spec.valOff, spec.valWire)
+		g.a.cbnz(aX8, lLoop)
+		g.a.b(lDone)
+	}
+
+	g.a.bind(lEmpty)
+	g.a.subReg(aX2, e64BLEN, e64POS)
+	g.a.cmpImm(aX2, 6, aX7)
+	g.a.bCond(aLO, g.lNoMem)
+	g.a.addReg(aX2, e64BUF, e64POS)
+	g.a.movImm(aX1, hdrTags)
+	g.a.strh(aX1, aX2, 0)
+	g.a.sturw(aXZR, aX2, 2)
+	g.a.addImm(e64POS, e64POS, 6, aX7)
+	g.a.b(lDone)
+
+	g.a.bind(lSlow)
+	g.a.movImm(aX1, uint64(mapIdx))
+	g.a.str(aX1, e64CTX, vm.EncOffArg0)
+	lRes := g.a.newLabel()
+	g.emitVMExit(vm.ExitEncodeMap, lRes)
+	g.a.bind(lRes)
+	g.emitLoadCtx()
+
+	g.a.bind(lDone)
 }
 
 // --- ARM64 Leaf-Frame Decoder Codegen ---
@@ -819,6 +1120,36 @@ func (g *decGenA64) emitCheckWriteCap(retryLbl int) {
 	g.a.bind(lOk)
 }
 
+// emitCheckWriteCapIfNotFresh skips WriteCap check when d64OBJ has ObjFreshBit set
+// or when the target pointer slot [d64WP+0] is nil (direct store needs 0 WriteCap).
+func (g *decGenA64) emitCheckWriteCapIfNotFresh(retryLbl int) {
+	lFresh := g.a.newLabel()
+	g.a.tbnz(d64OBJ, 31, lFresh)
+	g.a.ldr(aX10, d64WP, 0)
+	g.a.cbz(aX10, lFresh)
+	g.emitCheckWriteCap(retryLbl)
+	g.a.bind(lFresh)
+}
+
+// emitStoreOrAppendPtr writes ptrReg directly to [d64WP+0] if d64OBJ has ObjFreshBit set
+// or if [d64WP+0] is nil (safe under Go's hybrid write barrier since deletion of nil is a
+// no-op and all JIT target bases are rooted on runDecode's stack). Otherwise appends
+// PtrWrite(srcFlag, srcOffReg). Clobbers aX10..aX12.
+func (g *decGenA64) emitStoreOrAppendPtr(ptrReg a64Reg, srcFlag uint32, srcOffReg a64Reg) {
+	lDirect := g.a.newLabel()
+	lSlow := g.a.newLabel()
+	lDone := g.a.newLabel()
+	g.a.tbnz(d64OBJ, 31, lDirect)
+	g.a.ldr(aX10, d64WP, 0)
+	g.a.cbnz(aX10, lSlow)
+	g.a.bind(lDirect)
+	g.a.str(ptrReg, d64WP, 0)
+	g.a.b(lDone)
+	g.a.bind(lSlow)
+	g.emitAppendPtrWrite(srcFlag, srcOffReg)
+	g.a.bind(lDone)
+}
+
 // emitAppendPtrWrite appends PtrWrite{d64OBJ(ObjIdx,ObjOff), srcFlag, srcOffReg} to ctx.InlineWrites.
 // Caller MUST have verified WriteLen < WriteCap beforehand. Clobbers aX10..aX12.
 func (g *decGenA64) emitAppendPtrWrite(srcFlag uint32, srcOffReg a64Reg) {
@@ -966,7 +1297,7 @@ func (g *decGenA64) emitInstr(in decInstr) {
 		lHasSlab := g.a.newLabel()
 		g.a.bind(lRetry)
 		g.emitCheckAvail(in.iv)
-		g.emitCheckWriteCap(lRetry)
+		g.emitCheckWriteCapIfNotFresh(lRetry)
 		// Align SlabPos up to align: aligned = (SPOS + align - 1) &^ (align - 1)
 		if align > 1 {
 			g.a.addImm(aX1, d64SPOS, align-1, aX7)
@@ -1016,7 +1347,7 @@ func (g *decGenA64) emitInstr(in decInstr) {
 			g.a.str(aX4, aX3, 0)
 		}
 		g.a.addImm(d64IC, d64IC, in.iv, aX7)
-		g.emitAppendPtrWrite(vm.SrcSlab, aX1)
+		g.emitStoreOrAppendPtr(aX3, vm.SrcSlab, aX1)
 	case dStr:
 		// Aux: 0=str, 1=bin, 2=str_nocopy, 3=bin_nocopy
 		isBin := in.aux&1 != 0
@@ -1026,7 +1357,7 @@ func (g *decGenA64) emitInstr(in decInstr) {
 		lDone := g.a.newLabel()
 		g.a.bind(lRetry)
 		g.emitCheckAvail(4)
-		g.emitCheckWriteCap(lRetry)
+		g.emitCheckWriteCapIfNotFresh(lRetry)
 		// Peek 4B BE length into aX1 (signed int32 -> int64).
 		g.a.ldrwReg(aX1, d64BUF, d64IC)
 		g.a.rev32(aX1, aX1)
@@ -1047,6 +1378,16 @@ func (g *decGenA64) emitInstr(in decInstr) {
 				g.a.str(aX1, d64WP, 16)
 			}
 			g.a.mov(d64IC, aX3)
+			lDirectNC := g.a.newLabel()
+			lSlowNC := g.a.newLabel()
+			g.a.tbnz(d64OBJ, 31, lDirectNC)
+			g.a.ldr(aX10, d64WP, 0)
+			g.a.cbnz(aX10, lSlowNC)
+			g.a.bind(lDirectNC)
+			g.a.addReg(aX4, d64BUF, aX2)
+			g.a.str(aX4, d64WP, 0)
+			g.a.b(lDone)
+			g.a.bind(lSlowNC)
 			g.emitAppendPtrWrite(vm.SrcBuf, aX2)
 			g.a.b(lDone)
 		} else {
@@ -1093,19 +1434,32 @@ func (g *decGenA64) emitInstr(in decInstr) {
 			g.a.addReg(aX10, d64SLAB, aX8) // dst = SlabPtr + slabOff
 			g.a.mov(d64IC, aX3)           // advance IC past string body
 			g.emitInlineCopy(aX10, aX9, aX1)
+			lDirectStr := g.a.newLabel()
+			lSlowStr := g.a.newLabel()
+			g.a.tbnz(d64OBJ, 31, lDirectStr)
+			g.a.ldr(aX10, d64WP, 0)
+			g.a.cbnz(aX10, lSlowStr)
+			g.a.bind(lDirectStr)
+			g.a.addReg(aX4, d64SLAB, aX8)
+			g.a.str(aX4, d64WP, 0)
+			g.a.b(lDone)
+			g.a.bind(lSlowStr)
 			g.emitAppendPtrWrite(vm.SrcSlab, aX8)
 			g.a.b(lDone)
 		}
 
 		// Zero-length string ("") or binary ([]byte{}).
 		g.a.bind(lZero)
-		g.a.addImm(d64IC, d64IC, 4, aX7)
-		g.a.str(aXZR, d64WP, 8)
 		if isBin {
+			g.emitCheckWriteCap(lRetry)
+			g.a.addImm(d64IC, d64IC, 4, aX7)
+			g.a.str(aXZR, d64WP, 8)
 			g.a.str(aXZR, d64WP, 16)
 			g.emitAppendPtrWrite(vm.SrcZeroSlice, aXZR)
 		} else {
-			g.emitAppendPtrWrite(vm.SrcNil, aXZR)
+			g.a.addImm(d64IC, d64IC, 4, aX7)
+			g.a.str(aXZR, d64WP, 8)
+			g.emitStoreOrAppendPtr(aXZR, vm.SrcNil, aXZR)
 		}
 		g.a.bind(lDone)
 	case dStrPtr:
@@ -1117,7 +1471,7 @@ func (g *decGenA64) emitInstr(in decInstr) {
 		lDone := g.a.newLabel()
 		g.a.bind(lRetry)
 		g.emitCheckAvail(4)
-		g.emitCheckWriteCap(lRetry)
+		g.emitCheckWriteCapIfNotFresh(lRetry)
 		// Ensure StrSlab has 16 bytes for the string header slot.
 		g.a.ldr(aX5, d64CTX, vm.DecOffStrSlabPos)
 		g.a.ldr(aX6, d64CTX, vm.DecOffStrSlabCap)
@@ -1175,17 +1529,30 @@ func (g *decGenA64) emitInstr(in decInstr) {
 		// Commit StrSlabPos += 16 and store string len at [StrSlabPtr + slotOff + 8].
 		g.a.str(aX4, d64CTX, vm.DecOffStrSlabPos)
 		g.a.ldr(aX7, d64CTX, vm.DecOffStrSlabPtr)
-		g.a.addReg(aX7, aX7, aX5)
+		g.a.addReg(aX7, aX7, aX5) // slot = StrSlabPtr + slotOff
 		g.a.str(aX1, aX7, 8)
+		g.a.mov(aX8, d64SPOS) // saved slabOff
+		g.a.mov(d64SPOS, aX6) // advance SlabPos
+		lDirectSP := g.a.newLabel()
+		lSlowSP := g.a.newLabel()
+		lCopySP := g.a.newLabel()
+		g.a.tbnz(d64OBJ, 31, lDirectSP)
+		g.a.ldr(aX10, d64WP, 0)
+		g.a.cbnz(aX10, lSlowSP)
+		g.a.bind(lDirectSP)
+		g.a.addReg(aX10, d64SLAB, aX8) // dst = SlabPtr + slabOff
+		g.a.str(aX10, aX7, 0)          // slot.data = dst
+		g.a.str(aX7, d64WP, 0)         // *WP = slot
+		g.a.b(lCopySP)
+		g.a.bind(lSlowSP)
 		// Encode SrcFlag = ((slotOff >> 4) << 8) | SrcStrSlot = (slotOff << 4) | SrcStrSlot.
 		g.a.lslImm(aX5, aX5, 4)
 		g.a.addImm(aX5, aX5, int64(vm.SrcStrSlot), aX7)
-		g.a.mov(aX8, d64SPOS) // saved slabOff
-		g.a.mov(d64SPOS, aX6) // advance SlabPos
 		g.emitAppendPtrWriteReg(aX5, aX8)
-		g.a.addReg(aX9, d64BUF, aX2)   // src = BufPtr + IC + 4
 		g.a.addReg(aX10, d64SLAB, aX8) // dst = SlabPtr + slabOff
-		g.a.mov(d64IC, aX3)            // advance IC past string body
+		g.a.bind(lCopySP)
+		g.a.addReg(aX9, d64BUF, aX2) // src = BufPtr + IC + 4
+		g.a.mov(d64IC, aX3)          // advance IC past string body
 		g.emitInlineCopy(aX10, aX9, aX1)
 		g.a.b(lDone)
 
@@ -1195,7 +1562,17 @@ func (g *decGenA64) emitInstr(in decInstr) {
 		g.a.ldr(aX7, d64CTX, vm.DecOffStrSlabPtr)
 		g.a.addReg(aX7, aX7, aX5)
 		g.a.str(aXZR, aX7, 8)
-		g.a.addImm(d64IC, d64IC, 4, aX7)
+		g.a.addImm(d64IC, d64IC, 4, aX8)
+		lDirectSPZ := g.a.newLabel()
+		lSlowSPZ := g.a.newLabel()
+		g.a.tbnz(d64OBJ, 31, lDirectSPZ)
+		g.a.ldr(aX10, d64WP, 0)
+		g.a.cbnz(aX10, lSlowSPZ)
+		g.a.bind(lDirectSPZ)
+		g.a.str(aXZR, aX7, 0)
+		g.a.str(aX7, d64WP, 0)
+		g.a.b(lDone)
+		g.a.bind(lSlowSPZ)
 		g.a.lslImm(aX5, aX5, 4)
 		g.a.addImm(aX5, aX5, int64(vm.SrcStrSlotEmpty), aX7)
 		g.emitAppendPtrWriteReg(aX5, aXZR)
@@ -1216,7 +1593,7 @@ func (g *decGenA64) emitInstr(in decInstr) {
 
 		g.a.bind(lRetry)
 		g.emitCheckAvail(5)
-		g.emitCheckWriteCap(lRetry)
+		g.emitCheckWriteCapIfNotFresh(lRetry)
 		// Check element wire tag.
 		g.a.ldrbReg(aX1, d64BUF, d64IC)
 		g.a.cmpImm(aX1, uint64(in.uv)&0xff, aX7)
@@ -1305,10 +1682,21 @@ func (g *decGenA64) emitInstr(in decInstr) {
 			g.a.subImm(aX1, aX1, 1, aX7)
 			g.a.cbnz(aX1, lLoop)
 		}
+		lDirectPL := g.a.newLabel()
+		lSlowPL := g.a.newLabel()
+		g.a.tbnz(d64OBJ, 31, lDirectPL)
+		g.a.ldr(aX10, d64WP, 0)
+		g.a.cbnz(aX10, lSlowPL)
+		g.a.bind(lDirectPL)
+		g.a.addReg(aX4, d64SLAB, aX8)
+		g.a.str(aX4, d64WP, 0)
+		g.a.b(lDone)
+		g.a.bind(lSlowPL)
 		g.emitAppendPtrWrite(vm.SrcSlab, aX8)
 		g.a.b(lDone)
 
 		g.a.bind(lZero)
+		g.emitCheckWriteCap(lRetry)
 		g.a.addImm(d64IC, d64IC, 5, aX7)
 		g.a.str(aXZR, d64WP, 8)
 		g.a.str(aXZR, d64WP, 16)
@@ -1351,12 +1739,45 @@ func (g *decGenA64) emitInstr(in decInstr) {
 		g.a.ldr(d64WP, aX2, vm.DecFrameWP)
 		g.a.ldr(d64OBJ, aX2, vm.DecFrameObjIdx)
 	case dDerefAlloc:
-		g.a.movImm(aX1, uint64(in.iv))
-		g.a.str(aX1, d64CTX, vm.DecOffArg0)
-		lRes := g.a.newLabel()
-		g.emitVMExit(vm.ExitDerefAlloc, lRes)
-		g.a.bind(lRes)
-		g.emitLoadCtx()
+		if dd := g.ir.derefTypes[in.iv]; dd.inArena {
+			lSlow := g.a.newLabel()
+			lDone := g.a.newLabel()
+			// Fast path: *dst == nil && ArenaPtr != 0 && slot unused
+			g.a.ldr(aX1, d64WP, 0)
+			g.a.cbnz(aX1, lSlow)
+			g.a.ldr(aX2, d64CTX, vm.DecOffArenaPtr)
+			g.a.cbz(aX2, lSlow)
+			g.a.ldr(aX3, d64CTX, vm.DecOffArenaUsed)
+			g.a.movImm(aX4, uint64(1)<<dd.arenaSlot)
+			g.a.andReg(aX5, aX3, aX4)
+			g.a.cbnz(aX5, lSlow)
+			g.a.orrReg(aX3, aX3, aX4)
+			g.a.str(aX3, d64CTX, vm.DecOffArenaUsed)
+			g.a.movImm(aX5, uint64(dd.arenaOff))
+			g.a.addReg(aX6, aX2, aX5)
+			g.a.str(aX6, d64WP, 0) // *dst == nil verified above; arenaBase rooted on runDecode stack.
+			g.a.mov(d64WP, aX6)
+			g.a.lslImm(aX5, aX5, 32)
+			g.a.movImm(aX6, uint64(vm.ObjArena))
+			g.a.addReg(d64OBJ, aX5, aX6)
+			g.a.b(lDone)
+
+			g.a.bind(lSlow)
+			g.a.movImm(aX1, uint64(in.iv))
+			g.a.str(aX1, d64CTX, vm.DecOffArg0)
+			lRes := g.a.newLabel()
+			g.emitVMExit(vm.ExitDerefAlloc, lRes)
+			g.a.bind(lRes)
+			g.emitLoadCtx()
+			g.a.bind(lDone)
+		} else {
+			g.a.movImm(aX1, uint64(in.iv))
+			g.a.str(aX1, d64CTX, vm.DecOffArg0)
+			lRes := g.a.newLabel()
+			g.emitVMExit(vm.ExitDerefAlloc, lRes)
+			g.a.bind(lRes)
+			g.emitLoadCtx()
+		}
 	case dAllocSlice:
 		g.emitCheckAvail(5)
 		g.a.ldrbReg(aX1, d64BUF, d64IC)
@@ -1375,6 +1796,60 @@ func (g *decGenA64) emitInstr(in decInstr) {
 		g.a.cmpImm(aX1, 0, aX7)
 		g.a.bCond(aLT, g.lOverErr)
 		g.a.addImm(d64IC, d64IC, 5, aX7)
+
+		lSlow := g.a.newLabel()
+		lDone := g.a.newLabel()
+		lNonZero := g.a.newLabel()
+		g.a.cbnz(aX1, lNonZero)
+		// cnt == 0 fast path: non-nil empty slice without VM-Exit.
+		g.a.ldr(aX2, d64CTX, vm.DecOffWriteLen)
+		g.a.ldr(aX3, d64CTX, vm.DecOffWriteCap)
+		g.a.cmpReg(aX2, aX3)
+		g.a.bCond(aHS, lSlow)
+		g.a.str(aXZR, d64WP, 8)
+		g.a.str(aXZR, d64WP, 16)
+		g.emitAppendPtrWrite(vm.SrcZeroSlice, aXZR)
+		g.emitTopFrameAddr()
+		g.a.str(aXZR, aX9, vm.DecFrameCounter)
+		g.a.b(lDone)
+
+		g.a.bind(lNonZero)
+		if in.aux == 1 {
+			// []string fast path: allocate directly from StrSlab without VM-Exit!
+			g.a.subReg(aX2, d64BLEN, d64IC)
+			g.a.cmpReg(aX1, aX2)
+			g.a.bCond(aHI, lSlow)
+			lWCapOk := g.a.newLabel()
+			g.a.tbnz(d64OBJ, 31, lWCapOk)
+			g.a.ldr(aX2, d64WP, 0)
+			g.a.cbz(aX2, lWCapOk)
+			g.a.ldr(aX2, d64CTX, vm.DecOffWriteLen)
+			g.a.ldr(aX3, d64CTX, vm.DecOffWriteCap)
+			g.a.cmpReg(aX2, aX3)
+			g.a.bCond(aHS, lSlow)
+			g.a.bind(lWCapOk)
+			g.a.lslImm(aX2, aX1, 4) // cnt * 16
+			g.a.ldr(aX3, d64CTX, vm.DecOffStrSlabPos)
+			g.a.ldr(aX4, d64CTX, vm.DecOffStrSlabCap)
+			g.a.addReg(aX6, aX3, aX2)
+			g.a.cmpReg(aX6, aX4)
+			g.a.bCond(aHI, lSlow)
+			g.a.ldr(aX5, d64CTX, vm.DecOffStrSlabPtr)
+			g.a.str(aX6, d64CTX, vm.DecOffStrSlabPos)
+			g.a.str(aX1, d64WP, 8)
+			g.a.str(aX1, d64WP, 16)
+			g.a.addReg(aX4, aX5, aX3)
+			g.emitStoreOrAppendPtr(aX4, vm.SrcStrSlice, aX3)
+			g.a.mov(d64WP, aX4)
+			g.a.lslImm(aX3, aX3, 32)
+			g.a.movImm(aX2, uint64(vm.ObjStrSlab))
+			g.a.addReg(d64OBJ, aX3, aX2)
+			g.emitTopFrameAddr()
+			g.a.str(aX1, aX9, vm.DecFrameCounter)
+			g.a.b(lDone)
+		}
+
+		g.a.bind(lSlow)
 		g.a.movImm(aX3, uint64(in.iv))
 		g.a.str(aX3, d64CTX, vm.DecOffArg0)
 		g.a.str(aX1, d64CTX, vm.DecOffArg1)
@@ -1382,6 +1857,7 @@ func (g *decGenA64) emitInstr(in decInstr) {
 		g.emitVMExit(vm.ExitAllocSlice, lRes)
 		g.a.bind(lRes)
 		g.emitLoadCtx()
+		g.a.bind(lDone)
 	case dListIfZero:
 		g.emitTopFrameAddr()
 		g.a.ldr(aX1, aX9, vm.DecFrameCounter)
@@ -1611,12 +2087,17 @@ func (g *decGenA64) emitInstr(in decInstr) {
 		g.a.bind(lRes)
 		g.emitLoadCtx()
 	case dDecodeMap:
-		g.a.movImm(aX1, uint64(in.iv))
-		g.a.str(aX1, d64CTX, vm.DecOffArg0)
-		lRes := g.a.newLabel()
-		g.emitVMExit(vm.ExitDecodeMap, lRes)
-		g.a.bind(lRes)
-		g.emitLoadCtx()
+		md := g.ir.maps[in.iv]
+		if swissMapDecFastReady && md.fast == mapFastStrStr && md.swissOK {
+			g.emitDecodeMapStrStrFast(in.iv)
+		} else {
+			g.a.movImm(aX1, uint64(in.iv))
+			g.a.str(aX1, d64CTX, vm.DecOffArg0)
+			lRes := g.a.newLabel()
+			g.emitVMExit(vm.ExitDecodeMap, lRes)
+			g.a.bind(lRes)
+			g.emitLoadCtx()
+		}
 	case dDecodeDefer:
 		g.a.movImm(aX1, uint64(in.iv))
 		g.a.str(aX1, d64CTX, vm.DecOffArg0)
@@ -1644,4 +2125,128 @@ func (g *decGenA64) emitBinarySearch(ids, tgts []int, lDefault int) {
 	g.emitBinarySearch(ids[:mid], tgts[:mid], lDefault)
 	g.a.bind(lRight)
 	g.emitBinarySearch(ids[mid+1:], tgts[mid+1:], lDefault)
+}
+
+// emitDecodeMapStrStrFast emits a zero-VM-exit inline decoder for small (1..8 entries)
+// map[string]string fields into a pre-allocated SwissMap bundle slab, recording the
+// bundle in PendMap for deferred batch hashing & write-barrier commit in Go.
+func (g *decGenA64) emitDecodeMapStrStrFast(mapIdx int64) {
+	const (
+		rScanIC  = aX5
+		rTotal   = aX6
+		rCnt     = aX8
+		rRem     = aX9
+		rBundle  = aX10
+		rHdrPtr  = aX11
+		rMapPos  = aX12
+		rPendPos = aX13
+	)
+	lSlow := g.a.newLabel()
+	lRes := g.a.newLabel()
+	lDone := g.a.newLabel()
+	lScanLoop := g.a.newLabel()
+	lCopyLoop := g.a.newLabel()
+	lEmptyStr := g.a.newLabel()
+	lNextStr := g.a.newLabel()
+
+	// 1. Capacity & wire header checks (any failure falls back cleanly with zero side effects).
+	g.a.ldr(rPendPos, d64CTX, vm.DecOffPendMapPos)
+	g.a.ldr(aX0, d64CTX, vm.DecOffPendMapEnd)
+	g.a.cmpReg(rPendPos, aX0)
+	g.a.bCond(aHS, lSlow)
+
+	g.a.ldr(rMapPos, d64CTX, vm.DecOffMapSlabPos)
+	g.a.ldr(aX0, d64CTX, vm.DecOffMapSlabEnd)
+	g.a.addImm(aX1, rMapPos, swissStrStrBundleSize, aX7)
+	g.a.cmpReg(aX1, aX0)
+	g.a.bCond(aHI, lSlow)
+
+	g.a.addImm(rScanIC, d64IC, 6, aX7)
+	g.a.cmpReg(rScanIC, d64BLEN)
+	g.a.bCond(aHI, lSlow)
+
+	g.a.addReg(aX0, d64BUF, d64IC)
+	g.a.ldrh(aX1, aX0, 0)
+	g.a.cmpImm(aX1, uint64(defs.T_string)|(uint64(defs.T_string)<<8), aX7)
+	g.a.bCond(aNE, lSlow)
+
+	g.a.ldurw(rCnt, aX0, 2)
+	g.a.rev32(rCnt, rCnt)
+	g.a.subImm(aX1, rCnt, 1, aX7)
+	g.a.cmpImm(aX1, 8, aX7)
+	g.a.bCond(aHS, lSlow)
+
+	// 2. Pre-scan all 2*cnt string lengths to validate buffer bounds and total slab space.
+	g.a.lslImm(rRem, rCnt, 1)
+	g.a.movImm(rTotal, 0)
+	g.a.bind(lScanLoop)
+	g.a.addImm(aX1, rScanIC, 4, aX7)
+	g.a.cmpReg(aX1, d64BLEN)
+	g.a.bCond(aHI, lSlow)
+	g.a.ldrwReg(aX0, d64BUF, rScanIC)
+	g.a.rev32(aX0, aX0)
+	g.a.tbnz(aX0, 31, lSlow)
+	g.a.addReg(rScanIC, aX1, aX0)
+	g.a.cmpReg(rScanIC, d64BLEN)
+	g.a.bCond(aHI, lSlow)
+	g.a.addReg(rTotal, rTotal, aX0)
+	g.a.subImm(rRem, rRem, 1, aX7)
+	g.a.cbnz(rRem, lScanLoop)
+
+	g.a.addReg(aX0, d64SPOS, rTotal)
+	g.a.cmpReg(aX0, d64SCAP)
+	g.a.bCond(aHI, lSlow)
+
+	// 3. Copy all 2*cnt strings into noscanSlab and write string headers into bundle.grp.slots.
+	g.a.addImm(d64IC, d64IC, 6, aX7)
+	g.a.ldr(rBundle, d64CTX, vm.DecOffMapSlabPtr)
+	g.a.addReg(rBundle, rBundle, rMapPos)
+	g.a.addImm(rHdrPtr, rBundle, swissStrStrSlotsOff, aX7)
+	g.a.lslImm(rRem, rCnt, 1)
+
+	g.a.bind(lCopyLoop)
+	g.a.ldrwReg(aX2, d64BUF, d64IC)
+	g.a.rev32(aX2, aX2)
+	g.a.addImm(d64IC, d64IC, 4, aX7)
+	g.a.cbz(aX2, lEmptyStr)
+
+	g.a.addReg(aX0, d64SLAB, d64SPOS)
+	g.a.str(aX0, rHdrPtr, 0)
+	g.a.str(aX2, rHdrPtr, 8)
+	g.a.addReg(aX1, d64BUF, d64IC)
+	g.a.addReg(d64IC, d64IC, aX2)
+	g.a.addReg(d64SPOS, d64SPOS, aX2)
+	emitInlineCopyA64(&g.a, aX0, aX1, aX2)
+	g.a.b(lNextStr)
+
+	g.a.bind(lEmptyStr)
+	g.a.str(aXZR, rHdrPtr, 0)
+	g.a.str(aXZR, rHdrPtr, 8)
+
+	g.a.bind(lNextStr)
+	g.a.addImm(rHdrPtr, rHdrPtr, 16, aX7)
+	g.a.subImm(rRem, rRem, 1, aX7)
+	g.a.cbnz(rRem, lCopyLoop)
+
+	// 4. Commit bundle count, advance MapSlabPos, and append pending entry {ObjIdx|ObjOff, mapPos}.
+	g.a.str(rCnt, rBundle, 0)
+	g.a.addImm(aX0, rMapPos, swissStrStrBundleSize, aX7)
+	g.a.str(aX0, d64CTX, vm.DecOffMapSlabPos)
+	g.a.ldr(aX0, d64CTX, vm.DecOffPendMapPtr)
+	g.a.addReg(aX0, aX0, rPendPos)
+	g.a.str(d64OBJ, aX0, 0)
+	g.a.strw(rMapPos, aX0, 8)
+	g.a.addImm(rPendPos, rPendPos, pendingSwissStrStrSz, aX7)
+	g.a.str(rPendPos, d64CTX, vm.DecOffPendMapPos)
+	g.a.b(lDone)
+
+	// 5. Slow fallback: ExitDecodeMap.
+	g.a.bind(lSlow)
+	g.a.movImm(aX1, uint64(mapIdx))
+	g.a.str(aX1, d64CTX, vm.DecOffArg0)
+	g.emitVMExit(vm.ExitDecodeMap, lRes)
+	g.a.bind(lRes)
+	g.emitLoadCtx()
+
+	g.a.bind(lDone)
 }

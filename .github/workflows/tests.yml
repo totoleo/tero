@@ -31,3 +31,29 @@ jobs:
           CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./...
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build ./...
           CGO_ENABLED=0 GOOS=linux GOARCH=386 go build ./...
+
+  api-contract:
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.20.14', stable]
+        backend: [jit, reflect]
+    runs-on: ubuntu-latest
+    env:
+      FRUGAL_CONTRACT_BACKEND: ${{ matrix.backend }}
+      FRUGAL_NO_JIT: ${{ matrix.backend == 'reflect' && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache-dependency-path: |
+            go.sum
+            tests/go.sum
+      - name: Check decoder ownership, reuse, and repeated fields
+        run: >-
+          go test -count=1 -gcflags=all=-d=checkptr=2 -timeout 2m
+          -run '^(TestDecodeObjectReplacesOptionalStringWithoutChangingPreviousValue|TestReusableDecoder_AliasedAndCyclic|TestDecodeProjected_FullFrameScan_DuplicateFieldsAndMapKeys)$' .
+      - name: Check Apache Thrift interoperability and API contracts
+        working-directory: tests
+        run: go test -count=1 -gcflags=all=-d=checkptr=2 -timeout 2m -run '^TestAPIContract_' .
