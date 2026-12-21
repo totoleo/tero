@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 
-package frugal
+// Command apilint enforces that no new public packages or exported Go APIs are
+// added outside internal/.
+package main
 
 import (
+	"flag"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -26,12 +29,10 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"testing"
 )
 
 // frozenPublicPackages defines the exact set of non-internal packages allowed
-// to expose public Go APIs in this repository. Adding new top-level public
-// packages is forbidden.
+// to expose public Go APIs in this repository.
 var frozenPublicPackages = map[string]bool{
 	"frugal": true,
 	"debug":  true,
@@ -40,47 +41,47 @@ var frozenPublicPackages = map[string]bool{
 
 // frozenPublicAPI defines the exact frozen set of exported symbols across all
 // non-internal packages (matching origin/master). Adding new exported types,
-// functions, methods, fields, constants, or variables is forbidden by lint.
+// functions, methods, fields, constants, or variables is forbidden.
 var frozenPublicAPI = map[string]bool{
 	// package debug
-	"debug.CacheStats":       true,
-	"debug.CacheStats.Hit":   true,
-	"debug.CacheStats.Miss":  true,
-	"debug.CacheStats.Size":  true,
-	"debug.GetStats":         true,
-	"debug.MemStats":         true,
-	"debug.MemStats.Alloc":   true,
-	"debug.MemStats.Count":   true,
-	"debug.Stats":            true,
-	"debug.Stats.Decoder":    true,
-	"debug.Stats.Encoder":    true,
-	"debug.Stats.Memory":     true,
+	"debug.CacheStats":      true,
+	"debug.CacheStats.Hit":  true,
+	"debug.CacheStats.Miss": true,
+	"debug.CacheStats.Size": true,
+	"debug.GetStats":        true,
+	"debug.MemStats":        true,
+	"debug.MemStats.Alloc":  true,
+	"debug.MemStats.Count":  true,
+	"debug.Stats":           true,
+	"debug.Stats.Decoder":   true,
+	"debug.Stats.Encoder":   true,
+	"debug.Stats.Memory":    true,
 
 	// package frugal
-	"frugal.AppendObject":                  true,
-	"frugal.DecodeObject":                  true,
-	"frugal.DecodeProjected":               true,
-	"frugal.EncodeObject":                  true,
-	"frugal.EncodedSize":                   true,
-	"frugal.FieldMask":                     true,
-	"frugal.MaskOption":                    true,
-	"frugal.NewFieldMask":                  true,
-	"frugal.NewReusableDecoder":            true,
-	"frugal.NoJIT":                         true,
-	"frugal.Option":                        true,
-	"frugal.Pretouch":                      true,
-	"frugal.ReusableDecoder":               true,
-	"frugal.ReusableDecoder.DecodeObject":  true,
-	"frugal.ReusableDecoder.Reset":         true,
-	"frugal.SetMaxInlineDepth":             true,
-	"frugal.SetMaxInlineILSize":            true,
-	"frugal.WithFullFrameScan":             true,
-	"frugal.WithMapKeys":                   true,
-	"frugal.WithMaskCopy":                  true,
-	"frugal.WithMaxInlineDepth":            true,
-	"frugal.WithMaxInlineILSize":           true,
-	"frugal.WithMaxPretouchDepth":          true,
-	"frugal.WithSubMask":                   true,
+	"frugal.AppendObject":                    true,
+	"frugal.DecodeObject":                    true,
+	"frugal.DecodeProjected":                 true,
+	"frugal.EncodeObject":                    true,
+	"frugal.EncodedSize":                     true,
+	"frugal.FieldMask":                       true,
+	"frugal.MaskOption":                      true,
+	"frugal.NewFieldMask":                    true,
+	"frugal.NewReusableDecoder":              true,
+	"frugal.NoJIT":                           true,
+	"frugal.Option":                          true,
+	"frugal.Pretouch":                        true,
+	"frugal.ReusableDecoder":                 true,
+	"frugal.ReusableDecoder.DecodeObject":    true,
+	"frugal.ReusableDecoder.Reset":           true,
+	"frugal.SetMaxInlineDepth":               true,
+	"frugal.SetMaxInlineILSize":              true,
+	"frugal.WithFullFrameScan":               true,
+	"frugal.WithMapKeys":                     true,
+	"frugal.WithMaskCopy":                    true,
+	"frugal.WithMaxInlineDepth":              true,
+	"frugal.WithMaxInlineILSize":             true,
+	"frugal.WithMaxPretouchDepth":            true,
+	"frugal.WithSubMask":                     true,
 	"frugal.jitReusableDecoder.DecodeObject": true,
 	"frugal.jitReusableDecoder.Reset":        true,
 
@@ -110,7 +111,7 @@ func astExprTypeName(expr ast.Expr) string {
 	}
 }
 
-func collectExportedSymbolsFromAST(fset *token.FileSet, pkgKey string, f *ast.File) []exportedSymbol {
+func collectExportedSymbols(fset *token.FileSet, pkgKey string, f *ast.File) []exportedSymbol {
 	var out []exportedSymbol
 	add := func(sym string, pos token.Pos) {
 		p := fset.Position(pos)
@@ -188,7 +189,7 @@ func collectExportedSymbolsFromAST(fset *token.FileSet, pkgKey string, f *ast.Fi
 	return out
 }
 
-func checkPublicAPIFreezeDir(root string, allowedPkgs, allowedSyms map[string]bool) ([]string, error) {
+func checkDir(root string, allowedPkgs, allowedSyms map[string]bool) ([]string, error) {
 	skipDirs := map[string]bool{
 		".git":     true,
 		".github":  true,
@@ -227,12 +228,16 @@ func checkPublicAPIFreezeDir(root string, allowedPkgs, allowedSyms map[string]bo
 			pkgKey = f.Name.Name
 		}
 		if !allowedPkgs[pkgKey] {
-			violations = append(violations, fmt.Sprintf("new public package %q at %s (adding new public packages is forbidden)", pkgKey, filepath.ToSlash(rel)))
+			violations = append(violations, fmt.Sprintf("%s:1: public-api-freeze: new public package %q is forbidden", filepath.ToSlash(rel), pkgKey))
 			return nil
 		}
-		for _, sym := range collectExportedSymbolsFromAST(fset, pkgKey, f) {
+		for _, sym := range collectExportedSymbols(fset, pkgKey, f) {
 			if !allowedSyms[sym.name] {
-				violations = append(violations, fmt.Sprintf("new exported symbol %q at %s (adding new public APIs is forbidden)", sym.name, sym.pos))
+				relPos := sym.pos
+				if r, rerr := filepath.Rel(root, sym.pos); rerr == nil {
+					relPos = filepath.ToSlash(r)
+				}
+				violations = append(violations, fmt.Sprintf("%s: public-api-freeze: new exported symbol %q is forbidden", relPos, sym.name))
 			}
 		}
 		return nil
@@ -241,75 +246,19 @@ func checkPublicAPIFreezeDir(root string, allowedPkgs, allowedSyms map[string]bo
 	return violations, err
 }
 
-// TestPublicAPIFreeze enforces the repository lint rule forbidding any new
-// public packages or exported Go APIs outside internal/.
-func TestPublicAPIFreeze(t *testing.T) {
-	violations, err := checkPublicAPIFreezeDir(".", frozenPublicPackages, frozenPublicAPI)
-	if err != nil {
-		t.Fatalf("public API freeze scan failed: %v", err)
-	}
-	for _, v := range violations {
-		t.Errorf("public API freeze violation: %s", v)
-	}
-}
+func main() {
+	root := flag.String("root", ".", "repository root directory to lint")
+	flag.Parse()
 
-func TestPublicAPIFreeze_RejectsNewExports(t *testing.T) {
-	src := `package frugal
-
-const NewConst = 1
-var NewVar = 2
-type WireMapStrStr struct {
-	Raw []byte
-}
-func PatchWire() {}
-func (w WireMapStrStr) Get() {}
-`
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, "wire_patch.go", src, 0)
+	violations, err := checkDir(*root, frozenPublicPackages, frozenPublicAPI)
 	if err != nil {
-		t.Fatalf("parse synthetic source: %v", err)
+		fmt.Fprintf(os.Stderr, "apilint: %v\n", err)
+		os.Exit(2)
 	}
-	syms := collectExportedSymbolsFromAST(fset, "frugal", f)
-	got := make(map[string]bool, len(syms))
-	for _, s := range syms {
-		if !frozenPublicAPI[s.name] {
-			got[s.name] = true
+	if len(violations) > 0 {
+		for _, v := range violations {
+			fmt.Fprintln(os.Stderr, v)
 		}
-	}
-	want := []string{
-		"frugal.NewConst",
-		"frugal.NewVar",
-		"frugal.WireMapStrStr",
-		"frugal.WireMapStrStr.Raw",
-		"frugal.PatchWire",
-		"frugal.WireMapStrStr.Get",
-	}
-	for _, w := range want {
-		if !got[w] {
-			t.Errorf("expected public API freeze lint to flag %q, got=%v", w, got)
-		}
-	}
-
-	// Verify new public packages are rejected while internal/ and *_test.go are allowed.
-	tmp := t.TempDir()
-	mustWrite := func(rel, content string) {
-		t.Helper()
-		full := filepath.Join(tmp, rel)
-		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	mustWrite("internal/newpkg/a.go", "package newpkg\nfunc AllowedInternal() {}\n")
-	mustWrite("helper_test.go", "package frugal\nfunc AllowedTestHelper() {}\n")
-	mustWrite("wire/api.go", "package wire\nfunc ForbiddenPkg() {}\n")
-	violations, err := checkPublicAPIFreezeDir(tmp, frozenPublicPackages, frozenPublicAPI)
-	if err != nil {
-		t.Fatalf("checkPublicAPIFreezeDir: %v", err)
-	}
-	if len(violations) != 1 || !strings.Contains(violations[0], `new public package "wire"`) {
-		t.Fatalf("expected exactly 1 new public package violation for wire, got: %v", violations)
+		os.Exit(1)
 	}
 }

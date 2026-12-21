@@ -33,4 +33,4 @@ jobs:
           only-new-issues: true
 
       - name: Check Public API Freeze
-        run: go test -count=1 -run '^TestPublicAPIFreeze' .
+        run: go run ./internal/tools/apilint
