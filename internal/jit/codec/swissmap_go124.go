@@ -125,13 +125,13 @@ type swissGroupsRef struct {
 
 // Read-only mirror of internal/runtime/maps.table (64-bit).
 type swissTable struct {
-	used       uint16
-	capacity   uint16
-	growthLeft uint16
-	localDepth uint8
-	_          uint8
-	index      int
-	groups     swissGroupsRef
+	used   uint16
+	_      uint16 // capacity
+	_      uint16 // growthLeft
+	_      uint8  // localDepth
+	_      uint8
+	index  int
+	groups swissGroupsRef
 }
 
 type swissSlot[K, V any] struct {

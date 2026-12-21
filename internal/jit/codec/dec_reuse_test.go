@@ -81,28 +81,29 @@ type reuse480Root struct {
 }
 
 func TestReusableDecoder_AdjacentIndividualPtrStructsNoZombie(t *testing.T) {
-	// Allocate individual *reuse480Leaf objects until we find 2 adjacent in the same Go span.
-	elemSz := unsafe.Sizeof(reuse480Leaf{})
-	seen := make(map[uintptr]*reuse480Leaf, 64)
-	var pair []*reuse480Leaf
-	for i := 0; i < 512 && pair == nil; i++ {
-		p := &reuse480Leaf{ID: int64(i), Name: "x"}
-		addr := uintptr(unsafe.Pointer(p))
-		if prev, ok := seen[addr-elemSz]; ok {
-			pair = []*reuse480Leaf{prev, p}
-			break
+	// Allocate individual *reuse480Leaf objects inside a helper scope so the
+	// tracking map is unreachable and dst.Items holds the ONLY references.
+	findAdjacentPair := func() []*reuse480Leaf {
+		elemSz := unsafe.Sizeof(reuse480Leaf{})
+		seen := make(map[uintptr]*reuse480Leaf, 64)
+		for i := 0; i < 512; i++ {
+			p := &reuse480Leaf{ID: int64(i), Name: "x"}
+			addr := uintptr(unsafe.Pointer(p))
+			if prev, ok := seen[addr-elemSz]; ok {
+				return []*reuse480Leaf{prev, p}
+			}
+			if next, ok := seen[addr+elemSz]; ok {
+				return []*reuse480Leaf{p, next}
+			}
+			seen[addr] = p
 		}
-		if next, ok := seen[addr+elemSz]; ok {
-			pair = []*reuse480Leaf{p, next}
-			break
-		}
-		seen[addr] = p
+		return nil
 	}
-	if pair == nil {
+
+	dst := &reuse480Root{Items: findAdjacentPair()}
+	if dst.Items == nil {
 		t.Skip("could not find two adjacent heap allocations")
 	}
-	// Drop the map so pair[0] and pair[1] are the ONLY references to these two objects.
-	seen = nil
 
 	want := &reuse480Root{
 		Items: []*reuse480Leaf{
@@ -116,9 +117,6 @@ func TestReusableDecoder_AdjacentIndividualPtrStructsNoZombie(t *testing.T) {
 	}
 
 	dec := frugal.NewReusableDecoder()
-	// Pre-populate dst with two separately-allocated adjacent objects.
-	dst := &reuse480Root{Items: pair}
-	pair = nil
 
 	// Call 1: harvests dst.Items; if mistaken for a single contiguous backing,
 	// pair[1] loses its only GC root!

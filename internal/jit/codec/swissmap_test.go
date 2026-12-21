@@ -104,10 +104,11 @@ func makeSwissJITAllMaps(n int, withTombstones bool) *swissJITAllMaps {
 	for i := 0; i < total; i++ {
 		ks := "k_" + strconv.Itoa(i)
 		vs := "v_" + strconv.Itoa(i)
-		if i == 0 {
+		switch i {
+		case 0:
 			ks = ""
 			vs = ""
-		} else if i == 1 {
+		case 1:
 			vs = strings.Repeat("x", 300) // exercise >256B copy path
 		}
 		k64 := int64(i*1000 - 500)
