@@ -79,3 +79,25 @@ func TestEncodeObjectBinaryOverlap(t *testing.T) {
 		})
 	}
 }
+
+func TestEncodeObjectShortBufferKeepsSpareCapacity(t *testing.T) {
+	type message struct {
+		Data []byte `frugal:"1,default,binary"`
+	}
+	// The caller may use the space after the destination for another
+	// message. Here it is also the source of the binary field.
+	data := []byte("other message")
+	size := frugal.EncodedSize(&message{Data: data})
+	for limit := 0; limit < size; limit++ {
+		slab := bytes.Repeat([]byte{0x5a}, size+len(data))
+		copy(slab[limit:], data)
+		want := bytes.Clone(slab[limit:])
+		input := &message{Data: slab[limit : limit+len(data)]}
+		if n, err := frugal.EncodeObject(slab[:limit], nil, input); err == nil {
+			t.Fatalf("len=%d: short write succeeded, n=%d", limit, n)
+		}
+		if !bytes.Equal(want, slab[limit:]) {
+			t.Fatalf("len=%d: spare capacity changed from %x to %x", limit, want, slab[limit:])
+		}
+	}
+}

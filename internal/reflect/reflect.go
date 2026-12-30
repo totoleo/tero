@@ -73,10 +73,10 @@ func AppendSeparate(b []byte, v interface{}) ([]byte, error) {
 	return appendValue(b, v, protectTail)
 }
 
-// EncodeInto writes at the start of buf. Protect ordinary binary sources from
-// earlier writes into the same buffer, including writes into spare capacity.
+// EncodeInto writes at the start of buf. Limit append to the supplied
+// length so a short destination cannot overwrite an adjacent message.
 func EncodeInto(buf []byte, v interface{}) ([]byte, error) {
-	return appendValue(buf[:0], v, protectInput)
+	return appendValue(buf[:0:len(buf)], v, protectInput)
 }
 
 func appendValue(b []byte, v interface{}, mode outputMode) ([]byte, error) {
