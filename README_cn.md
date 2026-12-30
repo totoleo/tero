@@ -4,20 +4,17 @@
 
 一种无需生成代码、高性能的动态 Thrift 编解码器。
 
-它实现了纯 Go 版本（或reflect版本）和 即时编译（JIT）版本。
-由于在大多数情况下，reflect版本的性能优于 JIT 版本，并且它可以在不同的 CPU 架构上运行，
-因此我们计划从 Go 1.24 开始废弃 JIT 版本。
+### 如何选择编解码器
 
-在 Go 1.24 之前：
+本分支在 Unix 和 Windows 的 `amd64`、`arm64` 平台默认启用 JIT，Go 1.24 及之后的版本也沿用这个规则。其他平台以及启用 `-race` 或 `appengine` 的构建使用反射。进程启动时设置已有的 `FRUGAL_NO_JIT=1` 可选择反射。升级无需新增配置或生成业务代码。
 
-* JIT 版本是 `amd64` 的默认编解码器。
-* reflect 版本仅在运行在 `!amd64` 或 `windows` 上时启用
-* 您可以通过指定操作系统环境变量 `FRUGAL_NO_JIT=1` 来启用reflect版本
+具体优化会按需检查 CPU 特性、Go 版本、内存布局和当前值。条件不满足时走通用路径，详见[实现说明](docs/spec-leaf-jit.md#encoder-fast-paths)。
 
-自 Go 1.24 起：
+### 缓冲区与协议类型
 
-* reflect 版本成为默认编解码器。
-* JIT 代码将在 go build 时跳过不执行
+- 传给 `EncodeObject` 的切片长度应至少等于当前对象的 `EncodedSize`。对象变化后请重新量长。长度不足时，即使返回错误，切片范围内也可能已写入部分数据。
+- 可写的二进制字段与输出区重叠时，编码器会保住本次编码所需的内容。后续仍要使用原始数据时，请使用独立的输出区。标记 `nocopy` 的字段或写入器仍在引用缓冲区时，请按原有约定保持数据有效。
+- Go 中以 `int64` 为底层类型的命名类型既能表示枚举，也能表示整数。以 `Gender` 为例，`frugal:"3,required,Gender"` 表示 Thrift 枚举，按 I32 编码。`frugal:"3,required,i64"` 表示 I64。缺少类型提示时，仍按 I64 处理。
 
 ## 特点
 
@@ -27,10 +24,7 @@
 
 ### 高性能
 
-基于 `frugal/tests` 的测试用例，Frugal 的性能 比 Apache Thrift (TBinaryProtocol) 好 1 到 4 倍。
-
-不同的测试用例，结果可能会有些差异。欢迎给我们分享你的测试数据。
-
+下列历史数据来自 Go 1.22.5 和 `frugal/tests` 样例。输入结构和实际启用的编解码器都会影响结果。评估服务收益时，请按业务调用方式测试完整流程。
 
 ```text
 go version go1.22.5 linux/amd64

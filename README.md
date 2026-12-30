@@ -4,19 +4,17 @@ English | [中文](README_cn.md)
 
 A very fast dynamic Thrift serializer & deserializer without generating code.
 
-It implements a pure Go version (or reflect version) and a just-in-time(JIT) compilation version.
-Since the reflect version performs better than the JIT version in most cases and it works on different cpu architectures,
-so we plan to deprecate the JIT version starting with Go 1.24.
+### Choosing a backend
 
-Before Go 1.24:
-* JIT version is the default serializer & deserializer for `amd64`.
-* reflect version is only enabled when running on `!amd64` or `windows`
-* You can enable the reflect version by specifying os env `FRUGAL_NO_JIT=1`
+This fork enables the JIT by default on Unix and Windows for `amd64` and `arm64`, including Go 1.24 and later. Other targets and builds with `-race` or `appengine` use reflection. The existing `FRUGAL_NO_JIT=1` setting selects reflection at startup. No new setting or application code generation is required.
 
-Since Go 1.24:
-* reflect version is the default serializer & deserializer.
-* JIT code will be skipped by go build tags.
+Individual optimizations check the CPU, Go version, data layout and value as needed. The codec uses its general path when a check fails. See [the implementation notes](docs/spec-leaf-jit.md#encoder-fast-paths).
 
+### Buffers and wire types
+
+- Give `EncodeObject` a slice whose length covers `EncodedSize` for the current value. Measure again after changing it. A short write may change bytes inside the slice.
+- If a mutable binary field overlaps the output, the encoder preserves the bytes it needs for that call. Use a separate destination to keep the original data intact. Keep buffers borrowed by `nocopy` fields or retained by a writer valid for their documented lifetime.
+- A named Go `int64` can represent an enum or an integer. For a type named `Gender`, `frugal:"3,required,Gender"` declares a Thrift enum (I32). `frugal:"3,required,i64"` declares I64. Without a type hint, the codec continues to treat a named `int64` as I64.
 
 ## Features
 
@@ -26,9 +24,7 @@ Traditional Thrift serializer and deserializer are based on generated code which
 
 ### High Performance
 
-Based on the test cases in `frugal/tests`, Frugal's performance is 1 to 4 times better than Apache Thrift (TBinaryProtocol).
-
-There may be variations between different test cases. Feel free to share your test cases with us.
+The historical measurements below used Go 1.22.5 and the `frugal/tests` fixtures. Results depend on the input shape and the selected backend. Benchmark the full calls used by your service before extrapolating from these figures.
 
 ```text
 go version go1.22.5 linux/amd64
