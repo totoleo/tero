@@ -1,4 +1,4 @@
-//go:build (!arm64 && !amd64) || race || appengine
+//go:build (!arm64 && !amd64) || (!unix && !windows) || race || appengine
 
 /*
  * Copyright 2026 CloudWeGo Authors
