@@ -40,42 +40,42 @@ type testSub struct {
 }
 
 type testAllTypes struct {
-	B      bool                  `frugal:"1,default,bool"`
-	I8     int8                  `frugal:"2,default,i8"`
-	I16    int16                 `frugal:"3,default,i16"`
-	I32    int32                 `frugal:"4,default,i32"`
-	I64    int64                 `frugal:"5,default,i64"`
-	F64    float64               `frugal:"6,default,double"`
-	Str    string                `frugal:"7,default,string"`
-	Bin    []byte                `frugal:"8,default,binary"`
-	Enum   testEnum              `frugal:"9,default,testEnum"`
-	OptB   *bool                 `frugal:"10,optional,bool"`
-	OptI8  *int8                 `frugal:"11,optional,i8"`
-	OptI16 *int16                `frugal:"12,optional,i16"`
-	OptI32 *int32                `frugal:"13,optional,i32"`
-	OptI64 *int64                `frugal:"14,optional,i64"`
-	OptF64 *float64              `frugal:"15,optional,double"`
-	OptStr *string               `frugal:"16,optional,string"`
-	OptEn  *testEnum             `frugal:"17,optional,testEnum"`
-	Sub    *testSub              `frugal:"18,default,testSub"`
-	OptSub *testSub              `frugal:"19,optional,testSub"`
-	LBool  []bool                `frugal:"20,default,list<bool>"`
-	LI16   []int16               `frugal:"21,default,list<i16>"`
-	LI32   []int32               `frugal:"22,default,list<i32>"`
-	LI64   []int64               `frugal:"23,default,list<i64>"`
-	LF64   []float64             `frugal:"24,default,list<double>"`
-	LEnum  []testEnum            `frugal:"25,default,list<testEnum>"`
-	LStr   []string              `frugal:"26,default,list<string>"`
-	LSub   []*testSub            `frugal:"27,default,list<testSub>"`
-	MSS    map[string]string     `frugal:"28,default,map<string:string>"`
-	MI64S  map[int64]string      `frugal:"29,default,map<i64:string>"`
-	MSI64  map[string]int64      `frugal:"30,default,map<string:i64>"`
-	MEnum  map[testEnum]int64    `frugal:"31,default,map<testEnum:i64>"`
-	MSub   map[string]*testSub   `frugal:"32,default,map<string:testSub>"`
-	NoCpS  string                `frugal:"33,default,string,nocopy"`
-	NoCpB  []byte                `frugal:"34,default,binary,nocopy"`
-	SetStr []string              `frugal:"35,default,set<string>"`
-	SetI64 []int64               `frugal:"36,default,set<i64>"`
+	B      bool                `frugal:"1,default,bool"`
+	I8     int8                `frugal:"2,default,i8"`
+	I16    int16               `frugal:"3,default,i16"`
+	I32    int32               `frugal:"4,default,i32"`
+	I64    int64               `frugal:"5,default,i64"`
+	F64    float64             `frugal:"6,default,double"`
+	Str    string              `frugal:"7,default,string"`
+	Bin    []byte              `frugal:"8,default,binary"`
+	Enum   testEnum            `frugal:"9,default,testEnum"`
+	OptB   *bool               `frugal:"10,optional,bool"`
+	OptI8  *int8               `frugal:"11,optional,i8"`
+	OptI16 *int16              `frugal:"12,optional,i16"`
+	OptI32 *int32              `frugal:"13,optional,i32"`
+	OptI64 *int64              `frugal:"14,optional,i64"`
+	OptF64 *float64            `frugal:"15,optional,double"`
+	OptStr *string             `frugal:"16,optional,string"`
+	OptEn  *testEnum           `frugal:"17,optional,testEnum"`
+	Sub    *testSub            `frugal:"18,default,testSub"`
+	OptSub *testSub            `frugal:"19,optional,testSub"`
+	LBool  []bool              `frugal:"20,default,list<bool>"`
+	LI16   []int16             `frugal:"21,default,list<i16>"`
+	LI32   []int32             `frugal:"22,default,list<i32>"`
+	LI64   []int64             `frugal:"23,default,list<i64>"`
+	LF64   []float64           `frugal:"24,default,list<double>"`
+	LEnum  []testEnum          `frugal:"25,default,list<testEnum>"`
+	LStr   []string            `frugal:"26,default,list<string>"`
+	LSub   []*testSub          `frugal:"27,default,list<testSub>"`
+	MSS    map[string]string   `frugal:"28,default,map<string:string>"`
+	MI64S  map[int64]string    `frugal:"29,default,map<i64:string>"`
+	MSI64  map[string]int64    `frugal:"30,default,map<string:i64>"`
+	MEnum  map[testEnum]int64  `frugal:"31,default,map<testEnum:i64>"`
+	MSub   map[string]*testSub `frugal:"32,default,map<string:testSub>"`
+	NoCpS  string              `frugal:"33,default,string,nocopy"`
+	NoCpB  []byte              `frugal:"34,default,binary,nocopy"`
+	SetStr []string            `frugal:"35,default,set<string>"`
+	SetI64 []int64             `frugal:"36,default,set<i64>"`
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -290,7 +290,7 @@ func TestLeafJIT_AMD64CodegenDisassembly(t *testing.T) {
 	// Decode every instruction in encoder code to verify 100% valid x86-64 encodings.
 	count := 0
 	for off := 0; off < len(eCode); {
-		inst, err := x86asm.Decode(eCode[off:], 64)
+		inst, err := decodeTestAMD64(eCode[off:])
 		require.NoError(t, err, "invalid amd64 encoder instruction at offset %d", off)
 		off += inst.Len
 		count++
@@ -359,26 +359,26 @@ func TestLeafJIT_GCAndPprofStress(t *testing.T) {
 
 func TestLeafJIT_Cycle2FastMapsAndSlices(t *testing.T) {
 	type fastMapsAndSlices struct {
-		MSLS    map[string][]string  `frugal:"1,default,map<string:list<string>>"`
-		MSSS    map[string][]string  `frugal:"2,default,map<string:set<string>>"`
-		MI64LS  map[int64][]string   `frugal:"3,default,map<i64:list<string>>"`
-		MI32LS  map[int32][]string   `frugal:"4,default,map<i32:list<string>>"`
-		MSLI64  map[string][]int64   `frugal:"5,default,map<string:list<i64>>"`
-		MSLI32  map[string][]int32   `frugal:"6,default,map<string:list<i32>>"`
-		MI64LI6 map[int64][]int64    `frugal:"7,default,map<i64:list<i64>>"`
-		MI64LI3 map[int64][]int32    `frugal:"8,default,map<i64:list<i32>>"`
-		MI64B   map[int64]bool       `frugal:"9,default,map<i64:bool>"`
-		MI64F   map[int64]float64    `frugal:"10,default,map<i64:double>"`
-		MI32B   map[int32]bool       `frugal:"11,default,map<i32:bool>"`
-		MI32F   map[int32]float64    `frugal:"12,default,map<i32:double>"`
-		MI64Bin map[int64][]byte     `frugal:"13,default,map<i64:binary>"`
-		MI32Bin map[int32][]byte     `frugal:"14,default,map<i32:binary>"`
-		EmptyS  []string             `frugal:"15,default,list<string>"`
-		EmptyB  [][]byte             `frugal:"16,default,list<binary>"`
-		EmptyP  []*testSub           `frugal:"17,default,list<testSub>"`
-		OneP    []*testSub           `frugal:"18,default,list<testSub>"`
-		OneMap  map[string]*testSub  `frugal:"19,default,map<string:testSub>"`
-		OptBin  *[]byte              `frugal:"20,optional,binary"`
+		MSLS    map[string][]string `frugal:"1,default,map<string:list<string>>"`
+		MSSS    map[string][]string `frugal:"2,default,map<string:set<string>>"`
+		MI64LS  map[int64][]string  `frugal:"3,default,map<i64:list<string>>"`
+		MI32LS  map[int32][]string  `frugal:"4,default,map<i32:list<string>>"`
+		MSLI64  map[string][]int64  `frugal:"5,default,map<string:list<i64>>"`
+		MSLI32  map[string][]int32  `frugal:"6,default,map<string:list<i32>>"`
+		MI64LI6 map[int64][]int64   `frugal:"7,default,map<i64:list<i64>>"`
+		MI64LI3 map[int64][]int32   `frugal:"8,default,map<i64:list<i32>>"`
+		MI64B   map[int64]bool      `frugal:"9,default,map<i64:bool>"`
+		MI64F   map[int64]float64   `frugal:"10,default,map<i64:double>"`
+		MI32B   map[int32]bool      `frugal:"11,default,map<i32:bool>"`
+		MI32F   map[int32]float64   `frugal:"12,default,map<i32:double>"`
+		MI64Bin map[int64][]byte    `frugal:"13,default,map<i64:binary>"`
+		MI32Bin map[int32][]byte    `frugal:"14,default,map<i32:binary>"`
+		EmptyS  []string            `frugal:"15,default,list<string>"`
+		EmptyB  [][]byte            `frugal:"16,default,list<binary>"`
+		EmptyP  []*testSub          `frugal:"17,default,list<testSub>"`
+		OneP    []*testSub          `frugal:"18,default,list<testSub>"`
+		OneMap  map[string]*testSub `frugal:"19,default,map<string:testSub>"`
+		OptBin  *[]byte             `frugal:"20,optional,binary"`
 	}
 	binVal := []byte{1, 2, 3, 4}
 	in := &fastMapsAndSlices{
@@ -433,18 +433,18 @@ func TestLeafJIT_Cycle2FastMapsAndSlices(t *testing.T) {
 type testEnum2 int64
 
 type testFastPtrEnumMaps struct {
-	I64Ptr   map[int64]*testSub                `frugal:"1,default,map<i64:testSub>"`
-	I32Ptr   map[int32]*testSub                `frugal:"2,default,map<i32:testSub>"`
-	StrPtr   map[string]*testSub               `frugal:"3,default,map<string:testSub>"`
-	EnumPtr  map[testEnum]*testSub             `frugal:"4,default,map<testEnum:testSub>"`
+	I64Ptr   map[int64]*testSub                  `frugal:"1,default,map<i64:testSub>"`
+	I32Ptr   map[int32]*testSub                  `frugal:"2,default,map<i32:testSub>"`
+	StrPtr   map[string]*testSub                 `frugal:"3,default,map<string:testSub>"`
+	EnumPtr  map[testEnum]*testSub               `frugal:"4,default,map<testEnum:testSub>"`
 	Nested   map[testEnum]map[testEnum2]*testSub `frugal:"5,default,map<testEnum:map<testEnum2:testSub>>"`
-	I64Enum  map[int64]testEnum                `frugal:"6,default,map<i64:testEnum>"`
-	EnumStr  map[testEnum]string               `frugal:"7,default,map<testEnum:string>"`
-	I64I16   map[int64]int16                   `frugal:"8,default,map<i64:i16>"`
-	StrEnum  map[string]testEnum               `frugal:"9,default,map<string:testEnum>"`
-	I32Enum  map[int32]testEnum                `frugal:"10,default,map<i32:testEnum>"`
-	EnumEnum map[testEnum]testEnum2            `frugal:"11,default,map<testEnum:testEnum2>"`
-	EnumI16  map[testEnum]int16                `frugal:"12,default,map<testEnum:i16>"`
+	I64Enum  map[int64]testEnum                  `frugal:"6,default,map<i64:testEnum>"`
+	EnumStr  map[testEnum]string                 `frugal:"7,default,map<testEnum:string>"`
+	I64I16   map[int64]int16                     `frugal:"8,default,map<i64:i16>"`
+	StrEnum  map[string]testEnum                 `frugal:"9,default,map<string:testEnum>"`
+	I32Enum  map[int32]testEnum                  `frugal:"10,default,map<i32:testEnum>"`
+	EnumEnum map[testEnum]testEnum2              `frugal:"11,default,map<testEnum:testEnum2>"`
+	EnumI16  map[testEnum]int16                  `frugal:"12,default,map<testEnum:i16>"`
 }
 
 func TestFastPtrAndEnumMaps(t *testing.T) {
@@ -495,16 +495,16 @@ func TestFastPtrAndEnumMaps(t *testing.T) {
 
 	// Empty and single-entry (cnt == 1) maps.
 	one := &testFastPtrEnumMaps{
-		I64Ptr:  map[int64]*testSub{1: {Name: "only", Val: 1}},
-		I32Ptr:  map[int32]*testSub{},
-		StrPtr:  map[string]*testSub{"k": {Name: "v", Val: 3}},
-		EnumPtr: map[testEnum]*testSub{-1: {Name: "e", Val: -1}},
-		Nested:  map[testEnum]map[testEnum2]*testSub{1: {2: {Name: "n", Val: 2}}},
-		I64Enum: map[int64]testEnum{},
-		EnumStr: map[testEnum]string{},
-		I64I16:  map[int64]int16{},
-		StrEnum: map[string]testEnum{},
-		I32Enum: map[int32]testEnum{},
+		I64Ptr:   map[int64]*testSub{1: {Name: "only", Val: 1}},
+		I32Ptr:   map[int32]*testSub{},
+		StrPtr:   map[string]*testSub{"k": {Name: "v", Val: 3}},
+		EnumPtr:  map[testEnum]*testSub{-1: {Name: "e", Val: -1}},
+		Nested:   map[testEnum]map[testEnum2]*testSub{1: {2: {Name: "n", Val: 2}}},
+		I64Enum:  map[int64]testEnum{},
+		EnumStr:  map[testEnum]string{},
+		I64I16:   map[int64]int16{},
+		StrEnum:  map[string]testEnum{},
+		I32Enum:  map[int32]testEnum{},
 		EnumEnum: map[testEnum]testEnum2{},
 		EnumI16:  map[testEnum]int16{},
 	}
@@ -704,7 +704,7 @@ func TestCycle14_AMD64EmitDisassembly(t *testing.T) {
 	off := 0
 	decoded := 0
 	for off < len(code) && decoded < 200 {
-		inst, err := x86asm.Decode(code[off:], 64)
+		inst, err := decodeTestAMD64(code[off:])
 		require.NoError(t, err, "invalid x86-64 encoding at offset %d", off)
 		require.Greater(t, inst.Len, 0)
 		off += inst.Len
@@ -754,13 +754,13 @@ func TestCycle15_AMD64SIMDDisassembly(t *testing.T) {
 
 	var encMovdqu, encPshufb int
 	for off := 0; off < len(encCode); {
-		inst, err := x86asm.Decode(encCode[off:], 64)
+		inst, err := decodeTestAMD64(encCode[off:])
 		require.NoError(t, err, "invalid x86-64 encoder encoding at offset %d", off)
 		require.Greater(t, inst.Len, 0)
 		switch inst.Op {
-		case x86asm.MOVDQU:
+		case x86asm.MOVDQU.String():
 			encMovdqu++
-		case x86asm.PSHUFB:
+		case x86asm.PSHUFB.String():
 			encPshufb++
 		}
 		off += inst.Len
@@ -794,4 +794,70 @@ func TestCycle15_AMD64SIMDDisassembly(t *testing.T) {
 	}
 	require.Equal(t, 12, decPshufb, "expected 12 PSHUFB instructions in AMD64 decoder")
 	require.GreaterOrEqual(t, decMovdqu, 24, "expected MOVDQU loads/stores in AMD64 decoder")
+}
+
+// The encoder and decoder each own their descriptors, including the
+// map inside a sequence. Both can use the existing i32 list fast path.
+func TestNestedMapDescriptors(t *testing.T) {
+	type message struct {
+		Rows  map[int32][]*testSub          `frugal:"1,default,map<i32:list<testSub>>"`
+		Attrs map[int32][]map[string]string `frugal:"2,default,map<i32:list<map<string:string>>>"`
+	}
+	typ := reflect.TypeOf(message{})
+	settings := opts.GetDefaultOptions()
+	enc, _, err := compileEncoderIR(typ, settings)
+	require.NoError(t, err)
+	dec, _, err := compileDecoderIR(typ, settings)
+	require.NoError(t, err)
+	require.Len(t, enc.maps, 2)
+	require.Len(t, dec.maps, 2)
+	for _, md := range enc.maps {
+		require.Equal(t, mapFastI32ListRef, md.fast)
+	}
+	for i, md := range dec.maps {
+		require.NotSame(t, enc.maps[i], md)
+		require.Equal(t, mapFastI32ListRef, md.fast)
+	}
+	require.NotNil(t, enc.maps[1].vMapDesc)
+	require.NotNil(t, dec.maps[1].vMapDesc)
+	require.True(t, enc.maps[1].vMapDesc.inList)
+	require.True(t, dec.maps[1].vMapDesc.inList)
+	require.NotSame(t, enc.maps[1].vMapDesc, dec.maps[1].vMapDesc)
+}
+
+func TestLeafJIT_ResumeAfterStringMapPair(t *testing.T) {
+	// A nonzero map offset makes a stale resume address observable.
+	// Re-entering at the start would add the offset twice and write
+	// Value into Guard. Keep that write within the test object.
+	type message struct {
+		Before int64             `frugal:"1,default,i64"`
+		Labels map[string]string `frugal:"2,default,map<string:string>"`
+		Value  int64             `frugal:"3,default,i64"`
+		Guard  int64             `frugal:"4,default,i64"`
+	}
+	wire := thrift.Binary.AppendFieldBegin(nil, thrift.MAP, 2)
+	wire = thrift.Binary.AppendMapBegin(wire, thrift.STRING, thrift.STRING, 2)
+	for _, s := range []string{"a", "b", "c", "d"} {
+		wire = thrift.Binary.AppendString(wire, s)
+	}
+	wire = thrift.Binary.AppendFieldBegin(wire, thrift.I64, 3)
+	wire = thrift.Binary.AppendI64(wire, 42)
+	wire = thrift.Binary.AppendFieldStop(wire)
+
+	want := message{Labels: map[string]string{"a": "b", "c": "d"}, Value: 42}
+	var got message
+	n, err := DecodeObject(wire, &got)
+	require.NoError(t, err)
+	require.Equal(t, len(wire), n)
+	require.Equal(t, want, got)
+
+	// A fresh reusable decoder has room for both entries in its slab.
+	d := NewReusableDecoder()
+	var reused message
+	for i := 0; i < 2; i++ {
+		n, err = d.DecodeObject(wire, &reused)
+		require.NoError(t, err)
+		require.Equal(t, len(wire), n)
+		require.Equal(t, want, reused)
+	}
 }

@@ -25,6 +25,7 @@ import (
 	"math"
 	"reflect"
 	"runtime"
+	"sync"
 	"sync/atomic"
 	"unsafe"
 
@@ -40,6 +41,9 @@ var (
 	EncTypeCount uint64
 
 	encCache = newEncProgCache()
+
+	// A read-only entry for bounded, non-flat measurements on supported hosts.
+	emitShortMeasure func(*encIR) []byte
 
 	errNoMem      = errors.New("frugal: buffer is too small")
 	errEncOver    = errors.New("frugal: encoder stack overflow")
@@ -64,6 +68,8 @@ type encProg struct {
 	appendField appendField
 	emptySizes  atomic.Pointer[appendSizes]
 	flatLists   []payloadListTerm
+	sizePC      uintptr
+	appendPlan  *defs.AppendPlan
 }
 
 const maxAdaptiveEncHint = 1 << 20
@@ -81,7 +87,13 @@ func isDirectIface(t reflect.Type) bool {
 	}
 }
 
+// Keep the old bound on simultaneous assemblies. All type resolution
+// and user initializers have finished before the assembler takes this lock.
+var assembleEncoder sync.Mutex
+
 func loadEncoder(ir *encIR, vt reflect.Type, o opts.Options) (*encProg, error) {
+	assembleEncoder.Lock()
+	defer assembleEncoder.Unlock()
 	code, err := emitEncoderNative(ir)
 	if err != nil {
 		return nil, err
@@ -90,19 +102,28 @@ func loadEncoder(ir *encIR, vt reflect.Type, o opts.Options) (*encProg, error) {
 	if runtime.GOARCH == "amd64" && vt.Kind() == reflect.Struct && len(ir.flatLists) == 0 {
 		code = append(code, emitLeafEncoderAMD64(ir)...)
 	}
+	sizeStart := len(code)
+	if emitShortMeasure != nil && !ir.flatMeasure && vt.Kind() == reflect.Struct {
+		code = append(code, emitShortMeasure(ir)...)
+	}
 	pc, err := mem.Load(code)
 	if err != nil {
 		return nil, err
 	}
-	var leafPC uintptr
-	if len(code) != mainSize {
+	var leafPC, sizePC uintptr
+	if sizeStart != mainSize {
 		leafPC = pc + uintptr(mainSize)
+	}
+	if len(code) != sizeStart {
+		sizePC = pc + uintptr(sizeStart)
 	}
 	atomic.AddUint64(&EncTypeCount, 1)
 	return &encProg{
 		appendField: ir.appendField,
+		appendPlan:  defs.PlanAppend(vt),
 		entryPC:     pc,
 		leafPC:      leafPC,
+		sizePC:      sizePC,
 		vt:          vt,
 		directIface: isDirectIface(vt),
 		flatMeasure: ir.flatMeasure,
@@ -174,6 +195,21 @@ func jitPtr(p uintptr) unsafe.Pointer {
 	return *(*unsafe.Pointer)(unsafe.Pointer(&p))
 }
 
+// stringPayloadSize includes the length prefixes of all elements. Group
+// additions within this call only. Callers may replace any string before
+// the next measurement or write.
+func stringPayloadSize(values []string) int {
+	size := 4 * len(values)
+	for len(values) >= 4 {
+		size += (len(values[0]) + len(values[1])) + (len(values[2]) + len(values[3]))
+		values = values[4:]
+	}
+	for i := range values {
+		size += len(values[i])
+	}
+	return size
+}
+
 // The fixed list headers are in flatBase. Only the four-byte element
 // lengths and their payload sizes remain. Read current lengths on every
 // call, including when an earlier call measured a different slice.
@@ -188,11 +224,7 @@ func (prog *encProg) payloadSize(data unsafe.Pointer) int {
 				size += len(values[i])
 			}
 		} else {
-			values := *(*[]string)(p)
-			size += 4 * len(values)
-			for i := range values {
-				size += len(values[i])
-			}
+			size += stringPayloadSize(*(*[]string)(p))
 		}
 	}
 	return size
@@ -241,6 +273,13 @@ func EncodedSize(val interface{}) int {
 				runtime.KeepAlive(val)
 				return sz
 			}
+			if pc := prog.sizePC; pc != 0 {
+				n := vm.Enter(pc, data)
+				runtime.KeepAlive(val)
+				if n >= 0 {
+					return n
+				}
+			}
 		}
 	}
 slow:
@@ -250,6 +289,12 @@ slow:
 	}
 	return n
 }
+
+// The VM holds WP as an integer, so stack relocation cannot fix it.
+// Returning the address across a non-inlined call makes the slot escape.
+//
+//go:noinline
+func newDirectWord(p unsafe.Pointer) *unsafe.Pointer { return &p }
 
 // EncodeObject encodes val into buf (or measures size when buf == nil).
 func EncodeObject(buf []byte, w thrift.NocopyWriter, val interface{}) (int, error) {
@@ -279,8 +324,7 @@ func EncodeObject(buf []byte, w thrift.NocopyWriter, val interface{}) (int, erro
 	} else if prog.directIface {
 		// Rare value-boxed direct-interface type (e.g. top-level map or 1-ptr-field struct).
 		// Keep slot heap-allocated so stack growth during VM-Exits never invalidates wp.
-		slot := new(unsafe.Pointer)
-		*slot = data
+		slot := newDirectWord(data)
 		wp = uintptr(unsafe.Pointer(slot))
 		defer runtime.KeepAlive(slot)
 	} else {
@@ -367,8 +411,7 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
 		wp = uintptr(data)
 		prog = prog.elemProg
 	} else if prog.directIface {
-		directSlot = new(unsafe.Pointer)
-		*directSlot = data
+		directSlot = newDirectWord(data)
 		dataPtr = unsafe.Pointer(directSlot)
 		wp = uintptr(dataPtr)
 	} else {
@@ -380,10 +423,17 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
 	avail := cap(dst) - base
 	hintSlot := &prog.encSizeHint
 	hint := int(hintSlot.Load())
-	if avail == 0 || (base > 0 && hint > 0 && avail < hint) {
-		// Only choose a size class when the caller has no storage at all.
-		// Keep the existing behavior for prefixes and reusable buffers.
-		if base == 0 && prog.appendField.index != 0 {
+	grow := avail == 0 || (base > 0 && hint > 0 && avail < hint)
+	// A new allocation is disjoint from every live source. Check an
+	// existing tail before a header can overwrite bytes needed later.
+	if !grow && prog.appendPlan != nil {
+		dst = prog.appendPlan.Separate(dst, dataPtr)
+		grow = cap(dst) == base
+	}
+	if grow {
+		// Select the empty-buffer size class only for the original
+		// zero-capacity case, keeping reusable buffer hints independent.
+		if base == 0 && avail == 0 && prog.appendField.index != 0 {
 			hintSlot = prog.emptyHint(val)
 			hint = int(hintSlot.Load())
 		}
@@ -895,27 +945,21 @@ func measureMapWithPair(md *mapDesc, rawMap unsafe.Pointer, pair *stringMapPair)
 		sz := 6 + len(m)*9
 		for k, v := range m {
 			sz += len(k)
-			for _, s := range v {
-				sz += 4 + len(s)
-			}
+			sz += stringPayloadSize(v)
 		}
 		return sz, nil
 	case mapFastI64ListStr:
 		m := *(*map[int64][]string)(mapPtr)
 		sz := 6 + len(m)*13
 		for _, v := range m {
-			for _, s := range v {
-				sz += 4 + len(s)
-			}
+			sz += stringPayloadSize(v)
 		}
 		return sz, nil
 	case mapFastI32ListStr:
 		m := *(*map[int32][]string)(mapPtr)
 		sz := 6 + len(m)*9
 		for _, v := range m {
-			for _, s := range v {
-				sz += 4 + len(s)
-			}
+			sz += stringPayloadSize(v)
 		}
 		return sz, nil
 	case mapFastStrListI64:

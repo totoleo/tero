@@ -25,42 +25,23 @@ const (
 	StackSize = 1024
 )
 
-func GetSize(vt reflect.Type) int {
-	switch vt.Kind() {
-	case reflect.Bool:
+// GetSize returns the fixed wire size or -1 when it depends on the value.
+// A named Go int64 can represent either an i64 or an enum, even within
+// the same struct. Use the type resolved for this particular field.
+func GetSize(t *Type) int {
+	switch t.T {
+	case T_bool, T_i8:
 		return 1
-	case reflect.Int:
-		return IntSize
-	case reflect.Int8:
-		return 1
-	case reflect.Int16:
+	case T_i16:
 		return 2
-	case reflect.Int32:
+	case T_i32, T_enum:
 		return 4
-	case reflect.Int64:
-		return measureInt64(vt)
-	case reflect.Float64:
+	case T_i64, T_double:
 		return 8
-	case reflect.Map:
-		return -1
-	case reflect.Pointer:
-		return -1
-	case reflect.Slice:
-		return -1
-	case reflect.String:
-		return -1
-	case reflect.Struct:
-		return measureStruct(vt)
+	case T_struct:
+		return measureStruct(t.S)
 	default:
-		panic("unsupported type by Thrift")
-	}
-}
-
-func measureInt64(vt reflect.Type) int {
-	if vt == i64type {
-		return 8
-	} else {
-		return 4
+		return -1
 	}
 }
 
@@ -74,7 +55,7 @@ func measureStruct(vt reflect.Type) int {
 		if fv.Spec == Optional && fv.Default.IsValid() {
 			return -1
 		}
-		fs := GetSize(fv.Type.S)
+		fs := GetSize(fv.Type)
 		if fs <= 0 {
 			return -1
 		}

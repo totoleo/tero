@@ -209,3 +209,43 @@ func TestStructDescFieldProperties(t *testing.T) {
 	// Check nested set element type
 	assert.Equal(t, tI32, f61.Type.V.V.T)
 }
+
+func TestStructDescMaxFieldID(t *testing.T) {
+	type bounds struct {
+		Max  int32 `frugal:"65535,required,i32"`
+		Zero int32 `frugal:"0,required,i32"`
+	}
+	src := bounds{Max: 9, Zero: 7}
+	d, err := getOrcreateStructDesc(reflect.ValueOf(&src))
+	assert.Nil(t, err)
+	assert.Equal(t, uint16(0), d.GetField(0).ID)
+	assert.Nil(t, d.GetField(65534))
+	assert.Equal(t, uint16(65535), d.GetField(65535).ID)
+	assert.DeepEqual(t, []uint16{0, 65535}, d.requiredFieldIDs)
+
+	zero := []byte{8, 0, 0, 0, 0, 0, 7}
+	max := []byte{8, 255, 255, 0, 0, 0, 9}
+	wire := append(append(zero, max...), 0)
+	assert.Equal(t, len(wire), EncodedSize(&src))
+	b, err := Append(nil, &src)
+	assert.Nil(t, err)
+	assert.BytesEqual(t, wire, b)
+	var dst bounds
+	for i, part := range [][]byte{zero, max} {
+		n, err := Decode(wire, &dst)
+		assert.Nil(t, err)
+		assert.Equal(t, len(wire), n)
+		assert.Equal(t, src, dst)
+		n, err = Decode(append(part, 0), &dst)
+		assert.True(t, err != nil)
+		want := []string{"Max", "Zero"}[i]
+		assert.Equal(t, newRequiredFieldNotSetException(want).Error(), err.Error())
+		assert.Equal(t, len(part)+1, n)
+	}
+
+	type invalid struct {
+		Neg int32 `frugal:"-1,required,i32"`
+	}
+	_, err = getOrcreateStructDesc(reflect.ValueOf(&invalid{}))
+	assert.True(t, err != nil)
+}

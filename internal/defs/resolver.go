@@ -81,6 +81,7 @@ type Field struct {
 
 var (
 	fieldsLock  = new(sync.RWMutex)
+	fieldBuilds BuildLocks[reflect.Type]
 	fieldsCache = make(map[reflect.Type][]Field)
 )
 
@@ -99,22 +100,24 @@ func ResolveFields(vt reflect.Type) ([]Field, error) {
 		return fv, nil
 	}
 
-	// retry with write lock
-	fieldsLock.Lock()
-	defer fieldsLock.Unlock()
-
-	// try again
-	if fv, ok = fieldsCache[vt]; ok {
+	// DoResolveFields may call user InitDefault code that uses another
+	// type. Hold the per-type lock, never the table lock, across that call.
+	fieldBuilds.Lock(vt)
+	defer fieldBuilds.Unlock(vt)
+	fieldsLock.RLock()
+	fv, ok = fieldsCache[vt]
+	fieldsLock.RUnlock()
+	if ok {
 		return fv, nil
 	}
 
-	// still not found, do the actual resolving
 	if fv, ex = DoResolveFields(vt); ex != nil {
 		return nil, ex
 	}
 
-	// update cache
+	fieldsLock.Lock()
 	fieldsCache[vt] = fv
+	fieldsLock.Unlock()
 	return fv, nil
 }
 

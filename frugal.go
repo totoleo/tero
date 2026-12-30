@@ -59,7 +59,7 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
 			return dst, nil
 		}
 		base := len(dst)
-		ret, err := reflect.Append(dst, val)
+		ret, err := reflect.AppendSeparate(dst, val)
 		if err != nil {
 			return dst[:base], err
 		}

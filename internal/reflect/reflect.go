@@ -57,6 +57,15 @@ func EncodedSize(v interface{}) int {
 }
 
 func Append(b []byte, v interface{}) ([]byte, error) {
+	return appendValue(b, v, false)
+}
+
+// AppendSeparate protects mutable binary fields from the output tail.
+func AppendSeparate(b []byte, v interface{}) ([]byte, error) {
+	return appendValue(b, v, true)
+}
+
+func appendValue(b []byte, v interface{}, separate bool) ([]byte, error) {
 	panicIfHackErr()
 
 	var err error
@@ -83,6 +92,9 @@ func Append(b []byte, v interface{}) ([]byte, error) {
 		// we doesn't support multilevel Pointer like **struct
 		// it checks in createStructDesc
 		p = rvPtr(rv)
+	}
+	if separate && sd.appendPlan != nil && len(b) < cap(b) {
+		b = sd.appendPlan.Separate(b, p)
 	}
 	return appendStruct(&tType{Sd: sd}, b, p)
 }

@@ -59,19 +59,29 @@ func createStructDesc(rv reflect.Value) (*structDesc, error) {
 	sdsmu.Lock()
 	defer sdsmu.Unlock()
 	if sd := sds.Get(abiType); sd != nil {
+		// A value may have been encountered first. Publish the pointer
+		// alias once so later pointer calls stay on the read path.
+		if rv.Kind() == reflect.Pointer {
+			sds.Set(rvTypePtr(rv), sd)
+		}
 		return sd, nil
 	}
-	prefetchedTypes, prefetchedDescs = nil, nil
-	sd, err := newStructDescAndPrefetch(rt)
+	b := descBuild{nodes: make(map[reflect.Type]*pendingDesc)}
+	defer b.release()
+	sd, err := b.visit(rt)
 	if err != nil {
-		// clean up partial state if prefetch fails on a recursive type
-		for _, t := range prefetchedTypes {
-			t.Sd = nil
-		}
-		for _, t := range prefetchedDescs {
-			delete(prefetchStructDescCache, t)
-		}
 		return nil, err
+	}
+	// Publish links only after the entire recursive graph has succeeded.
+	// Other builders may have completed a shared subgraph while we ran
+	// an initializer. Never rewrite links visible to an existing reader.
+	for _, link := range b.links {
+		if link.t.Sd == nil {
+			link.t.Sd = link.sd
+		}
+	}
+	for t, node := range b.nodes {
+		prefetchStructDescCache[t] = node.sd
 	}
 	sds.Set(abiType, sd)
 	if rv.Kind() == reflect.Pointer {
@@ -80,63 +90,115 @@ func createStructDesc(rv reflect.Value) (*structDesc, error) {
 	return sd, nil
 }
 
-var prefetchStructDescCache = map[reflect.Type]*structDesc{}
-
-// recorded during createStructDesc to roll back on error
 var (
-	prefetchedTypes []*tType
-	prefetchedDescs []reflect.Type
+	prefetchStructDescCache = map[reflect.Type]*structDesc{}
+	pendingDescs            = map[reflect.Type]*pendingDesc{}
+	descLocks               defs.BuildLocks[reflect.Type]
 )
 
-func newStructDescAndPrefetch(t reflect.Type) (*structDesc, error) {
-	if sd := prefetchStructDescCache[t]; sd != nil {
-		return sd, nil
-	}
-	sd, err := newStructDesc(t)
-	if err != nil {
-		return nil, err
-	}
-	prefetchStructDescCache[t] = sd
-	prefetchedDescs = append(prefetchedDescs, t)
-	if err := prefetchSubStructDesc(sd); err != nil {
-		return nil, err
-	}
-	return sd, nil
+// The descriptor exists before all its edges do. It can be shared by
+// concurrent builders, but only a complete graph can enter the read cache.
+type pendingDesc struct {
+	sd    *structDesc
+	users int
 }
 
-func prefetchSubStructDesc(d *structDesc) error {
-	for i := range d.fields {
-		f := d.fields[i]
-		switch f.Type.T {
-		case tSTRUCT, tMAP, tLIST, tSET:
-			if err := fetchStructDesc(f.Type); err != nil {
-				return err
-			}
+type descBuild struct {
+	nodes map[reflect.Type]*pendingDesc
+	links []structLink
+}
+
+type structLink struct {
+	t  *tType
+	sd *structDesc
+}
+
+// All graph operations hold sdsmu except while resolving a new type.
+// Each node has a single builder, and no per-type lock spans a graph edge.
+func (b *descBuild) release() {
+	for t, node := range b.nodes {
+		node.users--
+		if node.users == 0 {
+			delete(pendingDescs, t)
 		}
 	}
+}
+
+// prepareDesc releases sdsmu before waiting for the same type or invoking
+// InitDefault. The caller always gets sdsmu back, even on panic.
+func prepareDesc(t reflect.Type) error {
+	rt := t
+	if rt.Kind() == reflect.Pointer {
+		rt = rt.Elem()
+	}
+	if rt.Kind() != reflect.Struct {
+		return errType
+	}
+	// A root T and an embedded *T use different descriptor keys but
+	// invoke the same initializer. Serialize that callback by struct type.
+	sdsmu.Unlock()
+	descLocks.Lock(rt)
+	sdsmu.Lock()
+	defer descLocks.Unlock(rt)
+	if prefetchStructDescCache[t] != nil || pendingDescs[t] != nil {
+		return nil
+	}
+	ff, err := func() ([]defs.Field, error) {
+		sdsmu.Unlock()
+		defer sdsmu.Lock()
+		return defs.DoResolveFields(rt)
+	}()
+	if err != nil {
+		return err
+	}
+	pendingDescs[t] = &pendingDesc{sd: newStructDesc(rt, ff)}
 	return nil
 }
 
-func fetchStructDesc(t *tType) error {
+func (b *descBuild) visit(t reflect.Type) (*structDesc, error) {
+	if sd := prefetchStructDescCache[t]; sd != nil {
+		return sd, nil
+	}
+	if node := b.nodes[t]; node != nil {
+		return node.sd, nil
+	}
+	if pendingDescs[t] == nil {
+		if err := prepareDesc(t); err != nil {
+			return nil, err
+		}
+		if sd := prefetchStructDescCache[t]; sd != nil {
+			return sd, nil
+		}
+	}
+	node := pendingDescs[t]
+	node.users++
+	b.nodes[t] = node
+	for _, f := range node.sd.fields {
+		if err := b.fetch(f.Type); err != nil {
+			return nil, err
+		}
+	}
+	return node.sd, nil
+}
+
+func (b *descBuild) fetch(t *tType) error {
 	if t.T == tMAP {
-		err := fetchStructDesc(t.K)
-		if err != nil {
+		if err := b.fetch(t.K); err != nil {
 			return err
 		}
-		return fetchStructDesc(t.V)
+		return b.fetch(t.V)
 	}
 	if t.T == tLIST || t.T == tSET {
-		return fetchStructDesc(t.V)
+		return b.fetch(t.V)
 	}
 	if t.T != tSTRUCT || t.Sd != nil {
 		return nil
 	}
-	sd, err := newStructDescAndPrefetch(t.RT)
+	sd, err := b.visit(t.RT)
 	if err != nil {
 		return err
 	}
-	t.Sd = sd
-	prefetchedTypes = append(prefetchedTypes, t)
+	b.links = append(b.links, structLink{t, sd})
 	return nil
 }
 
@@ -145,7 +207,8 @@ type iInitDefault interface {
 }
 
 type structDesc struct {
-	rt reflect.Type // always Kind() == reflect.Struct
+	appendPlan *defs.AppendPlan
+	rt         reflect.Type // always Kind() == reflect.Struct
 
 	// tmp var for direct type, need to copy to heap before using unsafe.Pointer
 	rvPool sync.Pool
@@ -165,18 +228,8 @@ type structDesc struct {
 	requiredFieldIDs  []uint16
 }
 
-func newStructDesc(t reflect.Type) (*structDesc, error) {
-	if t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-	if t.Kind() != reflect.Struct {
-		return nil, errType
-	}
-	ff, err := defs.DoResolveFields(t)
-	if err != nil {
-		return nil, err
-	}
-	d := &structDesc{rt: t}
+func newStructDesc(t reflect.Type, ff []defs.Field) *structDesc {
+	d := &structDesc{rt: t, appendPlan: defs.PlanAppend(t)}
 	d.rvPool = sync.Pool{
 		New: func() interface{} {
 			rv := reflect.New(t)
@@ -189,7 +242,7 @@ func newStructDesc(t reflect.Type) (*structDesc, error) {
 	d.initFunc, d.hasInitFunc = eface.(iInitDefault)
 
 	d.unknownFieldsOffset, d.hasUnknownFields = unknownFieldsOffset(t)
-	return d, nil
+	return d
 }
 
 // unknownFieldsOffset returns the byte offset of _unknownFields in t.
@@ -234,7 +287,7 @@ func (d *structDesc) fromDefsFields(ff []defs.Field) {
 		}
 	}
 	d.maxID = maxFieldID
-	d.fieldIdx = make([]int, maxFieldID+1)
+	d.fieldIdx = make([]int, int(maxFieldID)+1)
 	for i := range d.fieldIdx {
 		d.fieldIdx[i] = -1
 	}

@@ -19,21 +19,20 @@
 package codec
 
 import (
-	"fmt"
 	"math"
+	"sync"
 	"unsafe"
 
 	"github.com/cloudwego/frugal/internal/defs"
 	"github.com/cloudwego/frugal/internal/jit/vm"
-	"github.com/cloudwego/iasm/expr"
-	"github.com/cloudwego/iasm/x86_64"
+	x86_64 "github.com/cloudwego/frugal/internal/jit/x64"
 )
 
-func xPtr(r x86_64.Register64, off int32) *x86_64.MemoryOperand {
+func xPtr(r x86_64.Register64, off int32) x86_64.MemoryOperand {
 	return x86_64.Ptr(r, off)
 }
 
-func xSib(base, idx x86_64.Register64, scale uint8, disp int32) *x86_64.MemoryOperand {
+func xSib(base, idx x86_64.Register64, scale uint8, disp int32) x86_64.MemoryOperand {
 	return x86_64.Sib(base, idx, scale, disp)
 }
 
@@ -134,7 +133,14 @@ func fitsInt32(v int64) bool {
 // Reserved (NEVER touched): RSP, RBP (FP), R14 (g), XMM15.
 // Dedicated: R15=CTX, R12=BUF, R13=BLEN, RBX=POS, R8=WP, R9=ST.
 
+// Optional, installed at package initialization only for supported toolchains.
+// The generated code falls through to the regular Go exit on every miss.
+var emitStringMapX64 func(g *encGenX64, measure bool) *x86_64.Label
+var emitSlotMapX64 func(g *encGenX64, md *mapDesc, measure bool) *x86_64.Label
+
 type encGenX64 struct {
+	frames  []uint8
+	slot    uint8
 	p       *x86_64.Program
 	ir      *encIR
 	lStart  *x86_64.Label
@@ -142,9 +148,9 @@ type encGenX64 struct {
 	lNoMem  *x86_64.Label
 	lDone   *x86_64.Label
 	lErrOut *x86_64.Label
-	seq     int
-	wpOff   int64
-	bufOff  int64
+
+	wpOff  int64
+	bufOff int64
 }
 
 func (g *encGenX64) flushWP() {
@@ -177,14 +183,12 @@ func (g *encGenX64) flushAll() {
 }
 
 func (g *encGenX64) newLabel(prefix string) *x86_64.Label {
-	g.seq++
-	return x86_64.CreateLabel(fmt.Sprintf("%s_%d", prefix, g.seq))
+	return x86_64.CreateLabel(prefix)
 }
 
-// emitLeafEncoderAMD64 accepts unconditional scalars and at most one
-// string/binary payload. Go checks the complete output size before entry.
-// RBX holds the dynamic displacement and bufOff tracks the fixed bytes.
-func emitLeafEncoderAMD64(ir *encIR) []byte {
+// leafBodyX64 accepts unconditional scalars and at most one payload.
+// Check the fixed byte count before sharing the body with other loops.
+func leafBodyX64(ir *encIR) []encInstr {
 	if !ir.flatMeasure || len(ir.flatTerms) > 1 {
 		return nil
 	}
@@ -199,6 +203,7 @@ func emitLeafEncoderAMD64(ir *encIR) []byte {
 	}
 	fields := body[:len(body)-2]
 	var wp int64
+	fixed := 1 // STOP
 	payload := false
 	for _, in := range fields {
 		switch in.op {
@@ -206,7 +211,14 @@ func emitLeafEncoderAMD64(ir *encIR) []byte {
 			if !fitsInt32(wp + in.iv) {
 				return nil
 			}
-		case eNop, eSizeCheck, eWriteHdr:
+			width := int(in.aux)
+			if width == 5 { // enum
+				width = 4
+			}
+			fixed += 3 + width
+		case eWriteHdr:
+			fixed += 3
+		case eNop, eSizeCheck:
 		case eSeek:
 			wp += in.iv
 			if wp < 0 || !fitsInt32(wp) {
@@ -218,13 +230,25 @@ func emitLeafEncoderAMD64(ir *encIR) []byte {
 				return nil
 			}
 			payload = true
+			fixed += 4
 		default:
 			return nil
 		}
 	}
-	if payload != (len(ir.flatTerms) == 1) {
+	if payload != (len(ir.flatTerms) == 1) || fixed != ir.flatBase {
 		return nil
 	}
+	return body[:len(body)-1]
+}
+
+// Go checks the complete output size before entry. RBX holds the dynamic
+// displacement and bufOff tracks the fixed bytes.
+func emitLeafEncoderAMD64(ir *encIR) []byte {
+	body := leafBodyX64(ir)
+	if len(body) == 0 {
+		return nil
+	}
+	fields, stop := body[:len(body)-1], body[len(body)-1]
 	p := x86_64.DefaultArch.CreateProgram()
 	defer p.Free()
 	g := encGenX64{p: p}
@@ -245,7 +269,7 @@ func emitLeafEncoderAMD64(ir *encIR) []byte {
 			g.bufOff += 4
 			p.LEAQ(xPtr(x86_64.R12, int32(g.bufOff)), x86_64.RDI)
 			p.MOVQ(x86_64.RCX, x86_64.RBX)
-			emitFastCopyX64(p, g.newLabel)
+			emitFastCopyX64(p)
 		}
 	}
 	g.emitInstr(stop)
@@ -259,9 +283,11 @@ func emitLeafEncoderAMD64(ir *encIR) []byte {
 
 func emitEncoderAMD64(ir *encIR) ([]byte, error) {
 	p := x86_64.DefaultArch.CreateProgram()
+	p.Reserve(len(ir.ins), 48, 2)
 	defer p.Free()
 
 	g := &encGenX64{
+		frames:  ir.frameSlots(),
 		p:       p,
 		ir:      ir,
 		lStart:  x86_64.CreateLabel("_start"),
@@ -272,7 +298,7 @@ func emitEncoderAMD64(ir *encIR) ([]byte, error) {
 	}
 	for _, in := range ir.ins {
 		if in.isBranch() && in.to >= 0 && in.to <= len(ir.ins) && g.lbl[in.to] == nil {
-			g.lbl[in.to] = x86_64.CreateLabel(fmt.Sprintf("_ir_%d", in.to))
+			g.lbl[in.to] = x86_64.CreateLabel("_ir")
 		}
 	}
 
@@ -304,6 +330,9 @@ func emitEncoderAMD64(ir *encIR) ([]byte, error) {
 			pc++
 			continue
 		}
+		if g.frames != nil {
+			g.slot = g.frames[pc]
+		}
 		g.emitInstr(in)
 	}
 	g.flushAll()
@@ -326,21 +355,31 @@ func emitEncoderAMD64(ir *encIR) ([]byte, error) {
 	return p.Assemble(0), nil
 }
 
+var encLoadX64 fixedX64
+
 func (g *encGenX64) emitLoadCtx() {
-	p := g.p
-	p.MOVQ(x86_64.RDI, x86_64.R15)
-	p.MOVQ(xPtr(x86_64.R15, vm.EncOffBufPtr), x86_64.R12)
-	p.MOVQ(xPtr(x86_64.R15, vm.EncOffBufLen), x86_64.R13)
-	p.MOVQ(xPtr(x86_64.R15, vm.EncOffPos), x86_64.RBX)
-	p.MOVQ(xPtr(x86_64.R15, vm.EncOffWP), x86_64.R8)
-	p.MOVQ(xPtr(x86_64.R15, vm.EncOffST), x86_64.R9)
+	encLoadX64.emit(g.p, func(p *x86_64.Program) {
+		p.MOVQ(x86_64.RDI, x86_64.R15)
+		p.MOVQ(xPtr(x86_64.R15, vm.EncOffBufPtr), x86_64.R12)
+		p.MOVQ(xPtr(x86_64.R15, vm.EncOffBufLen), x86_64.R13)
+		p.MOVQ(xPtr(x86_64.R15, vm.EncOffPos), x86_64.RBX)
+		p.MOVQ(xPtr(x86_64.R15, vm.EncOffWP), x86_64.R8)
+	})
+	if g.frames == nil {
+		g.p.MOVQ(xPtr(x86_64.R15, vm.EncOffST), x86_64.R9)
+	}
 }
 
+var encSaveX64 fixedX64
+
 func (g *encGenX64) emitSaveCtx() {
-	p := g.p
-	p.MOVQ(x86_64.RBX, xPtr(x86_64.R15, vm.EncOffPos))
-	p.MOVQ(x86_64.R8, xPtr(x86_64.R15, vm.EncOffWP))
-	p.MOVQ(x86_64.R9, xPtr(x86_64.R15, vm.EncOffST))
+	encSaveX64.emit(g.p, func(p *x86_64.Program) {
+		p.MOVQ(x86_64.RBX, xPtr(x86_64.R15, vm.EncOffPos))
+		p.MOVQ(x86_64.R8, xPtr(x86_64.R15, vm.EncOffWP))
+	})
+	if g.frames == nil {
+		g.p.MOVQ(x86_64.R9, xPtr(x86_64.R15, vm.EncOffST))
+	}
 }
 
 func (g *encGenX64) emitVMExit(exitCode int64, resumeLbl *x86_64.Label) {
@@ -354,11 +393,83 @@ func (g *encGenX64) emitVMExit(exitCode int64, resumeLbl *x86_64.Label) {
 	p.RET()
 }
 
-// emitFastCopyX64 copies length bytes from src (RSI) to dst (RDI), where
+// x64MaskedBytes is enabled only when the host and OS support the
+// full AVX-512 byte mask and vector state. Other targets retain the old path.
+var x64MaskedBytes bool
+
+// emitMaskedBytes handles 0..32 bytes from RSI to RDI (length in RCX).
+// Only the low length bytes are loaded and stored. This also covers a nil
+// source on zero length. YMM16 avoids touching the legacy SSE register bank.
+// RAX, K1 and YMM16 are scratch. Caller has checked destination capacity.
+func (g *encGenX64) emitMaskedBytes(rep, disjoint bool) {
+	p := g.p
+	large, done := g.newLabel("mbLarge"), g.newLabel("mbDone")
+	// Retain the caller's original copy mode for overlapping writes.
+	// Valid ranges cannot wrap, so an unsigned subtraction also accepts
+	// a destination below the source. Both modes copy forward there.
+	if !disjoint {
+		p.MOVQ(x86_64.RDI, x86_64.RAX)
+		p.SUBQ(x86_64.RSI, x86_64.RAX)
+		p.CMPQ(x86_64.RCX, x86_64.RAX)
+		p.JB(large)
+	}
+	p.CMPQ(int64(32), x86_64.RCX)
+	p.JA(large)
+	p.MOVL(int64(-1), x86_64.EAX)
+	p.Data([]byte{
+		0xc4, 0xe2, 0x70, 0xf5, 0xc0, // BZHI ECX, EAX, EAX
+		0xc5, 0xfb, 0x92, 0xc8, // KMOVD EAX, K1
+		0x62, 0xe1, 0x7f, 0xa9, 0x6f, 0x06, // VMOVDQU8 (RSI), YMM16{K1}{Z}
+		0x62, 0xe1, 0x7f, 0x29, 0x7f, 0x07, // VMOVDQU8 YMM16, (RDI){K1}
+	})
+	p.JMP(done)
+	p.Link(large)
+	if rep {
+		p.Data([]byte{0xf3, 0xa4}) // REP MOVSB
+	} else {
+		emitFastCopyX64(p)
+	}
+	p.Link(done)
+}
+
+// A fixed block contains only instructions and local relative branches.
+// Its builder must never depend on an IR, a per-program label or the CPU
+// of the caller. Data embeds a copy in the program, with no extra jump.
+type fixedX64 struct {
+	once sync.Once
+	code []byte
+}
+
+func (b *fixedX64) emit(p *x86_64.Program, build func(*x86_64.Program)) {
+	b.once.Do(func() {
+		q := x86_64.DefaultArch.CreateProgram()
+		defer q.Free()
+		build(q)
+		b.code = q.Assemble(0)
+	})
+	// Once also completes on panic. If an outer caller recovered, compile
+	// in place on later attempts instead of embedding an empty block.
+	if len(b.code) == 0 {
+		build(p)
+		return
+	}
+	p.Data(b.code)
+}
+
+var copyBlockX64 fixedX64
+
+func emitFastCopyX64(p *x86_64.Program) {
+	copyBlockX64.emit(p, func(q *x86_64.Program) {
+		g := encGenX64{p: q}
+		assembleFastCopyX64(q, g.newLabel)
+	})
+}
+
+// assembleFastCopyX64 copies length bytes from src (RSI) to dst (RDI), where
 // dst=RDI, src=RSI, length=RCX. Uses SSE2 MOVDQU (16B/32B) with overlapping
 // tails for small/medium copies and ERMS REP MOVSB for >=256B.
 // Clobbers RAX, RDX, RDI, RSI, RCX, XMM0, XMM1, XMM2, XMM3.
-func emitFastCopyX64(p *x86_64.Program, newLabel func(string) *x86_64.Label) {
+func assembleFastCopyX64(p *x86_64.Program, newLabel func(string) *x86_64.Label) {
 	lLt16 := newLabel("cp_lt16")
 	lLt8 := newLabel("cp_lt8")
 	lLt4 := newLabel("cp_lt4")
@@ -452,7 +563,11 @@ func (g *encGenX64) emitInlineCopy(dst, src, length x86_64.Register64) {
 	if length != x86_64.RCX {
 		g.p.MOVQ(length, x86_64.RCX)
 	}
-	emitFastCopyX64(g.p, g.newLabel)
+	if x64MaskedBytes {
+		g.emitMaskedBytes(false, false)
+		return
+	}
+	emitFastCopyX64(g.p)
 }
 
 func (g *encGenX64) emitLoadEncStackBase(dst x86_64.Register64) {
@@ -492,6 +607,26 @@ func (g *encGenX64) emitPayloadLoop(in encInstr) {
 		// Measurement only needs each length and its four-byte prefix.
 		loop := g.newLabel("plsize")
 		p.LEAQ(xSib(x86_64.RBX, x86_64.R11, 4, 0), x86_64.RBX)
+		if stride == 16 {
+			// Two independent sums over four string headers. The original
+			// scalar loop handles the remaining one to three elements.
+			block := g.newLabel("plsize4")
+			p.CMPQ(int64(4), x86_64.R11)
+			p.JB(loop)
+			p.XORL(x86_64.EAX, x86_64.EAX)
+			p.Link(block)
+			p.ADDQ(xPtr(x86_64.R10, 8), x86_64.RBX)
+			p.ADDQ(xPtr(x86_64.R10, 24), x86_64.RAX)
+			p.ADDQ(xPtr(x86_64.R10, 40), x86_64.RBX)
+			p.ADDQ(xPtr(x86_64.R10, 56), x86_64.RAX)
+			p.ADDQ(int64(64), x86_64.R10)
+			p.SUBQ(int64(4), x86_64.R11)
+			p.CMPQ(int64(4), x86_64.R11)
+			p.JAE(block)
+			p.ADDQ(x86_64.RAX, x86_64.RBX)
+			p.TESTQ(x86_64.R11, x86_64.R11)
+			p.JZ(done)
+		}
 		p.Link(loop)
 		p.ADDQ(xPtr(x86_64.R10, 8), x86_64.RBX)
 		p.ADDQ(stride, x86_64.R10)
@@ -516,8 +651,83 @@ func (g *encGenX64) emitPayloadLoop(in encInstr) {
 	p.Link(slow)
 }
 
+// emitStringPairs writes a prefix of pairs with lengths in [0,63].
+// The count and budget have already been checked for the entire sequence.
+// On a miss, leave the cursor, count and output at the first uncommitted
+// string. In particular a short buffer can still fit the first of a pair.
+func (g *encGenX64) emitStringPairs(done *x86_64.Label, rep bool) {
+	p := g.p
+	loop, tail := g.newLabel("plpair"), g.newLabel("pltail")
+	p.CMPQ(int64(2), x86_64.R11)
+	p.JB(tail)
+	p.Link(loop)
+	p.MOVQ(xPtr(x86_64.R10, 8), x86_64.RCX)
+	p.MOVQ(xPtr(x86_64.R10, 24), x86_64.RDX)
+	p.MOVQ(x86_64.RCX, x86_64.RAX)
+	p.ORQ(x86_64.RDX, x86_64.RAX)
+	p.CMPQ(int64(64), x86_64.RAX)
+	p.JAE(tail)
+	// Bounded lengths plus two uint32 prefixes cannot wrap the
+	// unsigned position since RBX <= len(buf) <= MaxInt.
+	p.LEAQ(xSib(x86_64.RCX, x86_64.RDX, 1, 8), x86_64.RAX)
+	p.ADDQ(x86_64.RBX, x86_64.RAX)
+	p.CMPQ(x86_64.R13, x86_64.RAX)
+	p.JA(tail)
+	p.LEAQ(xSib(x86_64.R12, x86_64.RBX, 1, 4), x86_64.RDI)
+	if rep {
+		// Preserve forward REP on rightward overlap. For these widths
+		// the non-REP path already snapshots the entire source.
+		p.MOVQ(x86_64.RDI, x86_64.RSI)
+		p.SUBQ(xPtr(x86_64.R10, 0), x86_64.RSI)
+		p.CMPQ(x86_64.RCX, x86_64.RSI)
+		p.JB(tail)
+		p.LEAQ(xSib(x86_64.RDI, x86_64.RCX, 1, 4), x86_64.RSI)
+		p.SUBQ(xPtr(x86_64.R10, 16), x86_64.RSI)
+		p.CMPQ(x86_64.RDX, x86_64.RSI)
+		p.JB(tail)
+	}
+	p.MOVQ(x86_64.RAX, x86_64.RBX)
+	// BMI2 and AVX512BW are both checked by hasMaskedBytes. A zero
+	// mask skips every byte, including a nil source for an empty string.
+	p.MOVQ(int64(-1), x86_64.RSI)
+	p.Data([]byte{
+		0xc4, 0xe2, 0xf0, 0xf5, 0xc6, // BZHI RCX, RSI, RAX
+		0xc4, 0xe1, 0xfb, 0x92, 0xc8, // KMOVQ RAX, K1
+		0xc4, 0xe2, 0xe8, 0xf5, 0xc6, // BZHI RDX, RSI, RAX
+		0xc4, 0xe1, 0xfb, 0x92, 0xd0, // KMOVQ RAX, K2
+	})
+	// Keep both header and payload stores in wire order. The second
+	// source may itself refer to bytes written by the first string.
+	p.MOVQ(xPtr(x86_64.R10, 0), x86_64.RSI)
+	p.MOVL(x86_64.ECX, x86_64.EAX)
+	p.BSWAPL(x86_64.EAX)
+	p.MOVL(x86_64.EAX, xPtr(x86_64.RDI, -4))
+	p.Data([]byte{
+		0x62, 0xe1, 0x7f, 0xc9, 0x6f, 0x06, // VMOVDQU8 (RSI), ZMM16{K1}{Z}
+		0x62, 0xe1, 0x7f, 0x49, 0x7f, 0x07, // VMOVDQU8 ZMM16, (RDI){K1}
+	})
+	p.LEAQ(xSib(x86_64.RDI, x86_64.RCX, 1, 4), x86_64.RDI)
+	p.MOVQ(xPtr(x86_64.R10, 16), x86_64.RSI)
+	p.BSWAPL(x86_64.EDX)
+	p.MOVL(x86_64.EDX, xPtr(x86_64.RDI, -4))
+	p.Data([]byte{
+		0x62, 0xe1, 0x7f, 0xca, 0x6f, 0x0e, // VMOVDQU8 (RSI), ZMM17{K2}{Z}
+		0x62, 0xe1, 0x7f, 0x4a, 0x7f, 0x0f, // VMOVDQU8 ZMM17, (RDI){K2}
+	})
+	p.ADDQ(int64(32), x86_64.R10)
+	p.SUBQ(int64(2), x86_64.R11)
+	p.CMPQ(int64(2), x86_64.R11)
+	p.JAE(loop)
+	p.TESTQ(x86_64.R11, x86_64.R11)
+	p.JZ(done)
+	p.Link(tail)
+}
+
 func (g *encGenX64) emitPayloadWriteLoop(stride int64, done *x86_64.Label, rep bool) {
 	p := g.p
+	if x64MaskedBytes && stride == 16 {
+		g.emitStringPairs(done, rep)
+	}
 	loop := g.newLabel("plwrite")
 	p.Link(loop)
 	p.MOVQ(xPtr(x86_64.R10, 8), x86_64.RCX)
@@ -530,10 +740,12 @@ func (g *encGenX64) emitPayloadWriteLoop(stride int64, done *x86_64.Label, rep b
 	p.BSWAPL(x86_64.EAX)
 	p.MOVL(x86_64.EAX, xPtr(x86_64.RDI, -4))
 	p.MOVQ(x86_64.RDX, x86_64.RBX)
-	if rep {
+	if x64MaskedBytes {
+		g.emitMaskedBytes(rep, false)
+	} else if rep {
 		p.Data([]byte{0xf3, 0xa4}) // REP MOVSB
 	} else {
-		emitFastCopyX64(p, g.newLabel)
+		emitFastCopyX64(p)
 	}
 	p.ADDQ(stride, x86_64.R10)
 	p.SUBQ(int64(1), x86_64.R11)
@@ -808,6 +1020,11 @@ func (g *encGenX64) emitInstr(in encInstr) {
 		}
 	case ePush:
 		g.flushAll()
+		if g.slot != 0 {
+			off := vm.EncOffInlineStack + int32(g.slot-1)*vm.EncFrameSize
+			p.MOVQ(x86_64.R8, xPtr(x86_64.R15, off+vm.EncFrameWP))
+			return
+		}
 		lRetry := g.newLabel("epretry")
 		lOk := g.newLabel("epok")
 		lRel := g.newLabel("eprel")
@@ -826,6 +1043,11 @@ func (g *encGenX64) emitInstr(in encInstr) {
 		p.ADDQ(int64(1), x86_64.R9)
 	case ePop:
 		g.flushAll()
+		if g.slot != 0 {
+			off := vm.EncOffInlineStack + int32(g.slot-1)*vm.EncFrameSize
+			p.MOVQ(xPtr(x86_64.R15, off+vm.EncFrameWP), x86_64.R8)
+			return
+		}
 		p.SUBQ(int64(1), x86_64.R9)
 		g.emitLoadEncStackBase(x86_64.RAX)
 		p.MOVQ(x86_64.R9, x86_64.RDX)
@@ -897,6 +1119,14 @@ func (g *encGenX64) emitInstr(in encInstr) {
 		p.JE(g.lbl[in.to])
 	case eListBegin:
 		g.flushAll()
+		if g.slot != 0 {
+			off := vm.EncOffInlineStack + int32(g.slot-1)*vm.EncFrameSize
+			p.MOVQ(x86_64.R8, xPtr(x86_64.R15, off+vm.EncFrameWP))
+			p.MOVQ(xPtr(x86_64.R8, 8), x86_64.RCX)
+			p.MOVQ(x86_64.RCX, xPtr(x86_64.R15, off+vm.EncFrameLn))
+			p.MOVQ(xPtr(x86_64.R8, 0), x86_64.R8)
+			return
+		}
 		lRetry := g.newLabel("lbretry")
 		lOk := g.newLabel("lbok")
 		lRel := g.newLabel("lbrel")
@@ -920,13 +1150,19 @@ func (g *encGenX64) emitInstr(in encInstr) {
 		g.flushAll()
 		lDone := g.newLabel("lndone")
 		lRes := g.newLabel("lnres")
-		p.LEAQ(xPtr(x86_64.R9, -1), x86_64.RDX)
-		p.SHLQ(4, x86_64.RDX)
-		g.emitLoadEncStackBase(x86_64.RAX)
-		p.MOVQ(xSib(x86_64.RAX, x86_64.RDX, 1, vm.EncFrameLn), x86_64.RCX)
-		p.SUBQ(int64(1), x86_64.RCX)
-		p.JZ(lDone)
-		p.MOVQ(x86_64.RCX, xSib(x86_64.RAX, x86_64.RDX, 1, vm.EncFrameLn))
+		if g.slot != 0 {
+			off := vm.EncOffInlineStack + int32(g.slot-1)*vm.EncFrameSize + vm.EncFrameLn
+			p.SUBQ(int64(1), xPtr(x86_64.R15, off))
+			p.JZ(lDone)
+		} else {
+			p.LEAQ(xPtr(x86_64.R9, -1), x86_64.RDX)
+			p.SHLQ(4, x86_64.RDX)
+			g.emitLoadEncStackBase(x86_64.RAX)
+			p.MOVQ(xSib(x86_64.RAX, x86_64.RDX, 1, vm.EncFrameLn), x86_64.RCX)
+			p.SUBQ(int64(1), x86_64.RCX)
+			p.JZ(lDone)
+			p.MOVQ(x86_64.RCX, xSib(x86_64.RAX, x86_64.RDX, 1, vm.EncFrameLn))
+		}
 		p.ADDQ(in.iv, x86_64.R8)
 		p.SUBQ(int64(1), xPtr(x86_64.R15, vm.EncOffLoopBudget))
 		p.JNZ(g.lbl[in.to])
@@ -944,11 +1180,20 @@ func (g *encGenX64) emitInstr(in encInstr) {
 			exit = vm.ExitMapList
 		}
 		g.flushAll()
+		var done *x86_64.Label
+		if emitStringMapX64 != nil && in.op != eMapList && g.ir.maps[in.iv].fast == mapFastStrStr {
+			done = emitStringMapX64(g, in.op == eMeasureMap)
+		} else if emitSlotMapX64 != nil && in.op != eMapList {
+			done = emitSlotMapX64(g, g.ir.maps[in.iv], in.op == eMeasureMap)
+		}
 		lRes := g.newLabel("mmres")
 		p.MOVQ(in.iv, xPtr(x86_64.R15, vm.EncOffArg0))
 		g.emitVMExit(exit, lRes)
 		p.Link(lRes)
 		g.emitLoadCtx()
+		if done != nil {
+			p.Link(done)
+		}
 	case eEncodeDefer:
 		g.flushAll()
 		lRes := g.newLabel("edres")
@@ -977,59 +1222,115 @@ func (g *encGenX64) emitInstr(in encInstr) {
 type x64SwitchTab struct {
 	ref  *x86_64.Label
 	tgts []*x86_64.Label
+	tags []byte
+}
+
+// Fuse a field switch with its type checks only when every entry has
+// the same unknown-field handler. Zero is STOP, so it can also mark a
+// hole in the dense table. Sparse cases must have distinct, sorted IDs.
+func (ir *decIR) canCombineTags(pc int) bool {
+	if pc == 0 || pc+1 >= len(ir.ins) || ir.ins[pc-1].op != dStructReadHdr || ir.ins[pc+1].op != dSkipField {
+		return false
+	}
+	in := ir.ins[pc]
+	targets := in.sw
+	if in.op == dSparseSwitch {
+		n := len(in.sw) / 2
+		if n == 0 || len(in.sw) != n*2 {
+			return false
+		}
+		targets = in.sw[n:]
+		for i, id := range in.sw[:n] {
+			if id < 0 || id > 65535 || targets[i] < 0 || (i != 0 && id <= in.sw[i-1]) {
+				return false
+			}
+		}
+	}
+	for _, t := range targets {
+		if t < 0 {
+			continue
+		}
+		if t >= len(ir.ins)-1 {
+			return false
+		}
+		next := ir.ins[t]
+		if next.op != dCheckTag || next.to != pc+1 || next.uv <= 0 || next.uv > 255 {
+			return false
+		}
+	}
+	return true
+}
+
+// Keep required-field marking and every other body instruction. Only
+// bypass the checked tag and an optional unconditional jump.
+func (ir *decIR) checkedBody(t int) int {
+	if next := ir.ins[t+1]; next.op == dGoto {
+		return next.to
+	}
+	return t + 1
 }
 
 type decGenX64 struct {
-	p        *x86_64.Program
-	ir       *decIR
-	lStart   *x86_64.Label
-	lbl      []*x86_64.Label
-	lDone    *x86_64.Label
-	lEOF     *x86_64.Label
-	lTypeErr *x86_64.Label
-	lOverErr *x86_64.Label
-	lErrOut  *x86_64.Label
-	tabs     []x64SwitchTab
-	seq      int
+	localTags bool
+	packed    bool
+	p         *x86_64.Program
+	ir        *decIR
+	lStart    *x86_64.Label
+	lbl       []*x86_64.Label
+	lDone     *x86_64.Label
+	lEOF      *x86_64.Label
+	lTypeErr  *x86_64.Label
+	lOverErr  *x86_64.Label
+	lErrOut   *x86_64.Label
+	tabs      []x64SwitchTab
 }
 
 func (g *decGenX64) newLabel(prefix string) *x86_64.Label {
-	g.seq++
-	return x86_64.CreateLabel(fmt.Sprintf("%s_%d", prefix, g.seq))
+	return x86_64.CreateLabel(prefix)
 }
 
 func emitDecoderAMD64(ir *decIR) ([]byte, error) {
+	return emitDecoderAMD64Mode(ir, packedDecode)
+}
+
+// Production and diagnostics share emitDecoderAMD64. Request false
+// explicitly only for the oversized-image fallback or an ABI comparison.
+func emitDecoderAMD64Mode(ir *decIR, packed bool) ([]byte, error) {
 	p := x86_64.DefaultArch.CreateProgram()
+	p.Reserve(len(ir.ins), 80, 4)
 	defer p.Free()
 
 	g := &decGenX64{
-		p:        p,
-		ir:       ir,
-		lStart:   x86_64.CreateLabel("_dstart"),
-		lbl:      make([]*x86_64.Label, len(ir.ins)+1),
-		lDone:    x86_64.CreateLabel("_ddone"),
-		lEOF:     x86_64.CreateLabel("_deof"),
-		lTypeErr: x86_64.CreateLabel("_dtypeerr"),
-		lOverErr: x86_64.CreateLabel("_dovererr"),
-		lErrOut:  x86_64.CreateLabel("_derrout"),
+		packed:    packed,
+		localTags: packed && decodeLocalTags(ir.ins),
+		p:         p,
+		ir:        ir,
+		lStart:    x86_64.CreateLabel("_dstart"),
+		lbl:       make([]*x86_64.Label, len(ir.ins)+1),
+		lDone:     x86_64.CreateLabel("_ddone"),
+		lEOF:      x86_64.CreateLabel("_deof"),
+		lTypeErr:  x86_64.CreateLabel("_dtypeerr"),
+		lOverErr:  x86_64.CreateLabel("_dovererr"),
+		lErrOut:   x86_64.CreateLabel("_derrout"),
 	}
 	ensure := func(pc int) {
 		if pc >= 0 && pc <= len(ir.ins) && g.lbl[pc] == nil {
-			g.lbl[pc] = x86_64.CreateLabel(fmt.Sprintf("_dir_%d", pc))
+			g.lbl[pc] = x86_64.CreateLabel("_dir")
 		}
 	}
-	for _, in := range ir.ins {
+	for pc, in := range ir.ins {
 		switch in.op {
-		case dDenseSwitch:
-			for _, t := range in.sw {
-				if t >= 0 {
-					ensure(t)
-				}
+		case dDenseSwitch, dSparseSwitch:
+			checked := ir.canCombineTags(pc)
+			targets := in.sw
+			if in.op == dSparseSwitch {
+				targets = targets[len(targets)/2:]
 			}
-		case dSparseSwitch:
-			half := len(in.sw) / 2
-			for _, t := range in.sw[half:] {
+			for _, t := range targets {
 				if t >= 0 {
+					if checked {
+						t = ir.checkedBody(t)
+					}
 					ensure(t)
 				}
 			}
@@ -1043,18 +1344,25 @@ func emitDecoderAMD64(ir *decIR) ([]byte, error) {
 	p.Link(g.lStart)
 	g.emitLoadCtx()
 
+	// Folding a table can leave entire tag stubs without any incoming
+	// edge. A jump has no fallthrough, and every target has a label.
+	fall := true
 	for pc, in := range ir.ins {
 		if g.lbl[pc] != nil {
 			p.Link(g.lbl[pc])
+			fall = true
 		}
-		g.emitInstr(in)
+		if fall {
+			g.emitInstr(pc, in)
+			fall = in.op != dGoto
+		}
 	}
 	if g.lbl[len(ir.ins)] != nil {
 		p.Link(g.lbl[len(ir.ins)])
 	}
 
 	p.Link(g.lDone)
-	g.emitSaveCtx()
+	g.emitFinalCtx()
 	p.XORL(x86_64.EAX, x86_64.EAX)
 	p.RET()
 
@@ -1070,47 +1378,187 @@ func emitDecoderAMD64(ir *decIR) ([]byte, error) {
 	p.MOVQ(int64(vm.ErrOversizedAlloc), xPtr(x86_64.R15, vm.DecOffErrCode))
 
 	p.Link(g.lErrOut)
-	g.emitSaveCtx()
+	g.emitFinalCtx()
 	p.MOVL(int64(vm.ExitError), x86_64.EAX)
 	p.RET()
 
 	// Link relative jump tables.
 	for _, tab := range g.tabs {
+		if len(tab.tags) > 0 {
+			p.Data(tab.tags)
+		}
 		p.Link(tab.ref)
 		for _, t := range tab.tgts {
-			p.Long(expr.Ref(t).Sub(expr.Ref(tab.ref)))
+			p.Delta32(t, tab.ref)
 		}
 	}
 
-	return p.Assemble(0), nil
+	code := p.Assemble(0)
+	// The packed program uses 32-bit relative code offsets. Never publish
+	// an oversized image or a potentially truncated resume address.
+	if packed && len(code) > math.MaxInt32 {
+		return emitDecoderAMD64Mode(ir, false)
+	}
+	return code, nil
 }
+
+// The only consumers of the wire tag are the dispatch path and
+// ExitSkipField. Verify every incoming edge so that a callback or a
+// retry can never separate the producer from a consumer.
+func decodeLocalTags(ins []decInstr) bool {
+	edge := func(from decOp, to int, fallthroughEdge bool) bool {
+		if to < 0 || to > len(ins) {
+			return false
+		}
+		if to == len(ins) {
+			return true
+		}
+		switch ins[to].op {
+		case dDenseSwitch, dSparseSwitch:
+			return from == dStructReadHdr && fallthroughEdge
+		case dCheckTag:
+			return from == dDenseSwitch || from == dSparseSwitch
+		case dSkipField:
+			return from == dDenseSwitch || from == dSparseSwitch || from == dCheckTag || from == dStructReadHdr
+		}
+		return true
+	}
+	if !edge(dNop, 0, false) {
+		return false
+	}
+	for pc, in := range ins {
+		if in.op != dGoto && in.op != dHalt && !edge(in.op, pc+1, true) {
+			return false
+		}
+		switch in.op {
+		case dSparseSwitch, dDenseSwitch:
+			targets := in.sw
+			if in.op == dSparseSwitch {
+				targets = targets[len(targets)/2:]
+			}
+			for _, to := range targets {
+				if to >= 0 && !edge(in.op, to, false) {
+					return false
+				}
+			}
+		default:
+			if in.isBranch() && !edge(in.op, in.to, false) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+var decLoadX64 fixedX64
 
 func (g *decGenX64) emitLoadCtx() {
-	p := g.p
-	p.MOVQ(x86_64.RDI, x86_64.R15)
-	p.MOVQ(xPtr(x86_64.R15, vm.DecOffBufPtr), x86_64.R12)
-	p.MOVQ(xPtr(x86_64.R15, vm.DecOffBufLen), x86_64.R13)
-	p.MOVQ(xPtr(x86_64.R15, vm.DecOffIC), x86_64.RBX)
-	p.MOVQ(xPtr(x86_64.R15, vm.DecOffWP), x86_64.R8)
-	p.MOVQ(xPtr(x86_64.R15, vm.DecOffObjIdx), x86_64.R9)
-	p.MOVQ(xPtr(x86_64.R15, vm.DecOffTag), x86_64.R10)
+	decLoadX64.emit(g.p, func(p *x86_64.Program) {
+		p.MOVQ(x86_64.RDI, x86_64.R15)
+		p.MOVQ(xPtr(x86_64.R15, vm.DecOffBufPtr), x86_64.R12)
+		p.MOVQ(xPtr(x86_64.R15, vm.DecOffBufLen), x86_64.R13)
+		p.MOVQ(xPtr(x86_64.R15, vm.DecOffIC), x86_64.RBX)
+		p.MOVQ(xPtr(x86_64.R15, vm.DecOffWP), x86_64.R8)
+		p.MOVQ(xPtr(x86_64.R15, vm.DecOffObjIdx), x86_64.R9)
+	})
+	if !g.localTags {
+		g.p.MOVQ(xPtr(x86_64.R15, vm.DecOffTag), x86_64.R10)
+	}
 }
 
-func (g *decGenX64) emitSaveCtx() {
-	p := g.p
-	p.MOVQ(x86_64.RBX, xPtr(x86_64.R15, vm.DecOffIC))
-	p.MOVQ(x86_64.R8, xPtr(x86_64.R15, vm.DecOffWP))
-	p.MOVQ(x86_64.R9, xPtr(x86_64.R15, vm.DecOffObjIdx))
-	p.MOVQ(x86_64.R10, xPtr(x86_64.R15, vm.DecOffTag))
+const (
+	saveDecodeTag = 1 << iota
+	saveDecodeWP
+)
+
+var decSaveX64 [4]fixedX64
+
+func (g *decGenX64) emitFinalCtx() {
+	if g.packed {
+		// Final returns only consume IC and the separate error slots.
+		// Pending pointer records already carry their own destinations.
+		g.p.MOVQ(x86_64.RBX, xPtr(x86_64.R15, vm.DecOffIC))
+		return
+	}
+	g.emitSaveCtx(saveDecodeTag | saveDecodeWP)
+}
+
+func (g *decGenX64) emitSaveCtx(mask int) {
+	decSaveX64[mask].emit(g.p, func(p *x86_64.Program) {
+		p.MOVQ(x86_64.RBX, xPtr(x86_64.R15, vm.DecOffIC))
+		if mask&saveDecodeWP != 0 {
+			p.MOVQ(x86_64.R8, xPtr(x86_64.R15, vm.DecOffWP))
+		}
+		p.MOVQ(x86_64.R9, xPtr(x86_64.R15, vm.DecOffObjIdx))
+		if mask&saveDecodeTag != 0 {
+			p.MOVQ(x86_64.R10, xPtr(x86_64.R15, vm.DecOffTag))
+		}
+	})
+}
+
+func (g *decGenX64) decodeSaveMask(exit int64, pc int) int {
+	mask := saveDecodeTag | saveDecodeWP
+	if g.localTags && exit != vm.ExitSkipField {
+		mask &^= saveDecodeTag
+	}
+	switch exit {
+	case vm.ExitDerefAlloc:
+		// Go always installs a new cursor unless it also decodes a
+		// deferred child, in which case the old cursor must survive.
+		if !g.ir.derefTypes[g.ir.ins[pc].iv].deferred {
+			mask &^= saveDecodeWP
+		}
+	case vm.ExitAllocSlice:
+		// Go installs WP before decoding any elements in the JIT. If
+		// count is zero or Go consumed the whole list, require a pop
+		// before any use of the old WP. Errors never resume.
+		next := pc + 1
+		ins := g.ir.ins
+		if next < len(ins) && ins[next].op == dListIfZero {
+			next = ins[next].to
+		}
+		if next >= 0 && next < len(ins) && ins[next].op == dPop {
+			mask &^= saveDecodeWP
+		}
+	}
+	return mask
 }
 
 func (g *decGenX64) emitVMExit(exitCode int64, resumeLbl *x86_64.Label) {
+	g.emitDecodeExit(exitCode, resumeLbl, -1)
+}
+
+// A normal exit returns only machine integers. The low byte is the VM
+// status, the next three bytes carry an optional static descriptor, and
+// the upper word holds the program-relative offset after branch relaxation.
+// Large descriptors retain the ordinary context protocol at this site.
+func (g *decGenX64) emitDecodeExit(exitCode int64, resumeLbl *x86_64.Label, pc int) {
+	// A descriptor exit carries its source IR index. Other exits have no
+	// compile-time descriptor and use -1, preserving dynamic Arg0 stores.
+	var desc int64
+	if pc >= 0 {
+		desc = g.ir.ins[pc].iv
+	}
 	p := g.p
+	packed := g.packed && uint64(desc) < 1<<24 && uint64(exitCode) < 1<<8
+	if pc >= 0 && !packed {
+		p.MOVQ(desc, xPtr(x86_64.R15, vm.DecOffArg0))
+	}
+	if exitCode == vm.ExitAllocSlice {
+		p.MOVQ(x86_64.RCX, xPtr(x86_64.R15, vm.DecOffArg1))
+	}
+	if packed {
+		g.emitSaveCtx(g.decodeSaveMask(exitCode, pc))
+		p.Data([]byte{0x48, 0xb8}) // movabs imm64, %rax
+		p.Packed(resumeLbl, g.lStart, uint32(desc<<8|exitCode))
+		p.RET()
+		return
+	}
 	p.LEAQ(x86_64.Ref(resumeLbl), x86_64.RAX)
 	p.LEAQ(x86_64.Ref(g.lStart), x86_64.RDX)
 	p.SUBQ(x86_64.RDX, x86_64.RAX)
 	p.MOVQ(x86_64.RAX, xPtr(x86_64.R15, vm.DecOffResumeOff))
-	g.emitSaveCtx()
+	g.emitSaveCtx(saveDecodeTag | saveDecodeWP)
 	p.MOVL(exitCode, x86_64.EAX)
 	p.RET()
 }
@@ -1138,14 +1586,22 @@ func (g *decGenX64) emitCheckWriteCap(retryLbl *x86_64.Label) {
 	p.Link(lOk)
 }
 
+var decWriteTargetX64 fixedX64
+
+func (g *decGenX64) emitWriteTarget() {
+	decWriteTargetX64.emit(g.p, func(p *x86_64.Program) {
+		p.MOVQ(xPtr(x86_64.R15, vm.DecOffWriteLen), x86_64.RAX)
+		p.LEAQ(xPtr(x86_64.R15, vm.DecOffInlineWrites), x86_64.RDX)
+		p.SHLQ(4, x86_64.RAX)
+		p.ADDQ(x86_64.RAX, x86_64.RDX)
+		p.MOVQ(x86_64.R9, xPtr(x86_64.RDX, vm.PtrWriteObjIdx))
+	})
+}
+
 // emitAppendPtrWrite appends PtrWrite{R9(ObjIdx,ObjOff), srcFlag, srcOff32}. Clobbers RAX, RDX.
 func (g *decGenX64) emitAppendPtrWrite(srcFlag uint32, srcOffReg x86_64.Register32) {
 	p := g.p
-	p.MOVQ(xPtr(x86_64.R15, vm.DecOffWriteLen), x86_64.RAX)
-	p.LEAQ(xPtr(x86_64.R15, vm.DecOffInlineWrites), x86_64.RDX)
-	p.SHLQ(4, x86_64.RAX)
-	p.ADDQ(x86_64.RAX, x86_64.RDX)
-	p.MOVQ(x86_64.R9, xPtr(x86_64.RDX, vm.PtrWriteObjIdx))
+	g.emitWriteTarget()
 	p.MOVL(int64(srcFlag), xPtr(x86_64.RDX, vm.PtrWriteSrcFlag))
 	p.MOVL(srcOffReg, xPtr(x86_64.RDX, vm.PtrWriteSrcOff))
 	p.ADDQ(int64(1), xPtr(x86_64.R15, vm.DecOffWriteLen))
@@ -1154,11 +1610,7 @@ func (g *decGenX64) emitAppendPtrWrite(srcFlag uint32, srcOffReg x86_64.Register
 // emitAppendPtrWriteReg appends PtrWrite{R9(ObjIdx,ObjOff), srcFlagReg, srcOffReg}. Clobbers RAX, RDX.
 func (g *decGenX64) emitAppendPtrWriteReg(srcFlagReg, srcOffReg x86_64.Register32) {
 	p := g.p
-	p.MOVQ(xPtr(x86_64.R15, vm.DecOffWriteLen), x86_64.RAX)
-	p.LEAQ(xPtr(x86_64.R15, vm.DecOffInlineWrites), x86_64.RDX)
-	p.SHLQ(4, x86_64.RAX)
-	p.ADDQ(x86_64.RAX, x86_64.RDX)
-	p.MOVQ(x86_64.R9, xPtr(x86_64.RDX, vm.PtrWriteObjIdx))
+	g.emitWriteTarget()
 	p.MOVL(srcFlagReg, xPtr(x86_64.RDX, vm.PtrWriteSrcFlag))
 	p.MOVL(srcOffReg, xPtr(x86_64.RDX, vm.PtrWriteSrcOff))
 	p.ADDQ(int64(1), xPtr(x86_64.R15, vm.DecOffWriteLen))
@@ -1247,7 +1699,7 @@ func emitDecodeLeafAMD64(fields []defs.Field) ([]byte, decodeLeaf) {
 	return p.Assemble(0), leaf
 }
 
-func (g *decGenX64) emitScalarLoadStore(in decInstr, src *x86_64.MemoryOperand) int32 {
+func (g *decGenX64) emitScalarLoadStore(in decInstr, src x86_64.MemoryOperand) int32 {
 	p := g.p
 	wireSize := int64(in.aux)
 	isEnum := false
@@ -1290,7 +1742,7 @@ func (g *decGenX64) emitInlineCopy(dst, src, length x86_64.Register64) {
 	if length != x86_64.RCX {
 		g.p.MOVQ(length, x86_64.RCX)
 	}
-	emitFastCopyX64(g.p, g.newLabel)
+	emitFastCopyX64(g.p)
 }
 
 func (g *decGenX64) emitLoadDecStackBase(dst x86_64.Register64) {
@@ -1314,7 +1766,7 @@ func (g *decGenX64) emitTopFrameAddr() {
 	p.ADDQ(x86_64.RAX, x86_64.RDX)
 }
 
-func (g *decGenX64) emitInstr(in decInstr) {
+func (g *decGenX64) emitInstr(pc int, in decInstr) {
 	p := g.p
 	switch in.op {
 	case dNop:
@@ -1498,7 +1950,7 @@ func (g *decGenX64) emitInstr(in decInstr) {
 			// Append ptr write before emitInlineCopy clobbers RSI/RDI/RCX!
 			g.emitAppendPtrWrite(vm.SrcSlab, x86_64.ESI)
 			p.MOVQ(xPtr(x86_64.R15, vm.DecOffSlabPtr), x86_64.RDI)
-			p.ADDQ(x86_64.RSI, x86_64.RDI) // dst = SlabPtr + slabOff
+			p.ADDQ(x86_64.RSI, x86_64.RDI)                         // dst = SlabPtr + slabOff
 			p.LEAQ(xSib(x86_64.R12, x86_64.RBX, 1, 4), x86_64.RSI) // src = BufPtr + IC + 4
 			p.LEAQ(xSib(x86_64.RBX, x86_64.RCX, 1, 4), x86_64.RBX) // advance IC
 			g.emitInlineCopy(x86_64.RDI, x86_64.RSI, x86_64.RCX)
@@ -1679,7 +2131,7 @@ func (g *decGenX64) emitInstr(in decInstr) {
 		p.MOVQ(x86_64.RCX, xPtr(x86_64.R8, 16))
 		g.emitAppendPtrWrite(vm.SrcSlab, x86_64.ESI)
 		p.MOVQ(xPtr(x86_64.R15, vm.DecOffSlabPtr), x86_64.RDI)
-		p.ADDQ(x86_64.RSI, x86_64.RDI)                          // dst
+		p.ADDQ(x86_64.RSI, x86_64.RDI)                         // dst
 		p.LEAQ(xSib(x86_64.R12, x86_64.RBX, 1, 5), x86_64.RSI) // src
 		p.MOVQ(x86_64.RCX, x86_64.RAX)
 		switch wireSize {
@@ -1785,8 +2237,7 @@ func (g *decGenX64) emitInstr(in decInstr) {
 			p.JMP(done)
 			p.Link(fallback)
 		}
-		p.MOVQ(in.iv, xPtr(x86_64.R15, vm.DecOffArg0))
-		g.emitVMExit(vm.ExitDerefAlloc, lRes)
+		g.emitDecodeExit(vm.ExitDerefAlloc, lRes, pc)
 		p.Link(lRes)
 		g.emitLoadCtx()
 		if done != nil {
@@ -1809,9 +2260,7 @@ func (g *decGenX64) emitInstr(in decInstr) {
 		p.TESTQ(x86_64.RCX, x86_64.RCX)
 		p.JS(g.lOverErr)
 		p.ADDQ(int64(5), x86_64.RBX)
-		p.MOVQ(in.iv, xPtr(x86_64.R15, vm.DecOffArg0))
-		p.MOVQ(x86_64.RCX, xPtr(x86_64.R15, vm.DecOffArg1))
-		g.emitVMExit(vm.ExitAllocSlice, lRes)
+		g.emitDecodeExit(vm.ExitAllocSlice, lRes, pc)
 		p.Link(lRes)
 		g.emitLoadCtx()
 	case dListIfZero:
@@ -1890,17 +2339,29 @@ func (g *decGenX64) emitInstr(in decInstr) {
 		p.JNZ(g.lbl[in.to])
 		p.MOVQ(x86_64.RAX, x86_64.RBX)
 	case dDenseSwitch:
+		checked := g.ir.canCombineTags(pc)
+		if checked && g.emitSmallSwitch(in) {
+			break
+		}
 		lDef := g.newLabel("dswdef")
 		tabRef := g.newLabel("dswtab")
 		tgts := make([]*x86_64.Label, len(in.sw))
+		var tags []byte
+		if checked {
+			tags = make([]byte, len(in.sw))
+		}
 		for i, t := range in.sw {
 			if t < 0 {
 				tgts[i] = lDef
 			} else {
+				if tags != nil {
+					tags[i] = byte(g.ir.ins[t].uv)
+					t = g.ir.checkedBody(t)
+				}
 				tgts[i] = g.lbl[t]
 			}
 		}
-		g.tabs = append(g.tabs, x64SwitchTab{ref: tabRef, tgts: tgts})
+		g.tabs = append(g.tabs, x64SwitchTab{ref: tabRef, tgts: tgts, tags: tags})
 		p.MOVQ(x86_64.R11, x86_64.RAX)
 		if in.uv != 0 {
 			p.SUBQ(int64(in.uv), x86_64.RAX)
@@ -1908,6 +2369,10 @@ func (g *decGenX64) emitInstr(in decInstr) {
 		p.CMPQ(int64(len(in.sw)), x86_64.RAX)
 		p.JAE(lDef)
 		p.LEAQ(x86_64.Ref(tabRef), x86_64.RDX)
+		if tags != nil {
+			p.CMPB(xSib(x86_64.RDX, x86_64.RAX, 1, -int32(len(tags))), x86_64.R10b)
+			p.JNE(lDef)
+		}
 		p.MOVSLQ(xSib(x86_64.RDX, x86_64.RAX, 4, 0), x86_64.RCX)
 		p.ADDQ(x86_64.RCX, x86_64.RDX)
 		p.JMPQ(x86_64.RDX)
@@ -1917,7 +2382,11 @@ func (g *decGenX64) emitInstr(in decInstr) {
 		ids := in.sw[:n]
 		tgts := in.sw[n:]
 		lDef := g.newLabel("spdef")
-		g.emitBinarySearch(ids, tgts, lDef)
+		checked := g.ir.canCombineTags(pc)
+		if checked {
+			g.emitHeaderWord()
+		}
+		g.emitBinarySearch(ids, tgts, lDef, checked)
 		p.Link(lDef)
 	case dCheckTag:
 		p.CMPQ(int64(in.uv)&0xff, x86_64.R10)
@@ -1934,8 +2403,7 @@ func (g *decGenX64) emitInstr(in decInstr) {
 		g.emitLoadCtx()
 	case dInitDefault:
 		lRes := g.newLabel("idres")
-		p.MOVQ(in.iv, xPtr(x86_64.R15, vm.DecOffArg0))
-		g.emitVMExit(vm.ExitInitDefault, lRes)
+		g.emitDecodeExit(vm.ExitInitDefault, lRes, pc)
 		p.Link(lRes)
 		g.emitLoadCtx()
 	case dReqInlineInit:
@@ -1991,8 +2459,7 @@ func (g *decGenX64) emitInstr(in decInstr) {
 		p.Link(lOk)
 	case dReqMultiInit:
 		lRes := g.newLabel("rmires")
-		p.MOVQ(in.iv, xPtr(x86_64.R15, vm.DecOffArg0))
-		g.emitVMExit(vm.ExitReqBitmapInit, lRes)
+		g.emitDecodeExit(vm.ExitReqBitmapInit, lRes, pc)
 		p.Link(lRes)
 		g.emitLoadCtx()
 	case dReqMultiMark:
@@ -2001,41 +2468,72 @@ func (g *decGenX64) emitInstr(in decInstr) {
 		p.ANDQ(x86_64.RAX, xPtr(x86_64.RDX, in.uv*8))
 	case dReqMultiCheck:
 		lRes := g.newLabel("rmcres")
-		p.MOVQ(in.iv, xPtr(x86_64.R15, vm.DecOffArg0))
-		g.emitVMExit(vm.ExitReqBitmapChk, lRes)
+		g.emitDecodeExit(vm.ExitReqBitmapChk, lRes, pc)
 		p.Link(lRes)
 		g.emitLoadCtx()
 	case dDecodeMap:
 		lRes := g.newLabel("dmres")
-		p.MOVQ(in.iv, xPtr(x86_64.R15, vm.DecOffArg0))
-		g.emitVMExit(vm.ExitDecodeMap, lRes)
+		g.emitDecodeExit(vm.ExitDecodeMap, lRes, pc)
 		p.Link(lRes)
 		g.emitLoadCtx()
 	case dDecodeDefer:
 		lRes := g.newLabel("ddres")
-		p.MOVQ(in.iv, xPtr(x86_64.R15, vm.DecOffArg0))
-		g.emitVMExit(vm.ExitDecodeDefer, lRes)
+		g.emitDecodeExit(vm.ExitDecodeDefer, lRes, pc)
 		p.Link(lRes)
 		g.emitLoadCtx()
 	}
 }
 
-func (g *decGenX64) emitBinarySearch(ids, tgts []int, lDef *x86_64.Label) {
+// R11 is the zero-extended ID. Preserve R10 for the generic skip path.
+// The 24-bit value preserves the order of distinct field IDs.
+func (g *decGenX64) emitHeaderWord() {
+	g.p.SHLL(8, x86_64.R11d)
+	g.p.ORL(x86_64.R10d, x86_64.R11d)
+}
+func (g *decGenX64) emitSwitchCase(id, target int, checked bool) {
+	if checked {
+		id = id<<8 | int(g.ir.ins[target].uv)
+		target = g.ir.checkedBody(target)
+	}
+	g.p.CMPQ(int64(id), x86_64.R11)
+	g.p.JE(g.lbl[target])
+}
+
+// A handful of fields can use the same direct comparisons as a leaf
+// of the sparse search. No table or indirect jump is needed.
+func (g *decGenX64) emitSmallSwitch(in decInstr) bool {
+	count := 0
+	for _, t := range in.sw {
+		if t >= 0 {
+			count++
+			if count > 4 {
+				return false
+			}
+		}
+	}
+	g.emitHeaderWord()
+	for i, t := range in.sw {
+		if t >= 0 {
+			g.emitSwitchCase(int(in.uv)+i, t, true)
+		}
+	}
+	return true
+}
+
+func (g *decGenX64) emitBinarySearch(ids, tgts []int, lDef *x86_64.Label, checked bool) {
 	p := g.p
 	if len(ids) <= 4 {
 		for i, id := range ids {
-			p.CMPQ(int64(id), x86_64.R11)
-			p.JE(g.lbl[tgts[i]])
+			g.emitSwitchCase(id, tgts[i], checked)
 		}
 		p.JMP(lDef)
 		return
 	}
 	mid := len(ids) / 2
 	lRight := g.newLabel("spright")
-	p.CMPQ(int64(ids[mid]), x86_64.R11)
-	p.JE(g.lbl[tgts[mid]])
+	g.emitSwitchCase(ids[mid], tgts[mid], checked)
 	p.JA(lRight)
-	g.emitBinarySearch(ids[:mid], tgts[:mid], lDef)
+	g.emitBinarySearch(ids[:mid], tgts[:mid], lDef, checked)
 	p.Link(lRight)
-	g.emitBinarySearch(ids[mid+1:], tgts[mid+1:], lDef)
+	g.emitBinarySearch(ids[mid+1:], tgts[mid+1:], lDef, checked)
 }

@@ -108,32 +108,32 @@ func (c *smallArrCache) alloc(n int) unsafe.Pointer {
 }
 
 type mapDesc struct {
-	inList      bool
-	kTag        defs.Tag
-	vTag        defs.Tag
-	fast        mapFastKind
-	kIsEnum     bool
-	vIsEnum     bool
-	vIsSet      bool
-	kFixed      int // wire bytes if fixed, else 0
-	vFixed      int // wire bytes if fixed, else 0
-	rt          reflect.Type
-	rtKey       uintptr
+	inList       bool
+	kTag         defs.Tag
+	vTag         defs.Tag
+	fast         mapFastKind
+	kIsEnum      bool
+	vIsEnum      bool
+	vIsSet       bool
+	kFixed       int // wire bytes if fixed, else 0
+	vFixed       int // wire bytes if fixed, else 0
+	rt           reflect.Type
+	rtKey        uintptr
 	kStructKey   uintptr
 	vStructKey   uintptr
 	vListElemKey uintptr
 	k            *defs.Type
-	v           *defs.Type
-	kBacking    *smallArrCache
-	vBacking    *smallArrCache
-	kMapDesc    *mapDesc
-	vMapDesc    *mapDesc
-	kDecProg    atomic.Pointer[decProg]
-	vDecProg    atomic.Pointer[decProg]
-	kEncProg    atomic.Pointer[encProg]
-	vEncProg    atomic.Pointer[encProg]
-	opts        opts.Options
-	scratchPool sync.Pool
+	v            *defs.Type
+	kBacking     *smallArrCache
+	vBacking     *smallArrCache
+	kMapDesc     *mapDesc
+	vMapDesc     *mapDesc
+	kDecProg     atomic.Pointer[decProg]
+	vDecProg     atomic.Pointer[decProg]
+	kEncProg     atomic.Pointer[encProg]
+	vEncProg     atomic.Pointer[encProg]
+	opts         opts.Options
+	scratchPool  sync.Pool
 }
 
 func (md *mapDesc) getScratch() *mapScratch {
@@ -392,14 +392,14 @@ const (
 )
 
 type derefDesc struct {
-	rt        reflect.Type
-	rtKey     uintptr
-	kind      derefKind
-	arenaOff  uintptr
-	arenaBit  uint32
-	inArena   bool
-	arenaID   uint8
-	deferred  bool // allocate and decode an out-of-line child in one exit
+	rt       reflect.Type
+	rtKey    uintptr
+	kind     derefKind
+	arenaOff uintptr
+	arenaBit uint32
+	inArena  bool
+	arenaID  uint8
+	deferred bool // allocate and decode an out-of-line child in one exit
 }
 
 const (
@@ -424,20 +424,26 @@ func canInlineStruct(o opts.Options, sp int, curIRLen int, st reflect.Type) bool
 }
 
 type initDefaultInfo struct {
-	tmpl      defs.DefaultInitializer
-	err       error
-	probeOnce sync.Once
-	nonZero   bool
+	tmpl    defs.DefaultInitializer
+	err     error
+	probeMu sync.Mutex
+	probed  bool
+	nonZero bool
 }
 
 func (info *initDefaultInfo) isNonZero(st reflect.Type) bool {
-	info.probeOnce.Do(func() {
+	// An initializer can abort IR compilation. A failed probe does not
+	// establish that zero initialization is sufficient for the next call.
+	info.probeMu.Lock()
+	defer info.probeMu.Unlock()
+	if !info.probed {
 		v := reflect.New(st)
 		if def, ok := v.Interface().(defs.DefaultInitializer); ok {
 			def.InitDefault()
 			info.nonZero = !v.Elem().IsZero()
 		}
-	})
+		info.probed = true
+	}
 	return info.nonZero
 }
 
@@ -481,39 +487,39 @@ const (
 	eHalt
 	eSizeCheck
 	eSizeConst
-	eSizeDyn        // Pos += (*int64)(WP + 8) * Iv
-	eWriteByte      // write 1 byte Iv
-	eWriteHdr       // write 3 bytes: Tag(Uv), ID(Iv) big-endian
-	eWriteZero32    // write 4 zero bytes (nil map/list length = 0)
+	eSizeDyn            // Pos += (*int64)(WP + 8) * Iv
+	eWriteByte          // write 1 byte Iv
+	eWriteHdr           // write 3 bytes: Tag(Uv), ID(Iv) big-endian
+	eWriteZero32        // write 4 zero bytes (nil map/list length = 0)
 	eWriteScalar        // write Iv (1,2,4,8) bytes from *WP big-endian
 	eWriteEnum          // write 4 low bytes of *int64(WP) big-endian
 	eWriteFieldScalarAt // fused 3B header (Uv=tag|(id<<8)) + BE scalar from WP+Iv (Aux=1,2,4,8 or 5=enum)
 	eWriteStr           // write 4B len + bytes for string/binary at WP (handles NocopyWriter)
-	eWritePrimSlice // write 5B header + primitive slice (Uv=tag, Iv=elemSize: 1,2,4,8; Flag=isEnum, Flag2=uniqueKind+1)
-	eSeek           // WP += Iv
-	ePush           // push WP onto EncFrame stack
-	ePop            // pop WP from EncFrame stack
-	eDeref          // WP = *(*uintptr)(WP)
-	eIfNil          // if *(*uintptr)(WP) == 0 -> goto To
-	eIfEqImm        // if load(WP, Uv bytes) == Iv -> goto To
-	eIfEqStr        // if string/bytes at WP == Str -> goto To
-	eListIfEmpty    // if (*int64)(WP+8) == 0 -> goto To
-	eListBegin      // push frame with WP=*WP, Ln=(*int64)(WP+8); WP = *(*uintptr)(WP)
-	eListNext       // top.Ln--; if top.Ln > 0 { WP += Iv; goto To }
-	eMapList        // measure/write all map elements with one VM exit
-	eMeasureMap     // VM-Exit ExitMeasureMap(descIdx=Iv)
-	eEncodeMap      // VM-Exit ExitEncodeMap(descIdx=Iv)
-	eEncodeDefer    // VM-Exit ExitEncodeDefer(descIdx=Iv)
-	eCheckUnique    // VM-Exit ExitCheckUnique(kind=Iv) on slice at WP
+	eWritePrimSlice     // write 5B header + primitive slice (Uv=tag, Iv=elemSize: 1,2,4,8; Flag=isEnum, Flag2=uniqueKind+1)
+	eSeek               // WP += Iv
+	ePush               // push WP onto EncFrame stack
+	ePop                // pop WP from EncFrame stack
+	eDeref              // WP = *(*uintptr)(WP)
+	eIfNil              // if *(*uintptr)(WP) == 0 -> goto To
+	eIfEqImm            // if load(WP, Uv bytes) == Iv -> goto To
+	eIfEqStr            // if string/bytes at WP == Str -> goto To
+	eListIfEmpty        // if (*int64)(WP+8) == 0 -> goto To
+	eListBegin          // push frame with WP=*WP, Ln=(*int64)(WP+8); WP = *(*uintptr)(WP)
+	eListNext           // top.Ln--; if top.Ln > 0 { WP += Iv; goto To }
+	eMapList            // measure/write all map elements with one VM exit
+	eMeasureMap         // VM-Exit ExitMeasureMap(descIdx=Iv)
+	eEncodeMap          // VM-Exit ExitEncodeMap(descIdx=Iv)
+	eEncodeDefer        // VM-Exit ExitEncodeDefer(descIdx=Iv)
+	eCheckUnique        // VM-Exit ExitCheckUnique(kind=Iv) on slice at WP
 )
 
 type encInstr struct {
-	op    encOp
-	uv    int32  // small aux (size, tag, flags)
-	aux   int32  // secondary aux (unique kind, etc.)
-	iv    int64  // immediate / offset / descIdx
-	to    int    // branch target PC
-	str   string // default string literal for eIfEqStr
+	op  encOp
+	uv  int32  // small aux (size, tag, flags)
+	aux int32  // secondary aux (unique kind, etc.)
+	iv  int64  // immediate / offset / descIdx
+	to  int    // branch target PC
+	str string // default string literal for eIfEqStr
 }
 
 func (i encInstr) isBranch() bool {
@@ -690,7 +696,7 @@ func (c *encCompiler) measureSeq(sp int, vt *defs.Type, startpc int) {
 		c.ir.emit(encInstr{op: eMapList, iv: c.ir.addMap(et, c.o, true)})
 		return
 	}
-	if nb := defs.GetSize(et.S); nb > 0 {
+	if nb := defs.GetSize(et); nb > 0 {
 		// A nil slice already has length zero. Optional fields are
 		// guarded separately by measureField.
 		c.ir.emit(encInstr{op: eSizeDyn, iv: int64(nb)})
@@ -735,7 +741,7 @@ func fixedFieldWireSize(fv defs.Field) int64 {
 		}
 		return 3 + int64(fixedWireSize[fv.Type.Tag()])
 	case defs.T_struct:
-		if nb := defs.GetSize(fv.Type.S); nb > 0 {
+		if nb := defs.GetSize(fv.Type); nb > 0 {
 			return 3 + int64(nb)
 		}
 	}
@@ -743,7 +749,7 @@ func fixedFieldWireSize(fv defs.Field) int64 {
 }
 
 func (c *encCompiler) measureStruct(sp int, vt *defs.Type, startpc int) {
-	if nb := defs.GetSize(vt.S); nb > 0 {
+	if nb := defs.GetSize(vt); nb > 0 {
 		c.ir.emit(encInstr{op: eSizeConst, iv: int64(nb)})
 		return
 	}

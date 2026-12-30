@@ -21,6 +21,7 @@ package codec
 import (
 	"runtime"
 	"testing"
+	"unsafe"
 )
 
 type stackGrowthWriter struct{ called bool }
@@ -60,6 +61,53 @@ func TestEncodeResumesIntoStackBuffer(t *testing.T) {
 	for i, b := range want {
 		if buf[i] != b {
 			t.Fatalf("wire byte %d after writer callback = %x, want %x", i, buf[i], b)
+		}
+	}
+}
+
+// The encoder keeps a numeric address across calls into Go. A fresh
+// goroutine exercises stack growth before checking the typed address.
+// Never dereference an address stored as an integer.
+func TestDirectWordSurvivesGrowth(t *testing.T) {
+	result := make(chan bool, 1)
+	go func() {
+		p := new(int)
+		*p = 91
+		slot := newDirectWord(unsafe.Pointer(p))
+		before := uintptr(unsafe.Pointer(slot))
+		growWriterStack(128)
+		runtime.GC()
+		result <- before == uintptr(unsafe.Pointer(slot)) && *slot == unsafe.Pointer(p)
+		runtime.KeepAlive(slot)
+	}()
+	if !<-result {
+		t.Fatal("VM input slot changed during stack growth")
+	}
+}
+
+func TestEncodeDirectValues(t *testing.T) {
+	type wrapper struct {
+		M map[string]string `frugal:"7,default,map<string:string>"`
+	}
+	m := map[string]string{"k": "v"}
+	want := []byte{11, 11, 0, 0, 0, 1, 0, 0, 0, 1, 'k', 0, 0, 0, 1, 'v'}
+	boxed := append(append([]byte{13, 0, 7}, want...), 0)
+	for _, tc := range []struct {
+		input any
+		wire  []byte
+	}{{m, want}, {wrapper{m}, boxed}, {&wrapper{m}, boxed}, {&m, want}} {
+		n := EncodedSize(tc.input)
+		if n != len(tc.wire) {
+			t.Fatalf("%T measured %d", tc.input, n)
+		}
+		buf := make([]byte, n)
+		used, err := EncodeObject(buf, nil, tc.input)
+		if used != n || err != nil || string(buf) != string(tc.wire) {
+			t.Fatalf("%T wrote %d bytes, %x, error %v", tc.input, used, buf, err)
+		}
+		raw, err := AppendObject([]byte{81}, tc.input)
+		if err != nil || len(raw) != 1+n || raw[0] != 81 || string(raw[1:]) != string(tc.wire) {
+			t.Fatalf("%T append %x, error %v", tc.input, raw, err)
 		}
 	}
 }

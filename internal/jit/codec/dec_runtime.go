@@ -207,7 +207,42 @@ func callInitDefault(tmpl defs.DefaultInitializer, dst unsafe.Pointer) {
 	fn.InitDefault()
 }
 
+// decodeWord is only used for the main decoder. The shared trampoline
+// can return ordinary values, including byte counts, for other programs.
+// A resumed packed exit has a nonzero high word and an optional descriptor.
+// Ordinary exits use the context instead, even in a mixed program.
+type decodeWord int
+
+func (r decodeWord) code() int {
+	if packedDecode {
+		return int(uint8(r))
+	}
+	return int(r)
+}
+
+func (r decodeWord) resume(ctx *vm.DecodeCtx) uintptr {
+	if packedDecode && uint(r) > 255 {
+		return uintptr(r) >> 32
+	}
+	return uintptr(ctx.ResumeOff)
+}
+
+// Only static IR descriptor indexes use this method. Dynamic arguments
+// such as a byte count or a list length always remain in ctx.
+func (r decodeWord) descriptor(ctx *vm.DecodeCtx) int64 {
+	if packedDecode && uint(r) > 255 {
+		return int64(uint32(r) >> 8)
+	}
+	return ctx.Arg0
+}
+
+// Keep the old bound on simultaneous assemblies. All type resolution
+// and user initializers have finished before the assembler takes this lock.
+var assembleDecoder sync.Mutex
+
 func loadDecoder(ir *decIR, elemType reflect.Type, o opts.Options) (*decProg, error) {
+	assembleDecoder.Lock()
+	defer assembleDecoder.Unlock()
 	arenaTypes := buildDerefArenas(ir.derefTypes)
 	code, err := emitDecoderNative(ir)
 	if err != nil {
@@ -355,6 +390,16 @@ var decWorkers = sync.Pool{
 	},
 }
 
+// A large primitive list can consume an entire dedicated allocation.
+// Drop it before pooling, including on errors. Resetting the cursor alone
+// would let a later decode overwrite a result still held by the caller.
+func (w *decWorker) releaseLargePage() {
+	if cap(w.slab.buf) > defaultSlabSize {
+		w.slab.buf = nil
+		w.slab.pos = 0
+	}
+}
+
 func (s *noscanSlab) ensure(need, align int) {
 	if align < 1 {
 		align = 1
@@ -478,6 +523,7 @@ func DecodeObject(buf []byte, val interface{}) (int, error) {
 		}
 	}
 	n, err := runDecodeVM(prog, buf, data, slab, &worker.ctx, 0, nil)
+	worker.releaseLargePage()
 	decWorkers.Put(worker)
 	runtime.KeepAlive(val)
 	runtime.KeepAlive(buf)
@@ -736,7 +782,7 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 
 	pc := prog.entryPC
 	for {
-		exit := vm.Enter(pc, unsafe.Pointer(ctx))
+		returned := decodeWord(vm.Enter(pc, unsafe.Pointer(ctx)))
 		// Invariant I5: ALWAYS commit pending PtrWrites against the current slabBase/strBuf first!
 		if ctx.WriteLen != 0 {
 			commitPtrWrites(ctx, objs, slab, slabBase, bufBase)
@@ -744,6 +790,7 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 		slab.pos = int(ctx.SlabPos)
 		slab.strPos = int(ctx.StrSlabPos >> 4)
 
+		exit := returned.code()
 		var childDst unsafe.Pointer
 		var childType reflect.Type
 		switch exit {
@@ -764,7 +811,6 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 
 		case vm.ExitYield:
 			ctx.LoopBudget = vm.DefaultLoopBudget
-			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		case vm.ExitGrowStack:
 			newCap := int(ctx.StackCap) * 2
@@ -783,7 +829,6 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 			dynStack = ns
 			ctx.StackPtr = uintptr(unsafe.Pointer(&dynStack[0]))
 			ctx.StackCap = int64(len(dynStack))
-			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		case vm.ExitFlushSlab:
 			need := int(ctx.Arg0)
@@ -795,7 +840,6 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 				ctx.SlabPos = int64(slab.pos)
 				ctx.SlabCap = int64(len(slab.buf))
 			}
-			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		case vm.ExitFlushStrSlab:
 			sz := defaultStrSlabLen
@@ -808,7 +852,6 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 			slab.strBuf = make([]string, sz)
 			slab.strPos = 0
 			syncStrSlabCtx(ctx, slab)
-			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		case vm.ExitAllocLargeStr:
 			n := int(ctx.Arg0)
@@ -853,10 +896,9 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 				}
 			}
 			ctx.IC += 4 + int64(n)
-			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		case vm.ExitDerefAlloc:
-			dd := &prog.derefTypes[ctx.Arg0]
+			dd := &prog.derefTypes[returned.descriptor(ctx)]
 			dst := (*unsafe.Pointer)(unsafe.Add(objs[ctx.ObjIdx], uintptr(ctx.ObjOff)))
 			p := *dst
 			if p == nil {
@@ -896,15 +938,14 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 				ctx.ObjIdx = appendObj(p)
 				ctx.WP = uintptr(p)
 				ctx.ObjOff = 0
-				pc = prog.entryPC + uintptr(ctx.ResumeOff)
-				continue
+				break // resume directly, without decoding a deferred child
 			}
 			childDst, childType = p, dd.rt
 			fallthrough
 		case vm.ExitDecodeDefer:
 			if exit == vm.ExitDecodeDefer {
 				childDst = unsafe.Add(objs[ctx.ObjIdx], uintptr(ctx.ObjOff))
-				childType = prog.defers[ctx.Arg0]
+				childType = prog.defers[returned.descriptor(ctx)]
 			}
 			child, err := resolveDecoder(rtypeKey(childType), childType, prog.opts)
 			if err != nil {
@@ -928,10 +969,9 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 			ctx.SlabPos = int64(slab.pos)
 			ctx.SlabCap = int64(len(slab.buf))
 			syncStrSlabCtx(ctx, slab)
-			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		case vm.ExitAllocSlice:
-			sd := &prog.slices[ctx.Arg0]
+			sd := &prog.slices[returned.descriptor(ctx)]
 			cnt := int(ctx.Arg1)
 			rem := len(buf) - int(ctx.IC)
 			if cnt < 0 || cnt > rem {
@@ -1114,18 +1154,17 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 					top.Counter = uint64(cnt)
 				}
 			}
-			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		case vm.ExitDecodeMap:
-			md := prog.maps[ctx.Arg0]
+			md := prog.maps[returned.descriptor(ctx)]
 			dst := unsafe.Add(objs[ctx.ObjIdx], uintptr(ctx.ObjOff))
 			if md.fast == mapFastStrStr {
 				if m, n := tryStringMapPair(buf[ctx.IC:], slab, stash, md.rtKey); n != 0 {
 					*(*map[string]string)(dst) = m
 					ctx.IC += int64(n)
 					ctx.SlabPos = int64(slab.pos)
-					pc = prog.entryPC + uintptr(ctx.ResumeOff)
-					continue
+					// Both the packed and context exits resume below.
+					break
 				}
 			}
 			raw, newIC, err := decodeMap(md, buf, int(ctx.IC), slab, cur, depth, stash)
@@ -1143,7 +1182,6 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 			ctx.SlabPos = int64(slab.pos)
 			ctx.SlabCap = int64(len(slab.buf))
 			syncStrSlabCtx(ctx, slab)
-			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		case vm.ExitSkipField:
 			newIC, err := skipValue(buf, int(ctx.IC), defs.Tag(ctx.Tag))
@@ -1154,7 +1192,6 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 				return newIC, err
 			}
 			ctx.IC = int64(newIC)
-			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		case vm.ExitSkipStruct:
 			newIC, err := skipValue(buf, int(ctx.IC), defs.T_struct)
@@ -1165,17 +1202,14 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 				return newIC, err
 			}
 			ctx.IC = int64(newIC)
-			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		case vm.ExitInitDefault:
 			dst := unsafe.Add(objs[ctx.ObjIdx], uintptr(ctx.ObjOff))
-			callInitDefault(prog.initFns[ctx.Arg0], dst)
-			pc = prog.entryPC + uintptr(ctx.ResumeOff)
+			callInitDefault(prog.initFns[returned.descriptor(ctx)], dst)
 
 		case vm.ExitReqBitmapInit:
-			cur.resetReqMask(reqDepth, len(prog.reqs[ctx.Arg0].reqIDs))
+			cur.resetReqMask(reqDepth, len(prog.reqs[returned.descriptor(ctx)].reqIDs))
 			reqDepth++
-			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 		case vm.ExitReqBitmapChk:
 			reqDepth--
 			for i, word := range cur.reqMasks[reqDepth] {
@@ -1183,7 +1217,7 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 					if heapObjs != nil {
 						cur.releaseObjs(heapObjs)
 					}
-					rd := &prog.reqs[ctx.Arg0]
+					rd := &prog.reqs[returned.descriptor(ctx)]
 					id := rd.reqIDs[i*64+bits.TrailingZeros64(word)]
 					return int(ctx.IC), fmt.Errorf("frugal: missing required field %d for type %s", id, rd.structType)
 				}
@@ -1192,11 +1226,12 @@ func runDecodeVM(prog *decProg, buf []byte, root unsafe.Pointer, slab *noscanSla
 			if reqDepth > 0 {
 				ctx.ReqPtr = uintptr(unsafe.Pointer(unsafe.SliceData(cur.reqMasks[reqDepth-1])))
 			}
-			pc = prog.entryPC + uintptr(ctx.ResumeOff)
 
 		default:
 			panic(fmt.Sprintf("frugal: unknown decoder VM exit %d", exit))
 		}
+		// Only a successful, nonterminal exit reaches the resume label.
+		pc = prog.entryPC + returned.resume(ctx)
 	}
 }
 
