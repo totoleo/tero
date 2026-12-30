@@ -56,16 +56,30 @@ func EncodedSize(v interface{}) int {
 	return n
 }
 
+type outputMode uint8
+
+const (
+	rawAppend outputMode = iota
+	protectTail
+	protectInput
+)
+
 func Append(b []byte, v interface{}) ([]byte, error) {
-	return appendValue(b, v, false)
+	return appendValue(b, v, rawAppend)
 }
 
 // AppendSeparate protects mutable binary fields from the output tail.
 func AppendSeparate(b []byte, v interface{}) ([]byte, error) {
-	return appendValue(b, v, true)
+	return appendValue(b, v, protectTail)
 }
 
-func appendValue(b []byte, v interface{}, separate bool) ([]byte, error) {
+// EncodeInto writes at the start of buf. Protect ordinary binary sources from
+// earlier writes into the same buffer, including writes into spare capacity.
+func EncodeInto(buf []byte, v interface{}) ([]byte, error) {
+	return appendValue(buf[:0], v, protectInput)
+}
+
+func appendValue(b []byte, v interface{}, mode outputMode) ([]byte, error) {
 	panicIfHackErr()
 
 	var err error
@@ -93,8 +107,13 @@ func appendValue(b []byte, v interface{}, separate bool) ([]byte, error) {
 		// it checks in createStructDesc
 		p = rvPtr(rv)
 	}
-	if separate && sd.appendPlan != nil && len(b) < cap(b) {
-		b = sd.appendPlan.Separate(b, p)
+	if plan := sd.appendPlan; plan != nil && len(b) < cap(b) {
+		switch mode {
+		case protectTail:
+			b = plan.Separate(b, p)
+		case protectInput:
+			p = plan.Source(b[:cap(b)], p)
+		}
 	}
 	return appendStruct(&tType{Sd: sd}, b, p)
 }

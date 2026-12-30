@@ -313,22 +313,19 @@ func EncodeObject(buf []byte, w thrift.NocopyWriter, val interface{}) (int, erro
 		}
 	}
 
-	var wp uintptr
 	if prog.isPtr {
 		if data == nil {
-			// Nil top-level pointer encodes 0 bytes (matches legacy Frugal JIT compilePtr).
 			return 0, nil
 		}
-		wp = uintptr(data)
 		prog = prog.elemProg
 	} else if prog.directIface {
-		// Rare value-boxed direct-interface type (e.g. top-level map or 1-ptr-field struct).
-		// Keep slot heap-allocated so stack growth during VM-Exits never invalidates wp.
-		slot := newDirectWord(data)
-		wp = uintptr(unsafe.Pointer(slot))
-		defer runtime.KeepAlive(slot)
-	} else {
-		wp = uintptr(data)
+		// The VM holds an integer address across exits. Use a stable
+		// heap slot even when an initializer or writer grows the stack.
+		data = unsafe.Pointer(newDirectWord(data))
+	}
+
+	if prog.appendPlan != nil && len(buf) != 0 && prog.appendPlan.Overlaps(buf, data) {
+		data = prog.appendPlan.Snapshot(buf, data, w != nil)
 	}
 
 	if prog.leafPC != 0 && len(buf) >= prog.flatBase && !prog.directIface {
@@ -342,7 +339,9 @@ func EncodeObject(buf []byte, w thrift.NocopyWriter, val interface{}) (int, erro
 		}
 	}
 
-	n, err := runEncode(prog, buf, w, wp)
+	n, err := runEncode(prog, buf, w, uintptr(data))
+	// Keep both the original input and any slot or private view alive.
+	runtime.KeepAlive(data)
 	runtime.KeepAlive(val)
 	runtime.KeepAlive(buf)
 	return n, err

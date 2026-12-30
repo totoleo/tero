@@ -26,6 +26,7 @@ import (
 type AppendPlan struct {
 	key, elem *AppendPlan
 	fields    []appendEdge
+	selected  []appendEdge // serialized fields, including those without binary descendants
 	live      bool
 	kind      reflect.Kind
 	typ       reflect.Type
@@ -115,7 +116,8 @@ func PlanAppend(t reflect.Type) *AppendPlan {
 		if p.elem != nil && !p.elem.live {
 			p.elem = nil
 		}
-		fields := p.fields[:0]
+		p.selected = p.fields
+		var fields []appendEdge
 		for _, f := range p.fields {
 			if f.plan.live {
 				fields = append(fields, f)
@@ -129,8 +131,25 @@ func PlanAppend(t reflect.Type) *AppendPlan {
 	return root
 }
 
+// Overlaps checks small values without a visited table. The budget
+// counts visits as well as depth: a short DAG may have many paths.
+func (p *AppendPlan) Overlaps(dst []byte, value unsafe.Pointer) bool {
+	if len(dst) == 0 || value == nil {
+		return false
+	}
+	if p.direct != 0 {
+		return overlapsBytes(dst, unsafe.Add(value, p.direct-1))
+	}
+	left := 1024
+	hit := p.intersects(dst, value, 0, &left)
+	if left < 0 {
+		return p.graphOverlaps(dst, value)
+	}
+	return hit
+}
+
 func (p *AppendPlan) Separate(dst []byte, value unsafe.Pointer) []byte {
-	if len(dst) < cap(dst) && p.intersects(dst[len(dst):cap(dst)], value, 0) {
+	if len(dst) < cap(dst) && p.Overlaps(dst[len(dst):cap(dst)], value) {
 		return dst[:len(dst):len(dst)]
 	}
 	return dst
@@ -138,65 +157,114 @@ func (p *AppendPlan) Separate(dst []byte, value unsafe.Pointer) []byte {
 
 func overlapsBytes(tail []byte, p unsafe.Pointer) bool {
 	b := *(*[]byte)(p)
-	if len(b) == 0 {
-		return false
-	}
-	x := uintptr(unsafe.Pointer(unsafe.SliceData(tail)))
-	y := uintptr(unsafe.Pointer(unsafe.SliceData(b)))
-	return x-y < uintptr(len(b)) || y-x < uintptr(len(tail))
+	return overlapsRange(tail, unsafe.Pointer(unsafe.SliceData(b)), len(b))
 }
 
-func (p *AppendPlan) intersects(tail []byte, v unsafe.Pointer, depth int) bool {
+func overlapsRange(tail []byte, base unsafe.Pointer, n int) bool {
+	if n == 0 || len(tail) == 0 {
+		return false
+	}
+	// The source start must lie between the first destination byte
+	// minus n-1 and its last byte, inclusive. Unsigned subtraction
+	// covers both orders. The sum of two int lengths fits uintptr.
+	last := len(tail) - 1
+	return uintptr(unsafe.Pointer(&tail[last]))-uintptr(base) < uintptr(last)+uintptr(n)
+}
+
+// Count work already completed without forcing a second traversal of a
+// wide terminal container. Only a subsequent descent needs the graph walk.
+func spendOverlap(left *int, n int) {
+	if n > *left {
+		n = *left
+	}
+	*left -= n
+}
+
+// Only the header is read. The element size belongs to the actual slice type.
+type overlapSlice struct {
+	base   unsafe.Pointer
+	n, cap int
+}
+
+func (p *AppendPlan) directSlice() bool {
+	return p.elem.direct != 0 || p.elem.kind == reflect.Pointer && p.elem.elem.direct != 0
+}
+
+func (p *AppendPlan) checkDirectSlice(tail []byte, h *overlapSlice) bool {
+	if len(tail) == 0 {
+		return false
+	}
+	if p.elem.direct != 0 {
+		base, off, stride := h.base, p.elem.direct-1, p.stride
+		end := uintptr(h.n) * stride
+		for i := uintptr(0); i < end; i += stride {
+			if overlapsBytes(tail, unsafe.Add(base, i+off)) {
+				return true
+			}
+		}
+	} else {
+		off := p.elem.elem.direct - 1
+		for _, q := range unsafe.Slice((*unsafe.Pointer)(h.base), h.n) {
+			if q != nil && overlapsBytes(tail, unsafe.Add(q, off)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (p *AppendPlan) intersects(tail []byte, v unsafe.Pointer, depth int, left *int) bool {
 	if p.direct != 0 {
+		spendOverlap(left, 1)
 		return overlapsBytes(tail, unsafe.Add(v, p.direct-1))
 	}
-	if depth >= 64 {
+	*left--
+	if depth >= 64 || *left < 0 {
+		*left = -1
 		return true
 	}
 	switch p.kind {
 	case reflect.Pointer:
 		child := *(*unsafe.Pointer)(v)
-		return child != nil && p.elem.intersects(tail, child, depth+1)
+		return child != nil && p.elem.intersects(tail, child, depth+1, left)
 	case reflect.Struct:
 		for _, f := range p.fields {
-			if f.plan.intersects(tail, unsafe.Add(v, f.off), depth+1) {
+			if f.plan.intersects(tail, unsafe.Add(v, f.off), depth+1, left) {
 				return true
 			}
 		}
 	case reflect.Slice:
-		// Only the header is read. The element size belongs to the actual slice type.
-		h := (*struct {
-			base   unsafe.Pointer
-			n, cap int
-		})(v)
-		if p.elem.direct != 0 {
-			for i := 0; i < h.n; i++ {
-				if overlapsBytes(tail, unsafe.Add(h.base, uintptr(i)*p.stride+(p.elem.direct-1))) {
-					return true
-				}
-			}
-		} else if p.elem.kind == reflect.Pointer && p.elem.elem.direct != 0 {
-			for _, q := range unsafe.Slice((*unsafe.Pointer)(h.base), h.n) {
-				if q != nil && overlapsBytes(tail, unsafe.Add(q, p.elem.elem.direct-1)) {
-					return true
-				}
-			}
-		} else {
-			for i := 0; i < h.n; i++ {
-				if p.elem.intersects(tail, unsafe.Add(h.base, uintptr(i)*p.stride), depth+1) {
-					return true
-				}
+		h := (*overlapSlice)(v)
+		if p.directSlice() {
+			spendOverlap(left, h.n)
+			return p.checkDirectSlice(tail, h)
+		}
+		for i := 0; i < h.n; i++ {
+			if p.elem.intersects(tail, unsafe.Add(h.base, uintptr(i)*p.stride), depth+1, left) {
+				return true
 			}
 		}
 	case reflect.Map:
-		return p.checkMap(tail, v, depth)
+		return p.checkMap(tail, v, depth, left)
 	}
 	return false
 }
 
-func (p *AppendPlan) checkMap(tail []byte, v unsafe.Pointer, depth int) bool {
+// A pointer-valued key or element is already its own pointer-sized
+// representation. Follow it without allocating a box for each traversal.
+func (p *AppendPlan) pointerTarget(tail []byte, ptr unsafe.Pointer, depth int, left *int) bool {
+	if ptr == nil {
+		spendOverlap(left, 1)
+		return false
+	}
+	return p.elem.intersects(tail, ptr, depth+1, left)
+}
+
+func (p *AppendPlan) checkMap(tail []byte, v unsafe.Pointer, depth int, left *int) bool {
 	if p.typ == reflect.TypeOf(map[string][]byte(nil)) {
-		for _, x := range *(*map[string][]byte)(v) {
+		m := *(*map[string][]byte)(v)
+		spendOverlap(left, len(m))
+		for _, x := range m {
 			if overlapsBytes(tail, unsafe.Pointer(&x)) {
 				return true
 			}
@@ -208,23 +276,31 @@ func (p *AppendPlan) checkMap(tail []byte, v unsafe.Pointer, depth int) bool {
 		return false
 	}
 	var k, elem reflect.Value
-	if p.key != nil {
+	if p.key != nil && p.key.kind != reflect.Pointer {
 		k = reflect.New(p.typ.Key())
 	}
-	if p.elem != nil {
+	if p.elem != nil && p.elem.kind != reflect.Pointer {
 		elem = reflect.New(p.typ.Elem())
 	}
 	it := m.MapRange()
 	for it.Next() {
-		if p.key != nil {
+		if p.key != nil && p.key.kind == reflect.Pointer {
+			if p.key.pointerTarget(tail, it.Key().UnsafePointer(), depth+1, left) {
+				return true
+			}
+		} else if p.key != nil {
 			k.Elem().SetIterKey(it)
-			if p.key.intersects(tail, k.UnsafePointer(), depth+1) {
+			if p.key.intersects(tail, k.UnsafePointer(), depth+1, left) {
 				return true
 			}
 		}
-		if p.elem != nil {
+		if p.elem != nil && p.elem.kind == reflect.Pointer {
+			if p.elem.pointerTarget(tail, it.Value().UnsafePointer(), depth+1, left) {
+				return true
+			}
+		} else if p.elem != nil {
 			elem.Elem().SetIterValue(it)
-			if p.elem.intersects(tail, elem.UnsafePointer(), depth+1) {
+			if p.elem.intersects(tail, elem.UnsafePointer(), depth+1, left) {
 				return true
 			}
 		}
