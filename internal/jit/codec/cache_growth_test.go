@@ -107,7 +107,10 @@ func TestInterruptedProbe(t *testing.T) {
 		}()
 		info.isNonZero(typ)
 	}()
-	if !info.isNonZero(typ) || !info.isNonZero(typ) || probeAttempts != 2 {
-		t.Fatalf("expected one failed probe followed by one successful probe, attempts=%d", probeAttempts)
+	if !info.isNonZero(typ) || probeAttempts != 2 {
+		t.Fatalf("expected a successful retry, attempts=%d", probeAttempts)
+	}
+	if !info.isNonZero(typ) || probeAttempts != 2 {
+		t.Fatalf("expected the cached result without another probe, attempts=%d", probeAttempts)
 	}
 }
