@@ -4,7 +4,6 @@ go 1.20
 
 require (
 	github.com/cloudwego/gopkg v0.2.0
-	github.com/cloudwego/iasm v0.2.0
 	github.com/stretchr/testify v1.9.0
 	golang.org/x/arch v0.2.0
 )

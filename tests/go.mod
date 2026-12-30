@@ -5,6 +5,7 @@ go 1.20
 require (
 	github.com/apache/thrift v0.13.0
 	github.com/cloudwego/frugal v0.1.15
+	github.com/cloudwego/gopkg v0.2.0
 	github.com/cloudwego/kitex v0.10.1
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc
 	github.com/google/gofuzz v1.0.0
@@ -16,8 +17,6 @@ require (
 	github.com/bytedance/sonic v1.15.5 // indirect
 	github.com/bytedance/sonic/loader v0.5.3 // indirect
 	github.com/cloudwego/base64x v0.1.6 // indirect
-	github.com/cloudwego/gopkg v0.2.0 // indirect
-	github.com/cloudwego/iasm v0.2.0 // indirect
 	github.com/cloudwego/runtimex v0.1.0 // indirect
 	github.com/cloudwego/thriftgo v0.3.6 // indirect
 	github.com/golang/protobuf v1.5.2 // indirect

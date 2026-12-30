@@ -33,8 +33,6 @@ github.com/cloudwego/gopkg v0.1.0 h1:N7CE4FS5crkZg3w7shw3UR3TG4+uofXXabGuBNmSrlE
 github.com/cloudwego/gopkg v0.1.0/go.mod h1:32yKw2zkpTMtuX6amJR0EMK79f0vGPr67UcArCOlZLU=
 github.com/cloudwego/gopkg v0.2.0 h1:EU8Ahrj0rCfKZQdah50zKnlrQ1o2AdPYM87UclIqLME=
 github.com/cloudwego/gopkg v0.2.0/go.mod h1:WjQPYI8PesfQalIVcLzVJBb1EAopioZ+D+3UGJ+dNBs=
-github.com/cloudwego/iasm v0.2.0 h1:1KNIy1I1H9hNNFEEH3DVnI4UujN+1zjpuk6gwHLTssg=
-github.com/cloudwego/iasm v0.2.0/go.mod h1:8rXZaNYT2n95jn+zTI1sDr+IgcD2GVs0nlbbQPiEFhY=
 github.com/cloudwego/kitex v0.10.1 h1:4SzfTpMfK32B6mqxyFq1O3ogcLm1hkQyWCR+2I9jMl4=
 github.com/cloudwego/kitex v0.10.1/go.mod h1:gTzLW4nxYGR7hA4R2O1XCgy6rTD02ohFTvenKGfSrNM=
 github.com/cloudwego/localsession v0.0.2/go.mod h1:kiJxmvAcy4PLgKtEnPS5AXed3xCiXcs7Z+KBHP72Wv8=
