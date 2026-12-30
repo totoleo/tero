@@ -35,9 +35,12 @@ func EncodedSize(val interface{}) int {
 
 // EncodeObject serializes val into buf with Thrift Binary Protocol, with optional Zero-Copy thrift.NocopyWriter.
 // buf must be large enough to contain the entire serialization result.
+// If a mutable binary field overlaps buf, the encoder may give WriteDirect
+// an independent copy to preserve the bytes across writes into buf. Keep
+// borrowed nocopy input separate for the full lifetime of the decoded values.
 func EncodeObject(buf []byte, w thrift.NocopyWriter, val interface{}) (int, error) {
 	if isNoJIT() {
-		ret, err := reflect.Append(buf[:0], val)
+		ret, err := reflect.EncodeInto(buf, val)
 		if len(ret) > len(buf) {
 			return 0, fmt.Errorf("index out of range [%d] with length %d.\n"+ //nolint:staticcheck // ST1005: newlines
 				"Please make sure the input will not be changed after calling EncodedSize or during EncodeObject(concurrency issues).",
@@ -59,7 +62,7 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
 			return dst, nil
 		}
 		base := len(dst)
-		ret, err := reflect.Append(dst, val)
+		ret, err := reflect.AppendSeparate(dst, val)
 		if err != nil {
 			return dst[:base], err
 		}
@@ -69,6 +72,8 @@ func AppendObject(dst []byte, val interface{}) ([]byte, error) {
 }
 
 // DecodeObject deserializes buf into val with Thrift Binary Protocol.
+// Decoding a present optional *string field without "nocopy" sets the field
+// and preserves the previous pointee's value.
 // Strings and binary slices decoded from fields tagged with "nocopy" reference buf directly.
 // Do not modify or reuse buf while those values are in use.
 func DecodeObject(buf []byte, val interface{}) (int, error) {

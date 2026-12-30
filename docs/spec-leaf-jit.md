@@ -1,6 +1,6 @@
 # Technical Specification: Leaf-Frame JIT Engine
 
-This document specifies the binary interfaces, memory/GC invariants, execution protocols, instruction set, and verification criteria for the Go-version-independent Leaf-Frame JIT engine in `tero`.
+This document specifies the binary interfaces, memory/GC invariants, execution protocols, instruction set, and verification criteria for the Leaf-Frame JIT engine in `tero`.
 
 ---
 
@@ -12,10 +12,12 @@ internal/jit/
     mem.go               # Stats (FnCount, LoadSize), Alloc/Load API
     mem_unix.go          # Linux/macOS/BSD mmap(RW) -> copy -> mprotect(RX) + icache
     mem_windows.go       # Windows VirtualAlloc + VirtualProtect
+    mem_other.go         # No executable allocator on other targets
     icache_arm64.go        # ARM64 icache flush entry
     icache_darwin_arm64.s  # Apple Silicon DSB ISH + ISB (no EL0 CTR_EL0 trap)
     icache_arm64.s         # Linux/BSD ARM64 CTR_EL0-aware DSB/ISB/cache flush
     icache_other.go        # No-op icache flush for amd64
+  x64/                     # AMD64 instruction encoding, labels and branch layout
   vm/                      # Leaf-Frame trampoline & Go<->JIT bridge
     trampoline.go          # Enter declaration, exit codes, error codes
     trampoline_arm64.s     # ARM64 static Plan 9 assembly entry (non-NOSPLIT)
@@ -31,16 +33,28 @@ internal/jit/
     arch_arm64.go          # Native ARM64 backend selection
     arch_amd64.go          # Native AMD64 backend selection
     emit_a64.go            # Self-contained ARM64 Leaf-Frame machine code generator
-    emit_x64.go            # AMD64 Leaf-Frame machine code generator (using iasm/x86_64)
+    emit_x64.go            # AMD64 Leaf-Frame machine code generator using internal/jit/x64
     isa_a64.go             # Compact 32-bit ARM64 instruction encoder + branch relocation
 ```
 
-Public wiring:
-- `frugal_jit.go` (`//go:build (arm64 || amd64) && !race && !appengine`): routes to `internal/jit/codec` unless `FRUGAL_NO_JIT=1`.
-- `frugal_nojit.go` (`//go:build (!arm64 && !amd64) || race || appengine`): sets `const nojit = true`, routes to `internal/reflect`.
+The public entry points select the backend at build time and process startup.
+- `frugal_jit.go` (`//go:build (arm64 || amd64) && (unix || windows) && !race && !appengine`): routes to `internal/jit/codec` unless `FRUGAL_NO_JIT=1`.
+- `frugal_nojit.go` (`//go:build (!arm64 && !amd64) || (!unix && !windows) || race || appengine`): implements `isNoJIT()` as true and routes to `internal/reflect`.
 - `debug/debug.go`, `debug_jit.go`, `debug_nojit.go`: reads `mem.FnCount`, `mem.LoadSize`, `codec.EncMissCount`, `codec.EncTypeCount`, `codec.DecMissCount`, `codec.DecTypeCount`.
 
 ---
+
+### Encoder fast paths
+
+The public backend choice is separate from specialization of an individual operation. The following specializations apply to Linux on amd64. Each has its own build constraints.
+
+- The short size program works on the current value. It may reject a map layout and recompute the size through the regular program. A later `EncodeObject` reads the value again.
+- Masked byte copies require the CPU instruction sets and OS register state checked by `hasMaskedBytes`. Ordinary copies remain available without these features.
+- Direct slot reads rely on private Go map layouts. The interleaved path checks for Go 1.26.12 or 1.27.5 and tests a map owned by the codec. A separate string map path probes the Go 1.20.14 bucket or the Go 1.27.5 `mapsplitgroup` layout. The compiler also checks key and value types, and the generated code checks the actual map. Other layouts retain the ordinary map implementation. Do not extend these version checks without verifying the relevant compiler and runtime layouts.
+
+### Output buffer ownership
+
+Both backends check mutable binary sources before writing. `AppendObject` separates a writable tail that could overwrite a source. `EncodeObject` snapshots overlapping data for the current call, then writes to the supplied destination. The encoded result can overwrite the original bytes in that region. A JIT writer may receive a copy for an overlapping field. Neither a short buffer nor a writer error guarantees rollback. The caller must keep borrowed `nocopy` input unchanged while it is in use.
 
 ## 2. Runtime, GC, and Signal Safety Invariants
 
@@ -87,7 +101,7 @@ func Enter(entryPC uintptr, ctx unsafe.Pointer) int
     - `X0..X17`: scratch / temporaries / loop counters / tag (`X10` = `TAG` in decoder).
 - **AMD64 (`trampoline_amd64.s`)**:
   - Input: `RDI = ctx`, target PC in `RAX`, called via `CALL AX`.
-  - Output: `RAX = exitCode`, returned via `RET` (`PXOR X15, X15` executed in trampoline before returning to Go).
+  - Output: `RAX = exitCode` or a packed decoder exit (section 5), returned via `RET` (`PXOR X15, X15` executed in trampoline before returning to Go).
   - Reserved (NEVER touched by JIT): `RSP`, `RBP` (`FP`), `R14` (`g`), `X15` (zero reg).
   - Dedicated JIT Registers:
     - `R15`: `CTX` (`*EncodeCtx` / `*DecodeCtx`)
@@ -182,6 +196,8 @@ type DecodeCtx struct {
 
 ## 5. VM-Exit Protocol
 
+On eligible Linux amd64 builds the main decoder can return a packed word. Bits 0–7 carry the exit code, bits 8–31 carry a static descriptor index and bits 32–63 carry a nonzero resume offset. An ordinary exit still uses `DecodeCtx` for the offset and descriptor. Both forms may occur in the same program. Dynamic lengths stay in the context. After any successful nonterminal exit, including the two-entry string map path, use `decodeWord.resume` to resume at the correct instruction. See [the decoder tests](../internal/jit/codec/decode_word_linux_amd64_test.go).
+
 ### 5.1 Exit Codes
 
 ```go
@@ -207,8 +223,8 @@ const (
     ExitSkipField     = 25 // Skip unknown field of wire type Tag at Buf[IC:]
     ExitSkipStruct    = 26 // Skip empty struct fields until tSTOP at Buf[IC:]
     ExitInitDefault   = 27 // Invoke InitDefault() on struct at WP using Desc[Arg0]
-    ExitReqBitmapInit = 28 // Initialize multi-word (>64) required field bitmap for Desc[Arg0]
-    ExitReqBitmapMark = 29 // Mark field ID Arg0 in multi-word required bitmap
+    ExitReqBitmapInit = 28 // Prepare external required-field bitmap for Desc[Arg0]
+    // 29 is retired. Generated code clears each bit directly in the active mask.
     ExitReqBitmapChk  = 30 // Verify all required fields in multi-word bitmap for Desc[Arg0]
 )
 ```
@@ -240,7 +256,7 @@ const (
 
 Every `map[K]V` encountered at compile time produces a `*MapDesc` recording `K`, `V`, `reflect.Type`, and a `FastKind` enum:
 
-- **Monomorphic Go Fast Paths** (zero reflection, native Go 1.24+ SwissMap):
+- **Monomorphic Go fast paths** use typed operations on Go maps.
   - `map[string]string`, `map[string]int64`, `map[string]int32`, `map[string]bool`, `map[string]float64`, `map[string][]byte`
   - `map[int64]string`, `map[int64]int64`, `map[int64]int32`
   - `map[int32]string`, `map[int32]int32`, `map[int32]int64`

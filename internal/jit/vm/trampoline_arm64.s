@@ -20,3 +20,8 @@ TEXT ·Enter(SB), $32-24
 TEXT ·HasSSSE3(SB), NOSPLIT, $0-1
 	MOVB ZR, ret+0(FP)
 	RET
+
+// func HasFSRM() bool
+TEXT ·HasFSRM(SB), NOSPLIT, $0-1
+	MOVB ZR, ret+0(FP)
+	RET

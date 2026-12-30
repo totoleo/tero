@@ -1,5 +1,7 @@
 # Proposal: Go-Version-Independent Leaf-Frame JIT for Frugal / Tero
 
+> This proposal records the original design. The current module requires Go 1.20 or later. Some Linux amd64 encoder paths now read specific Go map layouts after version and runtime checks. See the [current implementation notes](spec-leaf-jit.md#encoder-fast-paths) for the exact conditions.
+
 - **Status**: Accepted / Implementing
 - **Target Go Versions**: Go 1.18 – Go 1.27+ (forward-compatible across future Go releases)
 - **Target Architectures**: `arm64` (macOS Apple Silicon, Linux), `amd64` (Linux, macOS, Windows)

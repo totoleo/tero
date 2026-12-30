@@ -1,4 +1,4 @@
-//go:build arm64 || amd64
+//go:build (arm64 || amd64) && (unix || windows)
 
 /*
  * Copyright 2026 CloudWeGo Authors

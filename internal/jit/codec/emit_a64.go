@@ -39,6 +39,8 @@ const (
 )
 
 type encGenA64 struct {
+	frames  []uint8
+	slot    uint8
 	a       a64Asm
 	ir      *encIR
 	lbl     []int // label per IR PC (allocated only for branch targets)
@@ -50,6 +52,7 @@ type encGenA64 struct {
 func emitEncoderARM64(ir *encIR) ([]byte, error) {
 	n := len(ir.ins)
 	g := &encGenA64{
+		frames: ir.frameSlots(),
 		a: a64Asm{
 			words:  make([]uint32, 0, n*4+64),
 			labels: make([]int, 0, n/2+16),
@@ -77,6 +80,9 @@ func emitEncoderARM64(ir *encIR) ([]byte, error) {
 	for pc, in := range ir.ins {
 		if g.lbl[pc] >= 0 {
 			g.a.bind(g.lbl[pc])
+		}
+		if g.frames != nil {
+			g.slot = g.frames[pc]
 		}
 		g.emitInstr(in)
 	}
@@ -108,21 +114,25 @@ func (g *encGenA64) emitLoadCtx() {
 	g.a.ldr(e64BLEN, e64CTX, vm.EncOffBufLen)
 	g.a.ldr(e64POS, e64CTX, vm.EncOffPos)
 	g.a.ldr(e64WP, e64CTX, vm.EncOffWP)
-	g.a.ldr(e64ST, e64CTX, vm.EncOffST)
-	// If StackPtr == 0 (inline stack), derive directly from CTX so stack moves never stale it.
-	lHaveStk := g.a.newLabel()
-	g.a.ldr(e64STK, e64CTX, vm.EncOffStackPtr)
-	g.a.cbnz(e64STK, lHaveStk)
-	g.a.addImm(e64STK, e64CTX, vm.EncOffInlineStack, aX1)
-	g.a.bind(lHaveStk)
-	g.a.ldr(e64SCAP, e64CTX, vm.EncOffStackCap)
+	if g.frames == nil {
+		g.a.ldr(e64ST, e64CTX, vm.EncOffST)
+		// If StackPtr == 0 (inline stack), derive directly from CTX so stack moves never stale it.
+		lHaveStk := g.a.newLabel()
+		g.a.ldr(e64STK, e64CTX, vm.EncOffStackPtr)
+		g.a.cbnz(e64STK, lHaveStk)
+		g.a.addImm(e64STK, e64CTX, vm.EncOffInlineStack, aX1)
+		g.a.bind(lHaveStk)
+		g.a.ldr(e64SCAP, e64CTX, vm.EncOffStackCap)
+	}
 	g.a.ldr(e64BUDG, e64CTX, vm.EncOffLoopBudget)
 }
 
 func (g *encGenA64) emitSaveCtx() {
 	g.a.str(e64POS, e64CTX, vm.EncOffPos)
 	g.a.str(e64WP, e64CTX, vm.EncOffWP)
-	g.a.str(e64ST, e64CTX, vm.EncOffST)
+	if g.frames == nil {
+		g.a.str(e64ST, e64CTX, vm.EncOffST)
+	}
 	g.a.str(e64BUDG, e64CTX, vm.EncOffLoopBudget)
 }
 
@@ -504,6 +514,11 @@ func (g *encGenA64) emitInstr(in encInstr) {
 	case eSeek:
 		g.a.addImm(e64WP, e64WP, in.iv, aX1)
 	case ePush:
+		if g.slot != 0 {
+			off := vm.EncOffInlineStack + uint32(g.slot-1)*vm.EncFrameSize
+			g.a.str(e64WP, e64CTX, off+vm.EncFrameWP)
+			return
+		}
 		lRetry := g.a.newLabel()
 		lOk := g.a.newLabel()
 		g.a.bind(lRetry)
@@ -521,6 +536,11 @@ func (g *encGenA64) emitInstr(in encInstr) {
 		g.a.str(e64WP, aX1, vm.EncFrameWP)
 		g.a.addImm(e64ST, e64ST, 1, aX2)
 	case ePop:
+		if g.slot != 0 {
+			off := vm.EncOffInlineStack + uint32(g.slot-1)*vm.EncFrameSize
+			g.a.ldr(e64WP, e64CTX, off+vm.EncFrameWP)
+			return
+		}
 		g.a.subImm(e64ST, e64ST, 1, aX2)
 		g.a.lslImm(aX1, e64ST, 4)
 		g.a.addReg(aX1, e64STK, aX1)
@@ -573,6 +593,14 @@ func (g *encGenA64) emitInstr(in encInstr) {
 		g.a.ldr(aX1, e64WP, 8)
 		g.a.cbz(aX1, g.lbl[in.to])
 	case eListBegin:
+		if g.slot != 0 {
+			off := vm.EncOffInlineStack + uint32(g.slot-1)*vm.EncFrameSize
+			g.a.str(e64WP, e64CTX, off+vm.EncFrameWP)
+			g.a.ldr(aX2, e64WP, 8)
+			g.a.str(aX2, e64CTX, off+vm.EncFrameLn)
+			g.a.ldr(e64WP, e64WP, 0)
+			return
+		}
 		lRetry := g.a.newLabel()
 		lOk := g.a.newLabel()
 		g.a.bind(lRetry)
@@ -593,9 +621,14 @@ func (g *encGenA64) emitInstr(in encInstr) {
 		g.a.ldr(e64WP, e64WP, 0) // WP = slice.Data
 	case eListNext:
 		lDone := g.a.newLabel()
-		g.a.subImm(aX1, e64ST, 1, aX7)
-		g.a.lslImm(aX1, aX1, 4)
-		g.a.addReg(aX1, e64STK, aX1)
+		if g.slot != 0 {
+			off := vm.EncOffInlineStack + int64(g.slot-1)*vm.EncFrameSize
+			g.a.addImm(aX1, e64CTX, off, aX7)
+		} else {
+			g.a.subImm(aX1, e64ST, 1, aX7)
+			g.a.lslImm(aX1, aX1, 4)
+			g.a.addReg(aX1, e64STK, aX1)
+		}
 		g.a.ldr(aX2, aX1, vm.EncFrameLn)
 		g.a.subImm(aX2, aX2, 1, aX7)
 		g.a.cbz(aX2, lDone)
@@ -610,18 +643,18 @@ func (g *encGenA64) emitInstr(in encInstr) {
 		g.emitLoadCtx()
 		g.a.b(g.lbl[in.to])
 		g.a.bind(lDone)
-	case eMeasureMap:
+	case eMeasureMap, eEncodeMap, eMapList:
+		exit := uint64(vm.ExitMeasureMap)
+		switch in.op {
+		case eEncodeMap:
+			exit = vm.ExitEncodeMap
+		case eMapList:
+			exit = vm.ExitMapList
+		}
 		g.a.movImm(aX1, uint64(in.iv))
 		g.a.str(aX1, e64CTX, vm.EncOffArg0)
 		lRes := g.a.newLabel()
-		g.emitVMExit(vm.ExitMeasureMap, lRes)
-		g.a.bind(lRes)
-		g.emitLoadCtx()
-	case eEncodeMap:
-		g.a.movImm(aX1, uint64(in.iv))
-		g.a.str(aX1, e64CTX, vm.EncOffArg0)
-		lRes := g.a.newLabel()
-		g.emitVMExit(vm.ExitEncodeMap, lRes)
+		g.emitVMExit(exit, lRes)
 		g.a.bind(lRes)
 		g.emitLoadCtx()
 	case eEncodeDefer:
@@ -1597,12 +1630,12 @@ func (g *decGenA64) emitInstr(in decInstr) {
 		g.a.bind(lRes)
 		g.emitLoadCtx()
 	case dReqMultiMark:
-		g.a.movImm(aX1, uint64(in.iv))
-		g.a.str(aX1, d64CTX, vm.DecOffArg0)
-		lRes := g.a.newLabel()
-		g.emitVMExit(vm.ExitReqBitmapMark, lRes)
-		g.a.bind(lRes)
-		g.emitLoadCtx()
+		off := uint32(in.uv) * 8
+		g.a.ldr(aX3, d64CTX, vm.DecOffReqPtr)
+		g.a.ldr(aX1, aX3, off)
+		g.a.movImm(aX2, uint64(1)<<uint(in.iv))
+		g.a.bicReg(aX1, aX1, aX2)
+		g.a.str(aX1, aX3, off)
 	case dReqMultiCheck:
 		g.a.movImm(aX1, uint64(in.iv))
 		g.a.str(aX1, d64CTX, vm.DecOffArg0)

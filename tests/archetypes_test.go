@@ -21,6 +21,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -870,6 +871,7 @@ func TestArchetypes_OutOfOrderAndUnknownFields(t *testing.T) {
 
 func TestArchetypes_TruncatedAtEveryOffset(t *testing.T) {
 	targets := []archetypeCase{
+		{"UltraWideSparse_136F", makeArchUltraWideSparse(), func() interface{} { return new(ArchUltraWideSparse) }},
 		{"SmallRPCEnvelope", makeArchSmallRPCEnvelope(), func() interface{} { return new(ArchSmallRPCEnvelope) }},
 		{"StringHeavyOptional_Dense", makeArchStringHeavyOptional(false), func() interface{} { return new(ArchStringHeavyOptional) }},
 		{"DeepStructTree", makeArchDeepStructTree(), func() interface{} { return new(ArchDeepStructTree) }},
@@ -930,4 +932,33 @@ func TestArchetypes_RequiredFieldsAndSetUniqueness(t *testing.T) {
 		_, err = frugal.EncodeObject(buf2, nil, dupStrSet)
 		require.Error(t, err, "expected duplicate set<string> error")
 	}
+}
+
+func TestStringListBlockOwnership(t *testing.T) {
+	input := makeArchListOfPtrStructs(16)
+	for i, item := range input.Items {
+		item.Tags = []string{fmt.Sprint(i), "tag", "end"}
+	}
+	input.Items[7].Tags = []string{"short"}
+	input.Items[8].Tags = make([]string, 9)
+	wire, err := frugal.AppendObject(nil, input)
+	require.NoError(t, err)
+	var got ArchListOfPtrStructs
+	n, err := frugal.DecodeObject(wire, &got)
+	require.NoError(t, err)
+	require.Equal(t, len(wire), n)
+	require.Equal(t, input, &got)
+	for i, item := range got.Items {
+		extended := append(item.Tags, "extra")
+		require.Equal(t, "extra", extended[len(item.Tags)])
+		require.Equal(t, input.Items[i].Tags, item.Tags)
+	}
+	require.Equal(t, input, &got)
+	kept := got.Items[2].Tags
+	got = ArchListOfPtrStructs{}
+	for i := range wire {
+		wire[i] = 0
+	}
+	runtime.GC()
+	require.Equal(t, []string{"2", "tag", "end"}, kept)
 }

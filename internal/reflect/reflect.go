@@ -56,7 +56,30 @@ func EncodedSize(v interface{}) int {
 	return n
 }
 
+type outputMode uint8
+
+const (
+	rawAppend outputMode = iota
+	protectTail
+	protectInput
+)
+
 func Append(b []byte, v interface{}) ([]byte, error) {
+	return appendValue(b, v, rawAppend)
+}
+
+// AppendSeparate protects mutable binary fields from the output tail.
+func AppendSeparate(b []byte, v interface{}) ([]byte, error) {
+	return appendValue(b, v, protectTail)
+}
+
+// EncodeInto writes at the start of buf. Limit append to the supplied
+// length so a short destination cannot overwrite an adjacent message.
+func EncodeInto(buf []byte, v interface{}) ([]byte, error) {
+	return appendValue(buf[:0:len(buf)], v, protectInput)
+}
+
+func appendValue(b []byte, v interface{}, mode outputMode) ([]byte, error) {
 	panicIfHackErr()
 
 	var err error
@@ -83,6 +106,14 @@ func Append(b []byte, v interface{}) ([]byte, error) {
 		// we doesn't support multilevel Pointer like **struct
 		// it checks in createStructDesc
 		p = rvPtr(rv)
+	}
+	if plan := sd.appendPlan; plan != nil && len(b) < cap(b) {
+		switch mode {
+		case protectTail:
+			b = plan.Separate(b, p)
+		case protectInput:
+			p = plan.Source(b[:cap(b)], p)
+		}
 	}
 	return appendStruct(&tType{Sd: sd}, b, p)
 }

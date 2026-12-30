@@ -23,6 +23,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"unsafe"
+
+	"github.com/cloudwego/frugal/internal/defs"
 )
 
 // eface mirrors Go's 2-word empty interface header (type ptr, data ptr).
@@ -110,8 +112,9 @@ func (t *encCacheTable) growAndAdd(k uintptr, v *encProg) *encCacheTable {
 }
 
 type encProgCache struct {
-	mu  sync.Mutex
-	ptr unsafe.Pointer
+	mu     sync.Mutex
+	ptr    unsafe.Pointer
+	builds defs.BuildLocks[uintptr]
 }
 
 func newEncProgCache() *encProgCache {
@@ -142,9 +145,9 @@ func (c *encProgCache) getOrCompute(k uintptr, fn func() (*encProg, error)) (*en
 	if v, ok := c.get(k); ok {
 		return v, nil
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	t := (*encCacheTable)(atomic.LoadPointer(&c.ptr))
+	// Building the IR may call InitDefault, which can compile other types.
+	c.builds.Lock(k)
+	defer c.builds.Unlock(k)
 	if v, ok := c.get(k); ok {
 		return v, nil
 	}
@@ -152,6 +155,10 @@ func (c *encProgCache) getOrCompute(k uintptr, fn func() (*encProg, error)) (*en
 	if err != nil {
 		return nil, err
 	}
+	// Another type may have grown the table while fn ran.
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	t := (*encCacheTable)(atomic.LoadPointer(&c.ptr))
 	if int(t.n+1)*2 > len(t.ents) {
 		atomic.StorePointer(&c.ptr, unsafe.Pointer(t.growAndAdd(k, v)))
 	} else {
@@ -227,8 +234,9 @@ func (t *decCacheTable) growAndAdd(k uintptr, v *decProg) *decCacheTable {
 }
 
 type decProgCache struct {
-	mu  sync.Mutex
-	ptr unsafe.Pointer
+	mu     sync.Mutex
+	ptr    unsafe.Pointer
+	builds defs.BuildLocks[uintptr]
 }
 
 func newDecProgCache() *decProgCache {
@@ -259,9 +267,9 @@ func (c *decProgCache) getOrCompute(k uintptr, fn func() (*decProg, error)) (*de
 	if v, ok := c.get(k); ok {
 		return v, nil
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	t := (*decCacheTable)(atomic.LoadPointer(&c.ptr))
+	// Building the IR may call InitDefault, which can compile other types.
+	c.builds.Lock(k)
+	defer c.builds.Unlock(k)
 	if v, ok := c.get(k); ok {
 		return v, nil
 	}
@@ -269,6 +277,10 @@ func (c *decProgCache) getOrCompute(k uintptr, fn func() (*decProg, error)) (*de
 	if err != nil {
 		return nil, err
 	}
+	// Another type may have grown the table while fn ran.
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	t := (*decCacheTable)(atomic.LoadPointer(&c.ptr))
 	if int(t.n+1)*2 > len(t.ents) {
 		atomic.StorePointer(&c.ptr, unsafe.Pointer(t.growAndAdd(k, v)))
 	} else {
